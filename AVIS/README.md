@@ -1,7 +1,17 @@
-Here is the MSDN-style reference manual (AVIS_REFERENCE.md) covering .avis script authoring, header reflection DLL generation (avis_hc), custom runtime DLL authoring, and callback routing.
-Save this as C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\AVIS_REFERENCE.md:
-markdown
-# AVIS Native Runtime & SDK Extension Reference Manual
+<a target="_self" title="CLICK HERE to ENTER the GATEWAY FREE!" href="https://mercwar.github.io/Constellation/index.html">
+<img 
+    src="https://raw.githubusercontent.com/mercwar/Robo-Knight-Gallery/refs/heads/main/Version%207/image_d2a07390.png" 
+    alt="Mercwar Constellation" 
+    style="width:100%; height:auto;"
+/>
+</a>
+
+### 🌈 AVIS — Native Windows Runtime & SDK Header Compiler
+
+#####
+
+
+🗝️ ### AVIS Native Runtime & SDK Extension Reference Manual
 
 **Applies to:** AVIS Runtime v1.0 (`avis.exe`), AVIS Header Compiler (`avis_hc.exe`), Windows x64  
 **Calling Convention:** `__stdcall` (`WINAPI`)  
