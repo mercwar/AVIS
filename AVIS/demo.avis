@@ -1,0 +1,84 @@
+use_header "windows_hdr.dll"
+load_dll "kernel32.dll"
+load_dll "user32.dll"
+load_dll "gdi32.dll"
+
+hInst = GetModuleHandleW(0)
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(0, IDC_ARROW)
+wc.lpszClassName = "AvisPrecompiledGDI"
+RegisterClassExW(&wc)
+
+win1 = CreateWindowExW(0, "AvisPrecompiledGDI", "Window 1 - 2D GDI", WS_OVERLAPPEDWINDOW, 100, 120, 560, 420, 0, 0, hInst, 0)
+win2 = CreateWindowExW(0, "AvisPrecompiledGDI", "Window 2 - 2D GDI", WS_OVERLAPPEDWINDOW, 680, 120, 560, 420, 0, 0, hInst, 0)
+
+on_paint win1
+    PAINTSTRUCT ps1
+    hdc1 = BeginPaint(win1, &ps1)
+
+    bg1 = CreateSolidBrush(RGB(18, 24, 38))
+    FillRect(hdc1, &ps1.rcPaint, bg1)
+    DeleteObject(bg1)
+
+    pen1 = CreatePen(PS_SOLID, 2, RGB(0, 220, 255))
+    brush1 = CreateSolidBrush(RGB(28, 45, 72))
+    oldPen1 = SelectObject(hdc1, pen1)
+    oldBrush1 = SelectObject(hdc1, brush1)
+
+    Rectangle(hdc1, 40, 60, 480, 300)
+
+    SelectObject(hdc1, oldPen1)
+    SelectObject(hdc1, oldBrush1)
+    DeleteObject(pen1)
+    DeleteObject(brush1)
+
+    SetBkMode(hdc1, TRANSPARENT)
+    SetTextColor(hdc1, RGB(255, 255, 255))
+    TextOutW(hdc1, 60, 85, "Window 1: Driven by windows_hdr.dll", 35)
+
+    EndPaint(win1, &ps1)
+end
+
+on_paint win2
+    PAINTSTRUCT ps2
+    hdc2 = BeginPaint(win2, &ps2)
+
+    bg2 = CreateSolidBrush(RGB(36, 18, 28))
+    FillRect(hdc2, &ps2.rcPaint, bg2)
+    DeleteObject(bg2)
+
+    pen2 = CreatePen(PS_SOLID, 3, RGB(255, 190, 40))
+    brush2 = CreateSolidBrush(RGB(90, 35, 55))
+    oldPen2 = SelectObject(hdc2, pen2)
+    oldBrush2 = SelectObject(hdc2, brush2)
+
+    Ellipse(hdc2, 120, 70, 420, 310)
+
+    SelectObject(hdc2, oldPen2)
+    SelectObject(hdc2, oldBrush2)
+    DeleteObject(pen2)
+    DeleteObject(brush2)
+
+    SetBkMode(hdc2, TRANSPARENT)
+    SetTextColor(hdc2, RGB(255, 230, 120))
+    TextOutW(hdc2, 155, 180, "Window 2: Independent 2D GDI", 28)
+
+    EndPaint(win2, &ps2)
+end
+
+ShowWindow(win1, SW_SHOW)
+UpdateWindow(win1)
+
+ShowWindow(win2, SW_SHOW)
+UpdateWindow(win2)
+
+MSG msg
+while GetMessageW(&msg, 0, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+end

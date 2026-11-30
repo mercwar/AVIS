@@ -1,0 +1,26 @@
+#include <windows.h>
+
+101 ICON "favi-con.ico"
+
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "ProductName", "AVIS Runtime"
+            VALUE "FileDescription", "AVIS Native Win32 & 2D GDI Script Runtime"
+            VALUE "FileVersion", "1.0.0.0"
+            VALUE "InternalName", "avis.exe"
+            VALUE "OriginalFilename", "avis.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

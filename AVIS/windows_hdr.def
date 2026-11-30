@@ -1,0 +1,7 @@
+LIBRARY windows_hdr
+EXPORTS
+    AvisGetConst      @1
+    AvisGetType       @2
+    AvisGetStructSize @3
+    AvisGetFieldInfo  @4
+    AvisGetFunc       @5
