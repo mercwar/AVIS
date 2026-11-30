@@ -15,6 +15,8 @@
 
 ![avis](../images/avis3.png)
 
+#####
+
 **Applies to:** AVIS Runtime v1.0 (`avis.exe`), AVIS Header Compiler (`avis_hc.exe`), Windows x64  
 **Calling Convention:** `__stdcall` (`WINAPI`)  
 **Default String Encoding:** UTF-16LE (`wchar_t*`)  
@@ -22,6 +24,8 @@
 ---
 
 ## 1. Overview & Execution Model
+
+#####
 
 AVIS is a native x64 Win32 script interpreter and C header reflection runtime. Rather than embedding hardcoded Windows SDK tables inside the interpreter, AVIS separates **type/constant metadata** (`*_hdr.dll`) from **executable machine code** (`*.dll`), resolving both dynamically at runtime:
 
@@ -31,6 +35,8 @@ AVIS is a native x64 Win32 script interpreter and C header reflection runtime. R
 ---
 📸 AVIS — Visual Showcase & Live Demos
 
+#####
+
 - This demo will function by double clicking an avis file after you have ran install.bat
 - This demo was constructed on and supports Microsoft Windows 11 
 
@@ -39,6 +45,8 @@ Native .avis Windows integration, dual-window 2D GDI rendering, and hardware-acc
  🖥️ Windows File Explorer Integration
    
 ![AVIS](../images/ss-avis1.png)
+
+#####
 
 Native .avis Association (AvisScriptFile): Double-click any .avis script directly in File Explorer to launch it immediately via avis.exe.
 
@@ -53,6 +61,8 @@ Global CLI Access: Registered in App Paths and PATH so scripts and avis_hc run f
 
 AVIS scripts are line-oriented UTF-8 text files. Each statement occupies one line.
 
+#####
+
 | Type | Internal Representation | Syntax Examples | Notes |
 | :--- | :--- | :--- | :--- |
 | **Integer / Handle / Pointer** | `INT_PTR` (64-bit signed) | `0`, `-1`, `800`, `0x00CF0000` | Used for `HWND`, `HDC`, `HBRUSH`, `DWORD`, `BOOL`, and pointers. |
@@ -63,9 +73,13 @@ AVIS scripts are line-oriented UTF-8 text files. Each statement occupies one lin
 * Lines beginning with `#` or `//` are ignored.
 * Leading and trailing whitespace on every line is stripped automatically.
 
+#####
+
 ---
 
 ### 2.2 Directives
+
+#####
 
 #### `use_header`
 Loads a precompiled header reflection DLL into the active metadata stack. Multiple header DLLs may be loaded; lookups search in reverse load order (most recently loaded takes precedence).
@@ -73,6 +87,8 @@ Loads a precompiled header reflection DLL into the active metadata stack. Multip
 ```text
 use_header "<dll_filename>"
 ```
+
+#####
 
 * **Parameters:**
   * `<dll_filename>` *(String Literal)*: Relative or full path to a `*_hdr.dll` compiled by `avis_hc.exe` (e.g., `"windows_hdr.dll"`).
@@ -83,9 +99,13 @@ use_header "<dll_filename>"
 #### `load_dll`
 Loads a native x64 DLL into the runtime symbol table so its exported C functions can be invoked directly by name.
 
+#####
+
 ```text
 load_dll "<dll_filename>"
 ```
+
+#####
 
 * **Parameters:**
   * `<dll_filename>` *(String Literal)*: Name or path of any Windows system DLL (`"user32.dll"`, `"gdi32.dll"`) or custom C extension DLL (`"avis_shader.dll"`).
@@ -96,7 +116,12 @@ load_dll "<dll_filename>"
 ### 2.3 Variables, Structs & Operators
 
 #### Scalar Assignment
+
+#####
+
 Creates or updates an integer or wide-string variable in the global script symbol table.
+
+#####
 
 ```text
 hInst = GetModuleHandleW(0)
@@ -104,6 +129,9 @@ title = "AVIS Native Window"
 ```
 
 #### Struct Instantiation
+
+#####
+
 Allocates a zero-initialized C struct matching a `typedef struct` registered in a loaded header DLL.
 
 ```text
@@ -120,6 +148,8 @@ Allocates a zero-initialized C struct matching a `typedef struct` registered in 
 
 #### Member Access & Address-Of (`&`)
 
+#####
+
 | Expression | Semantics | Example |
 | :--- | :--- | :--- |
 | `var.field` | Reads or writes a struct member using its exact `offsetof` and byte width. | `wc.style = CS_HREDRAW \| CS_VREDRAW` |
@@ -128,6 +158,8 @@ Allocates a zero-initialized C struct matching a `typedef struct` registered in 
 | `&var.field` | Evaluates to `(BYTE*)var + offsetof(Struct, field)`. | `FillRect(hdc, &ps.rcPaint, bg)` |
 
 #### Built-In Intrinsic Expressions
+
+#####
 
 | Intrinsic | Return Type | Description |
 | :--- | :--- | :--- |
