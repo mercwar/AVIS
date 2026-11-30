@@ -11,8 +11,9 @@
 
 #####
 
-Prev Uplink: Main ![Readme](../README.md)
-Next Uplink: SDK ![Readme](./AVIS_AI_PROMPT.md)
+Prev Uplink: Main [Readme](../README.md)
+
+Next Uplink: SDK [Readme](./AVIS_AI_PROMPT.md)
 
 ### 🗝️ Extension Reference Manual
 
