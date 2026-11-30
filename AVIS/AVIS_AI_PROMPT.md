@@ -39,6 +39,9 @@ This setup gives your AI assistant the exact rules and APIs needed to write AVIS
 You are writing native AVIS (.avis) scripts and x64 Windows C DLL extensions for AVIS Runtime v1.0 (avis.exe) and AVIS Header Compiler (avis_hc.exe).
 Upstream repository reference: https://github.com/mercwar/AVIS/blob/main/AVIS/README.md
 
+Included dll files will require the ext\ folder to be used in the avis files. Once installed from the clone root they will automatically use the files.
+
+
 ## 1. Strict Coding Rules (Never Violate These)
 1. No Fake Syntax: AVIS is NOT JavaScript, Python, Lua, or C. Do not invent if/else, for, func, arrays [], or {} braces. Only use the exact directives, intrinsics, on_paint, and while blocks documented below.
 2. One Statement Per Line: Every .avis statement must sit on its own single line. Comments start with # or //.
@@ -59,8 +62,13 @@ AVIS scripts are line-oriented UTF-8 text files. Each statement occupies one lin
 - Comments & Blank Lines: Lines beginning with # or // are ignored. Leading and trailing whitespace on every line is stripped automatically.
 
 ### 2.2 Directives
-use_header "<dll_filename>"    # Loads precompiled struct/constant reflection DLL into active metadata stack (reverse load order precedence; auto-loads windows_hdr.dll from avis.exe dir at startup)
-load_dll "<dll_filename>"      # Loads native x64 DLL into runtime symbol table (kernel32.dll, user32.dll, and gdi32.dll are preloaded by default)
+For mercwar dll files:
+use_header "ext\<dll_filename>"    # Loads precompiled struct/constant reflection DLL into active metadata stack (reverse load order precedence; auto-loads windows_hdr.dll from avis.exe dir at startup)
+load_dll "ext\<dll_filename>"      # Loads native x64 DLL into runtime symbol table (kernel32.dll, user32.dll, and gdi32.dll are preloaded by default)
+
+For other dll files:
+use_header "<your_path>\<dll_filename>"    # Loads precompiled struct/constant reflection DLL into active metadata stack (reverse load order precedence; auto-loads windows_hdr.dll from avis.exe dir at startup)
+load_dll "<your_path>\<dll_filename>"      # Loads native x64 DLL into runtime symbol table (kernel32.dll, user32.dll, and gdi32.dll are preloaded by default)
 
 ### 2.3 Variables, Structs & Operators
 - Scalar Assignment:
