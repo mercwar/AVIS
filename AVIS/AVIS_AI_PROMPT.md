@@ -1,5 +1,20 @@
 # 🌈 AVIS Runtime v1.0 — AI Context Block
 
+<a target="_self" title="CLICK HERE to ENTER the GATEWAY FREE!" href="https://mercwar.github.io/Constellation/index.html">
+<img 
+    src="https://raw.githubusercontent.com/mercwar/Robo-Knight-Gallery/refs/heads/main/Version%207/image_d2a07390.png" 
+    alt="Mercwar Constellation" 
+    style="width:100%; height:auto;"
+/>
+</a>
+
+##### 🔗 Previous uplink: *MAIN [README](../README.md)*
+
+##### 🔗 This uplink: *SDK [README](README.md)*
+
+![avis](../images/avis2.png)
+
+
 > **How to Use:** Paste the blocks below into your AI assistant (such as Google AI or Gemini), or save them together in `AVIS_AI_PROMPT.md`, so the assistant can immediately generate working `.avis` scripts and x64 C extension DLLs.
 
 This setup gives your AI assistant the exact rules and APIs needed to write AVIS programs right away—whether you are pasting into Google AI, Gemini, or another chat tool.
