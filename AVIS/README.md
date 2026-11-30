@@ -11,10 +11,13 @@
 
 #####
 
+Prev Uplink: Main ![Readme](../README.md)
+Next Uplink: SDK ![Readme](./AVIS_AI_PROMPT.md)
 
 ### 🗝️ Extension Reference Manual
 
 ![avis](../images/avis3.png)
+
 ### 💥 AVIS Native Runtime & SDK Extension Reference Manual
 
 ######
