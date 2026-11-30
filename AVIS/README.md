@@ -11,7 +11,7 @@
 #####
 
 
-### 🗝️  AVIS Native Runtime & SDK Extension Reference Manual
+### 🗝️ Extension Reference Manual
 
 ![avis](../images/avis3.png)
 
