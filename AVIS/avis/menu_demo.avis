@@ -1,8 +1,8 @@
-use_header "windows_hdr.dll"
+use_header "ext\windows_hdr.dll"
 load_dll "kernel32.dll"
 load_dll "user32.dll"
-load_dll "avis_shader.dll"
-load_dll "avis_menu.dll"
+load_dll "ext\avis_shader.dll"
+load_dll "ext\avis_menu.dll"
 
 hInst = GetModuleHandleW(0)
 

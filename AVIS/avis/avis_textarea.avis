@@ -1,0 +1,56 @@
+# avis_textarea.avis — Custom Multi-Line Text Area + Shaded Button Demo
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_textarea.dll"
+load_dll "ext\avis_btn.dll"
+
+hInst = GetModuleHandleW(0)
+className = "AvisCustomTextAreaWnd"
+windowTitle = "AVIS v1.0 — Custom GDI Multi-Line Text Area"
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(0, MAKEINTRESOURCE(32512))
+wc.hbrBackground = CreateSolidBrush(RGB(12, 16, 26))
+wc.lpszClassName = className
+
+RegisterClassExW(&wc)
+
+hwnd = CreateWindowExW(0, className, windowTitle, WS_OVERLAPPEDWINDOW | WS_VISIBLE, 160, 120, 620, 440, 0, 0, hInst, 0)
+
+ta1  = TextArea_Create(hwnd, 60, 88, 480, 190, "Click inside to write multi-line notes or code...")
+btn1 = Btn_Create(hwnd, 60, 300, 190, 46, "SUBMIT NOTES")
+
+on_paint hwnd
+    PAINTSTRUCT ps
+    hdc = BeginPaint(hwnd, &ps)
+
+    SetBkMode(hdc, 1)
+    SetTextColor(hdc, RGB(0, 229, 255))
+    TextOutW(hdc, 60, 48, "CUSTOM GDI MULTI-LINE TEXT AREA // CONSOLAS EDITOR", 50)
+
+    TextArea_Draw(ta1, hdc)
+    Btn_Draw(btn1, hdc)
+
+    SetTextColor(hdc, RGB(140, 175, 200))
+    TextOutW(hdc, 60, 366, "Enter = New Line | Arrows = Navigate | Ctrl+C / Ctrl+V", 54)
+
+    EndPaint(hwnd, &ps)
+end
+
+ShowWindow(hwnd, 5)
+UpdateWindow(hwnd)
+SetTimer(hwnd, 1, 16, 0)
+
+MSG msg
+while GetMessageW(&msg, 0, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+    TextArea_Update(ta1)
+    Btn_Update(btn1)
+end
+
+TextArea_Destroy(ta1)
+Btn_Destroy(btn1)

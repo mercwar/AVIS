@@ -1,4 +1,4 @@
-use_header "windows_hdr.dll"
+use_header "ext\windows_hdr.dll"
 load_dll "kernel32.dll"
 load_dll "user32.dll"
 load_dll "gdi32.dll"

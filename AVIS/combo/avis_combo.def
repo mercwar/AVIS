@@ -1,0 +1,14 @@
+LIBRARY avis_combo
+EXPORTS
+    Combo_Create           @1
+    Combo_Clear            @2
+    Combo_AddItem          @3
+    Combo_Update           @4
+    Combo_Draw             @5
+    Combo_GetSelectedIndex @6
+    Combo_SetSelectedIndex @7
+    Combo_GetSelectedLabel @8
+    Combo_GetSelectedData  @9
+    Combo_GetCount         @10
+    Combo_IsOpen           @11
+    Combo_Destroy          @12

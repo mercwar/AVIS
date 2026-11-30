@@ -1,0 +1,63 @@
+# avis_listbox.avis — Custom GDI List Box Demo (Label + Hidden Data Field)
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_listbox.dll"
+
+hInst = GetModuleHandleW(0)
+className = "AvisCustomListWnd"
+windowTitle = "AVIS v1.0 — Custom GDI List Box"
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(0, MAKEINTRESOURCE(32512))
+wc.hbrBackground = CreateSolidBrush(RGB(12, 16, 26))
+wc.lpszClassName = className
+
+RegisterClassExW(&wc)
+
+hwnd = CreateWindowExW(0, className, windowTitle, WS_OVERLAPPEDWINDOW | WS_VISIBLE, 180, 140, 560, 420, 0, 0, hInst, 0)
+
+lb = List_Create(hwnd, 60, 88, 420, 240)
+List_AddItem(lb, "[DRIVE] C:\\", "C:\\", 0, 2)
+List_AddItem(lb, "[+] AVIS", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS", 1, 1)
+List_AddItem(lb, "avis.exe", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\avis.exe", 2, 0)
+List_AddItem(lb, "avis_btn.dll", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\avis_btn.dll", 2, 0)
+List_AddItem(lb, "avis_edit.dll", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\avis_edit.dll", 2, 0)
+List_AddItem(lb, "avis_textarea.dll", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\avis_textarea.dll", 2, 0)
+List_AddItem(lb, "avis_listbox.dll", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\avis_listbox.dll", 2, 0)
+List_AddItem(lb, "windows_hdr.dll", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\windows_hdr.dll", 2, 0)
+List_AddItem(lb, "demo.avis", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\demo.avis", 2, 0)
+List_AddItem(lb, "shader.avis", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\shader.avis", 2, 0)
+List_AddItem(lb, "menu_demo.avis", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\menu_demo.avis", 2, 0)
+List_AddItem(lb, "install.bat", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\install.bat", 2, 0)
+
+on_paint hwnd
+    PAINTSTRUCT ps
+    hdc = BeginPaint(hwnd, &ps)
+
+    SetBkMode(hdc, 1)
+    SetTextColor(hdc, RGB(0, 229, 255))
+    TextOutW(hdc, 60, 48, "CUSTOM GDI LIST BOX // LABEL + HIDDEN PATH DATA", 47)
+
+    List_Draw(lb, hdc)
+
+    SetTextColor(hdc, RGB(140, 175, 200))
+    TextOutW(hdc, 60, 348, "Click Row, Drag Scrollbar, or Use Up / Down / PgUp / PgDn.", 58)
+
+    EndPaint(hwnd, &ps)
+end
+
+ShowWindow(hwnd, 5)
+UpdateWindow(hwnd)
+SetTimer(hwnd, 1, 16, 0)
+
+MSG msg
+while GetMessageW(&msg, 0, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+    List_Update(lb)
+end
+
+List_Destroy(lb)

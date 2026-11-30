@@ -1,0 +1,8 @@
+LIBRARY avis_textarea
+EXPORTS
+    TextArea_Create  @1
+    TextArea_Update  @2
+    TextArea_Draw    @3
+    TextArea_GetText @4
+    TextArea_SetText @5
+    TextArea_Destroy @6

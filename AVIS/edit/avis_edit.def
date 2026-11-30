@@ -1,0 +1,8 @@
+LIBRARY avis_edit
+EXPORTS
+    Edit_Create   @1
+    Edit_Update   @2
+    Edit_Draw     @3
+    Edit_GetText  @4
+    Edit_SetText  @5
+    Edit_Destroy  @6

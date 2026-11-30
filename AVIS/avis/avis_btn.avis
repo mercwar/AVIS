@@ -1,0 +1,55 @@
+# test_button.avis — Custom Self-Shaded Button with Layered Neon Hover Glow
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_btn.dll"
+
+hInst = GetModuleHandleW(0)
+className = "AvisCustomBtnWnd"
+windowTitle = "AVIS v1.0 — Custom Shaded Button"
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(0, MAKEINTRESOURCE(32512))
+wc.hbrBackground = CreateSolidBrush(RGB(12, 16, 26))
+wc.lpszClassName = className
+
+RegisterClassExW(&wc)
+
+hwnd = CreateWindowExW(0, className, windowTitle, WS_OVERLAPPEDWINDOW | WS_VISIBLE, 180, 160, 520, 320, 0, 0, hInst, 0)
+
+btn = Btn_Create(hwnd, 130, 105, 240, 56, "TEST BUTTON")
+
+on_paint hwnd
+    PAINTSTRUCT ps
+    hdc = BeginPaint(hwnd, &ps)
+
+    bgBrush = CreateSolidBrush(RGB(12, 16, 26))
+    FillRect(hdc, &ps.rcPaint, bgBrush)
+    DeleteObject(bgBrush)
+
+    SetBkMode(hdc, 1)
+    SetTextColor(hdc, RGB(0, 229, 255))
+    TextOutW(hdc, 130, 56, "CUSTOM GDI SHADED BUTTON TEST", 29)
+
+    Btn_Draw(btn, hdc)
+
+    SetTextColor(hdc, RGB(140, 175, 200))
+    TextOutW(hdc, 130, 185, "Hover to glow, hold to press, release to click.", 47)
+
+    EndPaint(hwnd, &ps)
+end
+
+ShowWindow(hwnd, 5)
+UpdateWindow(hwnd)
+SetTimer(hwnd, 1, 16, 0)
+
+MSG msg
+while GetMessageW(&msg, 0, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+    Btn_Update(btn)
+end
+
+Btn_Destroy(btn)

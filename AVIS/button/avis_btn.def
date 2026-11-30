@@ -1,0 +1,6 @@
+LIBRARY avis_btn
+EXPORTS
+    Btn_Create  @1
+    Btn_Update  @2
+    Btn_Draw    @3
+    Btn_Destroy @4

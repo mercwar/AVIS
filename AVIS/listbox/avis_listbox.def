@@ -1,0 +1,15 @@
+LIBRARY avis_listbox
+EXPORTS
+    List_Create           @1
+    List_Clear            @2
+    List_AddItem          @3
+    List_Update           @4
+    List_Draw             @5
+    List_GetSelectedIndex @6
+    List_SetSelectedIndex @7
+    List_GetSelectedLabel @8
+    List_GetSelectedData  @9
+    List_GetItemData      @10
+    List_GetCount         @11
+    List_WasDoubleClicked @12
+    List_Destroy          @13
