@@ -1,0 +1,265 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\mdi\mdi_workspace.avis
+return new class {
+    private $win = null;
+    private string $v11Root = '';
+    private string $logFile = '';
+    private array $childInstances = [];
+    private array $pendingMounts = [];
+    private int $hwndFrame = 0;
+    private int $hwndMdiClient = 0;
+    private bool $isRunning = true;
+    private bool $isBusy = true;
+    private bool $inCallback = false;
+
+    private $frameClsName = null;
+    private $childClsName = null;
+    private $wcFrame = null;
+    private $wcChild = null;
+    private $frameWndProc = null;
+    private $childWndProc = null;
+
+    public function run($win, string $v11Root, string $logFile, array $config): void {
+        $this->win     = $win;
+        $this->v11Root = $v11Root;
+        $this->logFile = $logFile;
+
+        $u32    = $win->u32;
+        $k32    = $win->k32;
+        $hInst  = $k32->GetModuleHandleW(null);
+        $pid    = getmypid();
+        $toWide = fn(string $s) => $win->toWide($s);
+
+        $this->frameClsName = $win->toWide("AvisJsonMdiFrame_" . $pid);
+        $this->childClsName = $win->toWide("AvisJsonMdiChild_" . $pid);
+
+        $this->childWndProc = function ($hwnd, int $msg, $wParam, $lParam) use ($u32, $win, $toWide) {
+            if (!$this->isBusy && !$this->inCallback && ($msg === 0x0111 || $msg === 0x0005)) {
+                $this->inCallback = true;
+                try {
+                    $hwndInt = $win->toInt($hwnd);
+                    $wpInt   = $win->toInt($wParam);
+                    $lpInt   = (int)FFI::cast('intptr_t', $lParam);
+
+                    if ($msg === 0x0111 && isset($this->childInstances[$hwndInt])) {
+                        $ctrlId     = $wpInt & 0xFFFF;
+                        $notifyCode = ($wpInt >> 16) & 0xFFFF;
+                        if (method_exists($this->childInstances[$hwndInt], 'onCommand')) {
+                            $this->childInstances[$hwndInt]->onCommand($u32, $toWide, $ctrlId, $notifyCode);
+                            $this->inCallback = false;
+                            return 0;
+                        }
+                    } elseif ($msg === 0x0005 && isset($this->childInstances[$hwndInt])) {
+                        $newW = $lpInt & 0xFFFF;
+                        $newH = ($lpInt >> 16) & 0xFFFF;
+                        if ($newW > 4 && $newH > 4 && method_exists($this->childInstances[$hwndInt], 'resize')) {
+                            $this->childInstances[$hwndInt]->resize($u32, 0, 0, $newW, $newH);
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    @file_put_contents($this->logFile, "[CHILD ERR] " . $e->getMessage() . PHP_EOL, FILE_APPEND);
+                }
+                $this->inCallback = false;
+            }
+            return $u32->DefMDIChildProcW($hwnd, $msg, $wParam, $lParam);
+        };
+
+        $this->frameWndProc = function ($hwnd, int $msg, $wParam, $lParam) use ($u32, $win, $hInst) {
+            if (!$this->inCallback) {
+                $this->inCallback = true;
+                try {
+                    $wpInt = $win->toInt($wParam);
+                    $lpInt = (int)FFI::cast('intptr_t', $lParam);
+
+                    if ($msg === 0x0113 && $wpInt === 9002) {
+                        $u32->KillTimer($hwnd, $win->uptr(9002));
+                        $this->mountPending($hInst);
+                        $u32->SetTimer($hwnd, $win->uptr(9001), 25, null);
+                        $this->inCallback = false;
+                        return 0;
+                    } elseif ($msg === 0x0113 && $wpInt === 9001 && !$this->isBusy) {
+                        foreach ($this->childInstances as $ctrl) {
+                            if (is_object($ctrl) && method_exists($ctrl, 'tick')) {
+                                $ctrl->tick();
+                            }
+                        }
+                        $this->inCallback = false;
+                        return 0;
+                    } elseif ($msg === 0x0005 && $this->hwndMdiClient !== 0) {
+                        $fw = $lpInt & 0xFFFF;
+                        $fh = ($lpInt >> 16) & 0xFFFF;
+                        $u32->SetWindowPos($win->uptr($this->hwndMdiClient), $win->uptr(0), 0, 0, $fw, $fh, 0x0004);
+                        $this->inCallback = false;
+                        return 0;
+                    } elseif ($msg === 0x0010 || $msg === 0x0002) {
+                        $this->isBusy    = true;
+                        $this->isRunning = false;
+                        $u32->PostQuitMessage(0);
+                        $this->inCallback = false;
+                        return 0;
+                    }
+                } catch (\Throwable $e) {
+                    @file_put_contents($this->logFile, "[FRAME ERR] " . $e->getMessage() . PHP_EOL, FILE_APPEND);
+                }
+                $this->inCallback = false;
+            }
+            return $u32->DefFrameProcW($hwnd, $win->uptr($this->hwndMdiClient), $msg, $wParam, $lParam);
+        };
+
+        $this->wcFrame = $u32->new("WNDCLASSEXW");
+        $this->wcFrame->cbSize        = FFI::sizeof($this->wcFrame);
+        $this->wcFrame->style         = 0x0003;
+        $this->wcFrame->lpfnWndProc   = $this->frameWndProc;
+        $this->wcFrame->hInstance     = $hInst;
+        $this->wcFrame->hCursor       = $u32->LoadCursorW($win->uptr(0), $win->uptr(32512));
+        $this->wcFrame->hbrBackground = $win->uptr(13);
+        $this->wcFrame->lpszClassName = FFI::cast('const uint16_t*', $this->frameClsName);
+        $u32->RegisterClassExW(FFI::addr($this->wcFrame));
+
+        $this->wcChild = $u32->new("WNDCLASSEXW");
+        $this->wcChild->cbSize        = FFI::sizeof($this->wcChild);
+        $this->wcChild->style         = 0x0003;
+        $this->wcChild->lpfnWndProc   = $this->childWndProc;
+        $this->wcChild->hInstance     = $hInst;
+        $this->wcChild->hCursor       = $u32->LoadCursorW($win->uptr(0), $win->uptr(32512));
+        $this->wcChild->hbrBackground = $win->uptr(6);
+        $this->wcChild->lpszClassName = FFI::cast('const uint16_t*', $this->childClsName);
+        $u32->RegisterClassExW(FFI::addr($this->wcChild));
+
+        $frameCfg   = $config['frame'] ?? [];
+        $frameTitle = (string)($frameCfg['title'] ?? 'AVIS v1.1 — JSON MDI Host');
+        $frameX     = (int)($frameCfg['x'] ?? 80);
+        $frameY     = (int)($frameCfg['y'] ?? 50);
+        $frameW     = (int)($frameCfg['w'] ?? 1340);
+        $frameH     = (int)($frameCfg['h'] ?? 860);
+
+        $this->hwndFrame = $win->toInt($u32->CreateWindowExW(
+            0, $this->frameClsName, $win->toWide($frameTitle), 0x02CF0000,
+            $frameX, $frameY, $frameW, $frameH, $win->uptr(0), $win->uptr(0), $hInst, null
+        ));
+
+        $rc = $u32->new("RECT");
+        $u32->GetClientRect($win->uptr($this->hwndFrame), FFI::addr($rc));
+
+        $ccs = $u32->new("CLIENTCREATESTRUCT");
+        $ccs->hWindowMenu  = $win->uptr(0);
+        $ccs->idFirstChild = 50000;
+
+        $this->hwndMdiClient = $win->toInt($u32->CreateWindowExW(
+            0x00000200, $win->toWide("MDICLIENT"), $win->toWide(""), 0x52300000,
+            0, 0, max(1, $rc->right - $rc->left), max(1, $rc->bottom - $rc->top),
+            $win->uptr($this->hwndFrame), $win->uptr(1), $hInst, FFI::addr($ccs)
+        ));
+
+        $u32->ShowWindow($win->uptr($this->hwndFrame), 5);
+        $u32->UpdateWindow($win->uptr($this->hwndFrame));
+
+        $this->queueChildren($hInst, $config['children'] ?? []);
+        $this->isBusy = false;
+        $u32->SetTimer($win->uptr($this->hwndFrame), $win->uptr(9002), 50, null);
+
+        $this->messageLoop();
+        $this->shutdown($hInst);
+    }
+
+    private function queueChildren($hInst, array $children): void {
+        $u32 = $this->win->u32;
+        foreach ($children as $idx => $childCfg) {
+            $cTitle  = (string)($childCfg['title'] ?? ("MDI Window #" . ($idx + 1)));
+            $cx      = (int)($childCfg['x'] ?? 16);
+            $cy      = (int)($childCfg['y'] ?? 16);
+            $cw      = (int)($childCfg['w'] ?? 1280);
+            $ch      = (int)($childCfg['h'] ?? 760);
+            $ctrlId  = (int)($childCfg['id'] ?? (7000 + $idx));
+            $binRel  = ltrim(str_replace('/', '\\', (string)($childCfg['bin'] ?? '')), '\\');
+            $binPath = $this->v11Root . '\\' . $binRel;
+            $target  = (string)($childCfg['target'] ?? 'controls\\wv2\\manual_view.php');
+
+            $hwndChild = $this->win->toInt($u32->CreateMDIWindowW(
+                $this->childClsName, $this->win->toWide($cTitle), 0x52CF0000,
+                $cx, $cy, $cw, $ch, $this->win->uptr($this->hwndMdiClient), $hInst, $this->win->iptr(0)
+            ));
+
+            if ($hwndChild !== 0) {
+                $this->pendingMounts[] = [
+                    'hwnd'   => $hwndChild,
+                    'bin'    => $binPath,
+                    'id'     => $ctrlId,
+                    'target' => $target,
+                ];
+                @file_put_contents($this->logFile, "[1b] Created MDI child hwnd={$hwndChild} (queued)\n", FILE_APPEND);
+            }
+        }
+    }
+
+    private function mountPending($hInst): void {
+        $this->isBusy = true;
+        $u32    = $this->win->u32;
+        $k32    = $this->win->k32;
+        $toWide = fn(string $s) => $this->win->toWide($s);
+
+        foreach ($this->pendingMounts as $item) {
+            $hwndChild = $item['hwnd'];
+            $binPath   = $item['bin'];
+            $ctrlId    = $item['id'];
+            $target    = $item['target'];
+
+            @file_put_contents($this->logFile, "[2a] Loading bin: {$binPath}\n", FILE_APPEND);
+            if (!file_exists($binPath)) {
+                @file_put_contents($this->logFile, "[ERR] Missing bin: {$binPath}\n", FILE_APPEND);
+                continue;
+            }
+
+            $ctrlObj = avis_load_bin($binPath);
+            if (is_object($ctrlObj) && method_exists($ctrlObj, 'mount')) {
+                $childRc = $u32->new("RECT");
+                $u32->GetClientRect($this->win->uptr($hwndChild), FFI::addr($childRc));
+                $innerW = max(160, $childRc->right - $childRc->left);
+                $innerH = max(140, $childRc->bottom - $childRc->top);
+
+                @file_put_contents($this->logFile, "[2b] Mounting child hwnd={$hwndChild} ({$innerW}x{$innerH})\n", FILE_APPEND);
+                $ctrlObj->mount($u32, $k32, $toWide, $hwndChild, 0, 0, $innerW, $innerH, $ctrlId, $target);
+                $this->childInstances[$hwndChild] = $ctrlObj;
+                @file_put_contents($this->logFile, "[2c] Mounted OK child hwnd={$hwndChild}\n", FILE_APPEND);
+            } else {
+                @file_put_contents($this->logFile, "[ERR] avis_load_bin failed for: {$binPath}\n", FILE_APPEND);
+            }
+        }
+        $this->pendingMounts = [];
+        $this->isBusy        = false;
+    }
+
+    private function messageLoop(): void {
+        $u32 = $this->win->u32;
+        $msg = $u32->new("MSG");
+        while ($this->isRunning && $u32->GetMessageW(FFI::addr($msg), $this->win->uptr(0), 0, 0) > 0) {
+            if ($this->hwndMdiClient === 0 || $u32->TranslateMDISysAccel($this->win->uptr($this->hwndMdiClient), FFI::addr($msg)) === 0) {
+                $u32->TranslateMessage(FFI::addr($msg));
+                $u32->DispatchMessageW(FFI::addr($msg));
+            }
+        }
+    }
+
+    private function shutdown($hInst): void {
+        $this->isBusy = true;
+        $u32 = $this->win->u32;
+        $k32 = $this->win->k32;
+
+        if ($this->hwndFrame !== 0) {
+            $u32->KillTimer($this->win->uptr($this->hwndFrame), $this->win->uptr(9001));
+            $u32->KillTimer($this->win->uptr($this->hwndFrame), $this->win->uptr(9002));
+        }
+        foreach ($this->childInstances as $obj) {
+            if (is_object($obj) && method_exists($obj, 'destroy')) {
+                $obj->destroy($u32, $k32);
+            }
+        }
+        $this->childInstances = [];
+        $u32->UnregisterClassW($this->childClsName, $hInst);
+        $u32->UnregisterClassW($this->frameClsName, $hInst);
+        $this->wcFrame      = null;
+        $this->wcChild      = null;
+        $this->frameWndProc = null;
+        $this->childWndProc = null;
+    }
+};

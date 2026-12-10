@@ -1,0 +1,6 @@
+LIBRARY DarkComHeadless
+EXPORTS
+    RunHeadlessInit      @1
+    RunHeadlessRequest   @2
+    RunHeadlessScript    @3
+    RunHeadlessShutdown  @4

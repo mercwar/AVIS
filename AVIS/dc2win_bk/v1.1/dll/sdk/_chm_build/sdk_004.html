@@ -1,0 +1,263 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><title>Module 4 - avis_dll.dll</title><style>body{background:#11161d;color:#e6edf3;font-family:Segoe UI,Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5;margin:0;padding:18px}h1{color:#58a6ff;font-size:20px;margin:0 0 6px 0;border-bottom:1px solid #30363d;padding-bottom:8px}h2{color:#79c0ff;font-size:17px;margin:22px 0 8px 0}h3{color:#8b949e;font-size:13px;text-transform:uppercase;margin:16px 0 6px 0}.badge{display:inline-block;background:#1f2937;color:#58a6ff;border:1px solid #388bfd;padding:2px 8px;font-family:Consolas,monospace;font-size:12px;margin-bottom:10px}.box{background:#161b22;border:1px solid #30363d;padding:12px 14px;margin-bottom:14px}.meta{font-family:Consolas,monospace;font-size:12px;color:#c9d1d9;margin:4px 0}.dep{display:inline-block;background:#1f242c;border:1px solid #30363d;color:#3fb950;font-family:Consolas,monospace;font-size:12px;padding:2px 7px;margin:2px 4px 2px 0}table{width:100%;border-collapse:collapse;margin:6px 0 12px 0;font-size:13px}th,td{border:1px solid #30363d;padding:7px 9px;text-align:left;vertical-align:top}th{background:#1f242c;color:#8b949e}.mono{font-family:Consolas,monospace;color:#ffa657}.type{font-family:Consolas,monospace;color:#58a6ff}.fn{background:#161b22;border:1px solid #30363d;padding:12px;margin-bottom:12px}.fn-title{font-family:Consolas,monospace;font-size:15px;font-weight:bold;color:#d2a8ff}.fn-cc{font-family:Consolas,monospace;font-size:11px;color:#8b949e;margin-left:8px}.sig{background:#0d1117;border:1px solid #30363d;color:#58a6ff;font-family:Consolas,monospace;font-size:13px;padding:7px 10px;margin:8px 0}.ret{background:#122117;border-left:3px solid #3fb950;padding:6px 10px;margin-top:8px;font-size:13px}pre{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;font-family:Consolas,monospace;font-size:12px;padding:12px;white-space:pre-wrap}</style></head><body>
+<div class="badge">Module 4 of 12 - sdk_004.xml</div>
+<h1>Module 4 - avis_dll.dll</h1>
+<div class="box" id="avis_dll_dll">
+  <h2 style="margin-top:0;">avis_dll.dll </h2>
+  <p>Dynamic DLL loader and .def export table binder that loads external libraries, resolves symbols by name or ordinal, registers HMODULE handles in avis_tracker, and invokes bound functions from .avis scripts.</p>
+  <div class="meta"><b>DEF:</b> ext\avis_dll.def</div>
+  <div class="meta"><b>Header:</b> projects\dll\avis_dll.h</div>
+  <h3>Dependencies</h3><div>
+    <span class="dep">ext\windows_hdr.dll</span>
+    <span class="dep">ext\avis_root.dll</span>
+    <span class="dep">ext\avis_tracker.dll</span>
+    <span class="dep">ext\avis_fio.dll</span>
+  </div>
+  <h3>Constants</h3><table><tr><th>Name</th><th>Value</th><th>Description</th></tr>
+    <tr><td class="mono">AVIS_DLL_DEFAULT_MAX_EXPORTS</td><td class="mono">512</td><td>Default maximum export entries allocated per loaded DLL instance.</td></tr>
+    <tr><td class="mono">AVIS_DLL_DEFAULT_NAME_LEN</td><td class="mono">128</td><td>Maximum symbol name length in bytes.</td></tr>
+    <tr><td class="mono">AVIS_DLL_DEFAULT_SEARCH_FLAGS</td><td class="mono">0x00001100</td><td>LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS.</td></tr>
+  </table>
+  <h3>Exported Functions</h3>
+<div class="fn" id="AvisDll_SetDefaults">
+  <div><span class="fn-title">AvisDll_SetDefaults</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void AvisDll_SetDefaults(int maxExports, AVIS_DWORD loadFlags, int strictBind)</div>
+  <div>Configures default export table capacity, LoadLibraryExW search flags, and strict .def binding behavior for subsequent loads.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">maxExports</td><td class="type">int</td><td class="mono">in</td><td>Maximum symbol entries per DLL (pass 0 to keep current).</td></tr>
+    <tr><td class="mono">loadFlags</td><td class="type">uint32_t</td><td class="mono">in</td><td>Win32 LoadLibraryExW flags (pass 0 to keep current).</td></tr>
+    <tr><td class="mono">strictBind</td><td class="type">int</td><td class="mono">in</td><td>1 to fail load if any .def symbol is missing; 0 to skip unresolved symbols.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void)</span>: None.</div>
+</div>
+<div class="fn" id="AvisDll_LoadW">
+  <div><span class="fn-title">AvisDll_LoadW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_DLL_HANDLE AvisDll_LoadW(const AVIS_WCHAR* wDllPath, const AVIS_WCHAR* wDefPath, int strictBind)</div>
+  <div>Loads a DLL into the process, parses an optional .def file via avis_fio.dll to pre-bind exports, and registers the instance in avis_tracker (FG_NS_MODULE and FG_NS_ID64).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wDllPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wide-character path to the target DLL.</td></tr>
+    <tr><td class="mono">wDefPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Optional path to a .def file listing EXPORTS (pass NULL or 0 to skip).</td></tr>
+    <tr><td class="mono">strictBind</td><td class="type">int</td><td class="mono">in</td><td>1 to abort and unload if any symbol in wDefPath fails to resolve; 0 otherwise.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Tracked AVIS_DLL_HANDLE, or 0 on failure.</div>
+</div>
+<div class="fn" id="AvisDll_Unload">
+  <div><span class="fn-title">AvisDll_Unload</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void AvisDll_Unload(AVIS_DLL_HANDLE handle)</div>
+  <div>Removes the DLL tracking records from avis_tracker, frees the export table, and unloads the HMODULE via FreeLibrary.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Handle returned by AvisDll_LoadW or DC2_Load.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void)</span>: None.</div>
+</div>
+<div class="fn" id="AvisDll_GetProcW">
+  <div><span class="fn-title">AvisDll_GetProcW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void* AvisDll_GetProcW(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName)</div>
+  <div>Looks up a function pointer by wide-character name in the pre-bound .def table, falling back to GetProcAddress.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Loaded DLL instance handle.</td></tr>
+    <tr><td class="mono">wFuncName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wide-character exported function name.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void*)</span>: Function address, or NULL (0) if not found.</div>
+</div>
+<div class="fn" id="AvisDll_GetOrdinal">
+  <div><span class="fn-title">AvisDll_GetOrdinal</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void* AvisDll_GetOrdinal(AVIS_DLL_HANDLE handle, uint16_t ordinal)</div>
+  <div>Looks up an exported function pointer by its 16-bit ordinal number.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Loaded DLL instance handle.</td></tr>
+    <tr><td class="mono">ordinal</td><td class="type">uint16_t</td><td class="mono">in</td><td>Export ordinal value (1..65535).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void*)</span>: Function address, or NULL (0) if not found.</div>
+</div>
+<div class="fn" id="AvisDll_GetCount">
+  <div><span class="fn-title">AvisDll_GetCount</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDll_GetCount(AVIS_DLL_HANDLE handle)</div>
+  <div>Returns the number of exported functions bound from the .def file.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Loaded DLL instance handle.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Count of bound export entries.</div>
+</div>
+<div class="fn" id="AvisDll_GetNameAtW">
+  <div><span class="fn-title">AvisDll_GetNameAtW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDll_GetNameAtW(AVIS_DLL_HANDLE handle, int index, AVIS_WCHAR* outWideBuf, int maxChars)</div>
+  <div>Copies the wide-character symbol name at zero-based index into outWideBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Loaded DLL instance handle.</td></tr>
+    <tr><td class="mono">index</td><td class="type">int</td><td class="mono">in</td><td>Zero-based index into the bound export list.</td></tr>
+    <tr><td class="mono">outWideBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the wide-character function name.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outWideBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Number of wide characters written, or 0 if out of range.</div>
+</div>
+<div class="fn" id="AvisDll_GetOrdinalAt">
+  <div><span class="fn-title">AvisDll_GetOrdinalAt</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">uint16_t AvisDll_GetOrdinalAt(AVIS_DLL_HANDLE handle, int index)</div>
+  <div>Returns the .def ordinal number for the export entry at index.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Loaded DLL instance handle.</td></tr>
+    <tr><td class="mono">index</td><td class="type">int</td><td class="mono">in</td><td>Zero-based export index.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint16_t)</span>: Ordinal number, or 0 if none was specified in the .def file.</div>
+</div>
+<div class="fn" id="AvisDll_GetProcAt">
+  <div><span class="fn-title">AvisDll_GetProcAt</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void* AvisDll_GetProcAt(AVIS_DLL_HANDLE handle, int index)</div>
+  <div>Returns the resolved function pointer for the export entry at index.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Loaded DLL instance handle.</td></tr>
+    <tr><td class="mono">index</td><td class="type">int</td><td class="mono">in</td><td>Zero-based export index.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void*)</span>: Resolved function address, or NULL if out of range.</div>
+</div>
+<div class="fn" id="AvisDll_GetLoadedPathW">
+  <div><span class="fn-title">AvisDll_GetLoadedPathW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDll_GetLoadedPathW(AVIS_DLL_HANDLE handle, AVIS_WCHAR* outWideBuf, int maxChars)</div>
+  <div>Copies the normalized full file path of the loaded DLL into outWideBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Loaded DLL instance handle.</td></tr>
+    <tr><td class="mono">outWideBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the full DLL path.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outWideBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Length of the copied path in characters, or 0 on failure.</div>
+</div>
+<div class="fn" id="AvisDll_Call0W">
+  <div><span class="fn-title">AvisDll_Call0W</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_INT_PTR AvisDll_Call0W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName)</div>
+  <div>Invokes a zero-argument __stdcall export by name without manual pointer casting.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Loaded DLL instance handle.</td></tr>
+    <tr><td class="mono">wFuncName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Exported function name.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(intptr_t)</span>: 64-bit return value from the invoked function, or 0 if not found.</div>
+</div>
+<div class="fn" id="AvisDll_Call1W">
+  <div><span class="fn-title">AvisDll_Call1W</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_INT_PTR AvisDll_Call1W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName, AVIS_INT_PTR a1)</div>
+  <div>Invokes a 1-argument __stdcall export by name.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Loaded DLL instance handle.</td></tr>
+    <tr><td class="mono">wFuncName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Exported function name.</td></tr>
+    <tr><td class="mono">a1</td><td class="type">intptr_t</td><td class="mono">in</td><td>First integer or pointer argument.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(intptr_t)</span>: 64-bit return value from the invoked function.</div>
+</div>
+<div class="fn" id="AvisDll_Call2W">
+  <div><span class="fn-title">AvisDll_Call2W</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_INT_PTR AvisDll_Call2W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName, AVIS_INT_PTR a1, AVIS_INT_PTR a2)</div>
+  <div>Invokes a 2-argument __stdcall export by name.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Loaded DLL instance handle.</td></tr>
+    <tr><td class="mono">wFuncName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Exported function name.</td></tr>
+    <tr><td class="mono">a1</td><td class="type">intptr_t</td><td class="mono">in</td><td>First argument.</td></tr>
+    <tr><td class="mono">a2</td><td class="type">intptr_t</td><td class="mono">in</td><td>Second argument.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(intptr_t)</span>: 64-bit return value from the invoked function.</div>
+</div>
+<div class="fn" id="AvisDll_Call3W">
+  <div><span class="fn-title">AvisDll_Call3W</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_INT_PTR AvisDll_Call3W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName, AVIS_INT_PTR a1, AVIS_INT_PTR a2, AVIS_INT_PTR a3)</div>
+  <div>Invokes a 3-argument __stdcall export by name.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Loaded DLL instance handle.</td></tr>
+    <tr><td class="mono">wFuncName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Exported function name.</td></tr>
+    <tr><td class="mono">a1</td><td class="type">intptr_t</td><td class="mono">in</td><td>First argument.</td></tr>
+    <tr><td class="mono">a2</td><td class="type">intptr_t</td><td class="mono">in</td><td>Second argument.</td></tr>
+    <tr><td class="mono">a3</td><td class="type">intptr_t</td><td class="mono">in</td><td>Third argument.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(intptr_t)</span>: 64-bit return value from the invoked function.</div>
+</div>
+<div class="fn" id="AvisDll_Call4W">
+  <div><span class="fn-title">AvisDll_Call4W</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_INT_PTR AvisDll_Call4W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName, AVIS_INT_PTR a1, AVIS_INT_PTR a2, AVIS_INT_PTR a3, AVIS_INT_PTR a4)</div>
+  <div>Invokes a 4-argument __stdcall export by name.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Loaded DLL instance handle.</td></tr>
+    <tr><td class="mono">wFuncName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Exported function name.</td></tr>
+    <tr><td class="mono">a1</td><td class="type">intptr_t</td><td class="mono">in</td><td>First argument.</td></tr>
+    <tr><td class="mono">a2</td><td class="type">intptr_t</td><td class="mono">in</td><td>Second argument.</td></tr>
+    <tr><td class="mono">a3</td><td class="type">intptr_t</td><td class="mono">in</td><td>Third argument.</td></tr>
+    <tr><td class="mono">a4</td><td class="type">intptr_t</td><td class="mono">in</td><td>Fourth argument.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(intptr_t)</span>: 64-bit return value from the invoked function.</div>
+</div>
+<div class="fn" id="DC2_SetDefaults">
+  <div><span class="fn-title">DC2_SetDefaults</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void DC2_SetDefaults(int maxExports, AVIS_DWORD loadFlags, int strictBind)</div>
+  <div>Legacy DarkCom alias for AvisDll_SetDefaults.</div>
+</div>
+<div class="fn" id="DC2_LoadEx">
+  <div><span class="fn-title">DC2_LoadEx</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">DC2DLL_HANDLE DC2_LoadEx(const DC2DllConfig* cfg)</div>
+  <div>Loads a DLL using a UTF-8 DC2DllConfig struct (dllPath, defPath, maxExports, loadFlags, strictBind).</div>
+</div>
+<div class="fn" id="DC2_Load">
+  <div><span class="fn-title">DC2_Load</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">DC2DLL_HANDLE DC2_Load(const char* dllPath, const char* defPath, int strictBind)</div>
+  <div>UTF-8 compatibility wrapper for AvisDll_LoadW.</div>
+</div>
+<div class="fn" id="DC2_Unload">
+  <div><span class="fn-title">DC2_Unload</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void DC2_Unload(DC2DLL_HANDLE handle)</div>
+  <div>Legacy alias for AvisDll_Unload.</div>
+</div>
+<div class="fn" id="DC2_GetProc">
+  <div><span class="fn-title">DC2_GetProc</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void* DC2_GetProc(DC2DLL_HANDLE handle, const char* funcName)</div>
+  <div>UTF-8 compatibility wrapper for AvisDll_GetProcW.</div>
+</div>
+<div class="fn" id="DC2_GetOrdinal">
+  <div><span class="fn-title">DC2_GetOrdinal</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void* DC2_GetOrdinal(DC2DLL_HANDLE handle, uint16_t ordinal)</div>
+  <div>Legacy alias for AvisDll_GetOrdinal.</div>
+</div>
+<div class="fn" id="DC2_GetCount">
+  <div><span class="fn-title">DC2_GetCount</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int DC2_GetCount(DC2DLL_HANDLE handle)</div>
+  <div>Legacy alias for AvisDll_GetCount.</div>
+</div>
+<div class="fn" id="DC2_GetNameAt">
+  <div><span class="fn-title">DC2_GetNameAt</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">const char* DC2_GetNameAt(DC2DLL_HANDLE handle, int index)</div>
+  <div>Returns a pointer to the internal UTF-8 symbol name at index.</div>
+</div>
+<div class="fn" id="DC2_GetOrdinalAt">
+  <div><span class="fn-title">DC2_GetOrdinalAt</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">uint16_t DC2_GetOrdinalAt(DC2DLL_HANDLE handle, int index)</div>
+  <div>Legacy alias for AvisDll_GetOrdinalAt.</div>
+</div>
+<div class="fn" id="DC2_GetProcAt">
+  <div><span class="fn-title">DC2_GetProcAt</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void* DC2_GetProcAt(DC2DLL_HANDLE handle, int index)</div>
+  <div>Legacy alias for AvisDll_GetProcAt.</div>
+</div>
+<div class="fn" id="DC2_GetLoadedPath">
+  <div><span class="fn-title">DC2_GetLoadedPath</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">const char* DC2_GetLoadedPath(DC2DLL_HANDLE handle)</div>
+  <div>Returns a pointer to the internal UTF-8 full path of the loaded DLL.</div>
+</div>
+</div>
+<div class="box"><h2 style="margin-top:0; color:#3fb950;">.avis Script Example</h2>
+<p>Complete .avis script dynamically loading any DLL + .def pair, inspecting bound symbols, and invoking exports by name without WinAPI boilerplate.</p>
+<pre>use_header &quot;ext\windows_hdr.dll&quot;
+load_dll &quot;ext\avis_root.dll&quot;
+load_dll &quot;ext\avis_tracker.dll&quot;
+load_dll &quot;ext\avis_fio.dll&quot;
+load_dll &quot;ext\avis_dll.dll&quot;
+
+// 1. Dynamically load avis_ini.dll and bind all exports from avis_ini.def
+hIni = AvisDll_LoadW(&quot;ext\avis_ini.dll&quot;, &quot;ext\avis_ini.def&quot;, 1)
+
+// 2. Inspect total bound exports and retrieve the first export&apos;s name
+exportCount = AvisDll_GetCount(hIni)
+firstSym = alloc(256)
+AvisDll_GetNameAtW(hIni, 0, firstSym, 128)
+
+// 3. Call an export directly by name without hardcoding WinAPI calls
+AvisDll_Call4W(hIni, &quot;AvisIni_WriteIntW&quot;, &quot;config\app.ini&quot;, &quot;Engine&quot;, &quot;Threads&quot;, 4)
+
+// 4. Clean up module and tracker records
+AvisDll_Unload(hIni)</pre>
+</div>
+</body></html>

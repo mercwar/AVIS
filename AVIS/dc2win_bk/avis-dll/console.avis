@@ -1,0 +1,62 @@
+@avis
+    header "ext\windows_hdr.dll"
+    import "kernel32.dll"
+    import "user32.dll"
+    import "gdi32.dll"
+    import "comctl32.dll"
+    import "ext\avis_root.dll"
+    import "ext\avis_tracker.dll"
+    import "ext\avis_console.dll"
+    import "ext\avis_dos.dll"
+    import "ext\avis_rich.dll"
+@end
+
+InitCommonControls()
+
+workDir = "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS"
+
+hDos = AvisDos_OpenHeadlessW(workDir)
+AvisDos_SetEnvW(hDos, "AVIS_ENGINE", "AVIS_V2_WIN11")
+AvisDos_Close(hDos)
+
+hInst = GetModuleHandleW(NULL)
+clsName = "AvisRichConsoleHost"
+winTitle = "AVIS v2.0 // Rich Scintilla + Lexilla Kernel Console"
+
+hBgBrush = CreateSolidBrush(0x001E1612)
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(NULL, IDC_ARROW)
+wc.hbrBackground = hBgBrush
+wc.lpszClassName = clsName
+RegisterClassExW(&wc)
+
+hWnd = CreateWindowExW(0, clsName, winTitle, WS_OVERLAPPEDWINDOW | WS_VISIBLE, 110, 90, 1020, 640, NULL, NULL, hInst, NULL)
+hTab = CreateWindowExW(0, "SysTabControl32", "", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 10, 10, 984, 580, hWnd, 2001, hInst, NULL)
+
+// Create Rich Scintilla + Lexilla Viewport via ext\avis_rich.dll
+hRich = AvisRich_CreateW(hWnd, 2002, 16, 42, 972, 542, "avis")
+
+// Bind live cmd.exe shell instance directly to the Rich Scintilla viewport
+hCon = AvisCon_AllocInstanceW(hTab, 0, hRich, "Command Prompt", workDir)
+AvisCon_StartShellW(hCon, "cmd.exe /Q /K ver & echo (c) Microsoft Corporation. All rights reserved. & echo.")
+SetFocus(hRich)
+
+on_paint hWnd
+    PAINTSTRUCT ps
+    hdc = BeginPaint(hWnd, &ps)
+    EndPaint(hWnd, &ps)
+end
+
+MSG msg
+while GetMessageW(&msg, NULL, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+end
+
+AvisCon_FreeInstance(hCon)
+DeleteObject(hBgBrush)

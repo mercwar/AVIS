@@ -1,0 +1,102 @@
+<?php
+return new class {
+    private $env;
+    private bool $msvcReady = false;
+
+    public function bind($env): self {
+        $this->env = $env;
+        return $this;
+    }
+
+    public function ensureMsvc(): string {
+        if ($this->msvcReady) return '';
+        if ($this->env->has('AvisMsvc_IsReady') && (int)$this->env->AvisMsvc_IsReady() !== 0) {
+            $rc  = (int)$this->env->AvisMsvc_InitX64();
+            $buf = $this->env->wBuf(2048);
+            $this->env->AvisMsvc_GetSummaryW($buf, 2048);
+            $this->msvcReady = ($rc !== 0);
+            return "AvisMsvc_InitX64(rc={$rc}): " . trim($this->env->u($buf, 2048));
+        }
+        $this->msvcReady = true;
+        return '';
+    }
+
+    public function exec(string $cmd, string $workDir = ''): string {
+        if ($this->env->has('AvisMsvc_ExecToolW')) {
+            $dir = $workDir !== '' ? $workDir : $this->env->v11Root;
+            $buf = $this->env->wBuf(32768);
+            $this->env->AvisMsvc_ExecToolW($this->env->w($dir), $this->env->w($cmd), $buf, 32768);
+            return trim($this->env->u($buf, 32768));
+        }
+        return (string)shell_exec($cmd . ' 2>&1');
+    }
+
+    public function buildDll(string $sourcePath, bool $debugMode = false): string {
+        $ds      = DIRECTORY_SEPARATOR;
+        $initMsg = $this->ensureMsvc();
+        $srcDir  = dirname($sourcePath);
+        $base    = pathinfo($sourcePath, PATHINFO_FILENAME);
+        $cFile   = $srcDir . $ds . $base . '.c';
+        if (!file_exists($cFile)) {
+            return "[ERR] Missing C source: {$cFile}";
+        }
+
+        $macro   = '/D' . strtoupper($base) . '_EXPORTS';
+        $opt     = $debugMode ? '/Od /Zi' : '/O2';
+        $defFile = $srcDir . $ds . $base . '.def';
+        $defArg  = file_exists($defFile) ? ('/DEF:"' . $defFile . '"') : '';
+        $outDll  = $this->env->extDir . $ds . $base . '.dll';
+        $outLib  = $this->env->extDir . $ds . $base . '.lib';
+        $rootInc = $this->env->v11Root . $ds . 'dll' . $ds . 'projects' . $ds . 'root';
+        $boxInc  = $this->env->v11Root . $ds . 'dll' . $ds . 'projects' . $ds . 'box';
+
+        @unlink($outDll);
+        $cl = 'cl.exe /nologo /LD ' . $opt . ' /W3 /UTF-8 ' . $macro
+            . ' /I"' . $srcDir . '" /I"' . $rootInc . '" /I"' . $boxInc . '" "' . $cFile . '"'
+            . ' /Fe:"' . $outDll . '" /link ' . $defArg
+            . ' /IMPLIB:"' . $outLib . '" /LIBPATH:"' . $this->env->extDir . '"'
+            . ' windows_hdr.lib kernel32.lib user32.lib gdi32.lib comctl32.lib shell32.lib advapi32.lib';
+
+        $out = $this->exec($cl . ' 2>&1', $srcDir);
+        @unlink($this->env->extDir . $ds . $base . '.exp');
+        @unlink($srcDir . $ds . $base . '.obj');
+        return ($initMsg !== '' ? $initMsg . "\r\n" : '') . trim($out);
+    }
+
+    public function exports(string $sourcePath): string {
+        $ds = DIRECTORY_SEPARATOR;
+        $this->ensureMsvc();
+        $base = pathinfo($sourcePath, PATHINFO_FILENAME);
+        $dll  = $this->env->extDir . $ds . $base . '.dll';
+        if (!file_exists($dll)) return "[ERR] DLL not found: {$dll}";
+        return trim($this->exec('dumpbin.exe /NOLOGO /EXPORTS "' . $dll . '" 2>&1', $this->env->extDir));
+    }
+
+    public function scaffoldModule(string $rawName): string {
+        $ds    = DIRECTORY_SEPARATOR;
+        $clean = preg_replace('/[^a-zA-Z0-9_]/', '', trim($rawName));
+        if ($clean === '') $clean = 'avis_custom';
+        if (stripos($clean, 'avis_') !== 0) $clean = 'avis_' . $clean;
+
+        $short  = strtolower(substr($clean, 5));
+        $upper  = strtoupper($clean);
+        $fn     = 'Avis' . ucfirst($short) . '_IsReady';
+        $modDir = $this->env->v11Root . $ds . 'dll' . $ds . 'projects' . $ds . $short;
+        @mkdir($modDir, 0777, true);
+
+        $hPath   = $modDir . $ds . $clean . '.h';
+        $cPath   = $modDir . $ds . $clean . '.c';
+        $defPath = $modDir . $ds . $clean . '.def';
+
+        if (!file_exists($hPath)) {
+            file_put_contents($hPath, "#ifndef {$upper}_H\r\n#define {$upper}_H\r\n#include \"..\\root\\avis_root.h\"\r\n#if defined({$upper}_EXPORTS)\r\n  #define {$upper}_API __declspec(dllexport)\r\n#else\r\n  #define {$upper}_API __declspec(dllimport)\r\n#endif\r\n#ifdef __cplusplus\r\nextern \"C\" {\r\n#endif\r\n{$upper}_API int AVIS_CALL {$fn}(void);\r\n#ifdef __cplusplus\r\n}\r\n#endif\r\n#endif\r\n");
+        }
+        if (!file_exists($cPath)) {
+            file_put_contents($cPath, "#ifndef {$upper}_EXPORTS\r\n#define {$upper}_EXPORTS\r\n#endif\r\n#include \"{$clean}.h\"\r\n{$upper}_API int AVIS_CALL {$fn}(void) { return 1; }\r\nBOOL WINAPI DllMain(HINSTANCE h, DWORD r, LPVOID p) { (void)h;(void)r;(void)p; return TRUE; }\r\n");
+        }
+        if (!file_exists($defPath)) {
+            file_put_contents($defPath, "LIBRARY {$clean}\r\nEXPORTS\r\n    {$fn}\r\n");
+        }
+        return $cPath;
+    }
+};

@@ -1,0 +1,938 @@
+; ============================================================================
+; test_12_cyber_arcade_v2.avis — 60s / 5-Round Cyber Starfighter Arcade
+; Hold A/D or Arrows = Smooth Glide | E or Shift = Warp | Hold Space/W/F = Hose
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "gdi32.dll"
+
+let APP_TITLE     = "AVIS Test #12 — Cyber Starfighter V2 (Hold A/D Move | E Warp | Hold Space Hose)"
+let CLASS_NAME    = "AvisCyberArcade12"
+
+let ID_BTN_WARP   = 1201
+let ID_BTN_HOSE   = 1202
+let ID_BTN_RESET  = 1203
+let TIMER_GAME    = 1
+
+let hInst         = GetModuleHandleW(0)
+let hMainWnd      = 0
+
+; Allocate 512-byte Tracker buffer for wsprintfW HUD & dialog text
+_FG_LetEx(0, 1201, 512)
+let pHudText      = _FG_GetEx(0, 1201)
+
+; Match / Round / Timer State
+let gameOver      = 0
+let missionWon    = 0
+let scorePoints   = 0
+let roundNum      = 1
+let roundHits     = 0
+let timeLeftSec   = 60
+let tickSubSec    = 0
+
+; Held-Key Latches (Cleared on WM_KEYUP and WM_KILLFOCUS)
+let leftHeld      = 0
+let rightHeld     = 0
+let triggerHeld   = 0
+
+; Player Ship State (Aligned to multiples of 16: 48 .. 528)
+let shipX         = 304
+let warpFlash     = 0
+let warpFromX     = 304
+let fireCooldown  = 0
+
+; 6-Bolt Rapid-Fire Plasma Stream (350 -> 70 in steps of -20)
+let b1Act         = 0
+let b1X           = 0
+let b1Y           = 350
+
+let b2Act         = 0
+let b2X           = 0
+let b2Y           = 350
+
+let b3Act         = 0
+let b3X           = 0
+let b3Y           = 350
+
+let b4Act         = 0
+let b4X           = 0
+let b4Y           = 350
+
+let b5Act         = 0
+let b5X           = 0
+let b5Y           = 350
+
+let b6Act         = 0
+let b6X           = 0
+let b6Y           = 350
+
+; Enemy Drone State (Multiples of 8: 48 .. 512)
+let droneX        = 112
+let droneDir      = 1
+let droneVel      = 8
+let droneFlash    = 0
+let aiDecisionCnt = 0
+let chaosIdx      = 1
+
+proc BumpChaos()
+    let chaosIdx = chaosIdx + 1
+    if chaosIdx == 8
+        let chaosIdx = 1
+    endif
+endproc
+
+proc FlipDroneDir()
+    if droneDir == 1
+        let droneDir = 0
+        let droneVel = -8
+        if roundNum == 3
+            let droneVel = -16
+        endif
+        if roundNum == 4
+            let droneVel = -16
+        endif
+        if roundNum == 5
+            let droneVel = -16
+        endif
+        return 1
+    endif
+
+    let droneDir = 1
+    let droneVel = 8
+    if roundNum == 3
+        let droneVel = 16
+    endif
+    if roundNum == 4
+        let droneVel = 16
+    endif
+    if roundNum == 5
+        let droneVel = 16
+    endif
+    return 1
+endproc
+
+proc SyncDroneVel()
+    if droneDir == 1
+        let droneVel = 8
+        if roundNum == 3
+            let droneVel = 16
+        endif
+        if roundNum == 4
+            let droneVel = 16
+        endif
+        if roundNum == 5
+            let droneVel = 16
+        endif
+        return 1
+    endif
+    let droneVel = -8
+    if roundNum == 3
+        let droneVel = -16
+    endif
+    if roundNum == 4
+        let droneVel = -16
+    endif
+    if roundNum == 5
+        let droneVel = -16
+    endif
+    return 1
+endproc
+
+proc WarpToNearest()
+    if gameOver == 1
+        return 0
+    endif
+    let warpFromX = shipX + 20
+    let shipX     = droneX
+    let warpFlash = 4
+    BumpChaos()
+    return 1
+endproc
+
+proc FireNextBolt()
+    if gameOver == 1
+        return 0
+    endif
+    if fireCooldown == 1
+        return 0
+    endif
+    if fireCooldown == 2
+        return 0
+    endif
+
+    let spawnX = shipX + 20
+    if b1Act == 0
+        let b1Act        = 1
+        let b1X          = spawnX
+        let b1Y          = 350
+        let fireCooldown = 2
+        return 1
+    endif
+    if b2Act == 0
+        let b2Act        = 1
+        let b2X          = spawnX
+        let b2Y          = 350
+        let fireCooldown = 2
+        return 1
+    endif
+    if b3Act == 0
+        let b3Act        = 1
+        let b3X          = spawnX
+        let b3Y          = 350
+        let fireCooldown = 2
+        return 1
+    endif
+    if b4Act == 0
+        let b4Act        = 1
+        let b4X          = spawnX
+        let b4Y          = 350
+        let fireCooldown = 2
+        return 1
+    endif
+    if b5Act == 0
+        let b5Act        = 1
+        let b5X          = spawnX
+        let b5Y          = 350
+        let fireCooldown = 2
+        return 1
+    endif
+    if b6Act == 0
+        let b6Act        = 1
+        let b6X          = spawnX
+        let b6Y          = 350
+        let fireCooldown = 2
+        return 1
+    endif
+    return 0
+endproc
+
+proc OnDroneHit()
+    let droneFlash  = 4
+    let scorePoints = scorePoints + 100
+    let roundHits   = roundHits + 1
+    BumpChaos()
+
+    if roundHits == 4
+        let roundHits = 0
+        let roundNum  = roundNum + 1
+        SyncDroneVel()
+        if roundNum == 6
+            let roundNum    = 5
+            let gameOver    = 1
+            let missionWon  = 1
+            let leftHeld    = 0
+            let rightHeld   = 0
+            let triggerHeld = 0
+            InvalidateRect(hMainWnd, 0, 0)
+            wsprintfW(pHudText, "VICTORY! ALL 5 ROUNDS CLEARED! FINAL SCORE: %d", scorePoints)
+            MessageBoxW(hMainWnd, pHudText, "AVIS Arcade — Mission Complete", 64)
+        endif
+    endif
+endproc
+
+; Hit Detection at Drone Altitude (Y == 130) Covering All Multiples of 4
+proc CheckBoltHit(bx, by)
+    if by == 130
+        let d0  = droneX + -12
+        let d1  = droneX + -8
+        let d2  = droneX + -4
+        let d3  = droneX + 0
+        let d4  = droneX + 4
+        let d5  = droneX + 8
+        let d6  = droneX + 12
+        let d7  = droneX + 16
+        let d8  = droneX + 20
+        let d9  = droneX + 24
+        let d10 = droneX + 28
+        let d11 = droneX + 32
+        let d12 = droneX + 36
+        let d13 = droneX + 40
+        let d14 = droneX + 44
+        let d15 = droneX + 48
+        let d16 = droneX + 52
+        let d17 = droneX + 56
+        let d18 = droneX + 60
+        let d19 = droneX + 64
+        let d20 = droneX + 68
+        let d21 = droneX + 72
+        let d22 = droneX + 76
+
+        let hit = 0
+        if bx == d0
+            let hit = 1
+        endif
+        if bx == d1
+            let hit = 1
+        endif
+        if bx == d2
+            let hit = 1
+        endif
+        if bx == d3
+            let hit = 1
+        endif
+        if bx == d4
+            let hit = 1
+        endif
+        if bx == d5
+            let hit = 1
+        endif
+        if bx == d6
+            let hit = 1
+        endif
+        if bx == d7
+            let hit = 1
+        endif
+        if bx == d8
+            let hit = 1
+        endif
+        if bx == d9
+            let hit = 1
+        endif
+        if bx == d10
+            let hit = 1
+        endif
+        if bx == d11
+            let hit = 1
+        endif
+        if bx == d12
+            let hit = 1
+        endif
+        if bx == d13
+            let hit = 1
+        endif
+        if bx == d14
+            let hit = 1
+        endif
+        if bx == d15
+            let hit = 1
+        endif
+        if bx == d16
+            let hit = 1
+        endif
+        if bx == d17
+            let hit = 1
+        endif
+        if bx == d18
+            let hit = 1
+        endif
+        if bx == d19
+            let hit = 1
+        endif
+        if bx == d20
+            let hit = 1
+        endif
+        if bx == d21
+            let hit = 1
+        endif
+        if bx == d22
+            let hit = 1
+        endif
+
+        if hit == 1
+            OnDroneHit()
+            return 1
+        endif
+    endif
+    return 0
+endproc
+
+proc RandomizeEnemyBehavior()
+    BumpChaos()
+
+    if chaosIdx == 1
+        FlipDroneDir()
+        return 1
+    endif
+    if chaosIdx == 3
+        FlipDroneDir()
+        return 1
+    endif
+    if chaosIdx == 4
+        FlipDroneDir()
+        return 1
+    endif
+    if chaosIdx == 6
+        FlipDroneDir()
+        return 1
+    endif
+
+    if chaosIdx == 2
+        let droneX   = 96
+        let droneDir = 1
+        SyncDroneVel()
+        return 1
+    endif
+
+    if chaosIdx == 5
+        let droneX   = 464
+        let droneDir = 0
+        SyncDroneVel()
+        return 1
+    endif
+
+    if chaosIdx == 7
+        let droneX = 272
+        FlipDroneDir()
+        return 1
+    endif
+    return 0
+endproc
+
+proc UpdateGameFrame()
+    if gameOver == 1
+        return 0
+    endif
+
+    if leftHeld == 1
+        BumpChaos()
+    endif
+    if rightHeld == 1
+        BumpChaos()
+    endif
+    if triggerHeld == 1
+        BumpChaos()
+    endif
+
+    ; 60-Second Countdown Clock
+    let tickSubSec = tickSubSec + 1
+    if tickSubSec == 30
+        let tickSubSec  = 0
+        let timeLeftSec = timeLeftSec + -1
+        if timeLeftSec == 0
+            let gameOver    = 1
+            let leftHeld    = 0
+            let rightHeld   = 0
+            let triggerHeld = 0
+            InvalidateRect(hMainWnd, 0, 0)
+            wsprintfW(pHudText, "TIME EXPIRED (60s)! FINAL SCORE: %d", scorePoints)
+            MessageBoxW(hMainWnd, pHudText, "AVIS Arcade — Match Over", 48)
+            return 0
+        endif
+    endif
+
+    ; Decay Cooldowns & Flashes
+    if fireCooldown == 1
+        let fireCooldown = 0
+    endif
+    if fireCooldown == 2
+        let fireCooldown = 1
+    endif
+
+    if warpFlash == 1
+        let warpFlash = 0
+    endif
+    if warpFlash == 2
+        let warpFlash = 1
+    endif
+    if warpFlash == 3
+        let warpFlash = 2
+    endif
+    if warpFlash == 4
+        let warpFlash = 3
+    endif
+
+    if droneFlash == 1
+        let droneFlash = 0
+    endif
+    if droneFlash == 2
+        let droneFlash = 1
+    endif
+    if droneFlash == 3
+        let droneFlash = 2
+    endif
+    if droneFlash == 4
+        let droneFlash = 3
+    endif
+
+    ; Smooth Held Movement (16-Aligned: 48 .. 528)
+    if leftHeld == 1
+        let canLeft = 1
+        if shipX == 48
+            let canLeft = 0
+        endif
+        if canLeft == 1
+            let shipX = shipX + -16
+        endif
+    endif
+    if rightHeld == 1
+        let canRight = 1
+        if shipX == 528
+            let canRight = 0
+        endif
+        if canRight == 1
+            let shipX = shipX + 16
+        endif
+    endif
+
+    ; Honor Held Trigger Key
+    if triggerHeld == 1
+        FireNextBolt()
+    endif
+
+    ; Random AI Direction / Warp Check Every 12 Ticks
+    let aiDecisionCnt = aiDecisionCnt + 1
+    if aiDecisionCnt == 12
+        let aiDecisionCnt = 0
+        RandomizeEnemyBehavior()
+    endif
+
+    ; Advance Enemy Drone & Bounce at Walls (48 <-> 512)
+    let droneX = droneX + droneVel
+    if droneX == 512
+        let droneDir = 0
+        SyncDroneVel()
+    endif
+    if droneX == 48
+        let droneDir = 1
+        SyncDroneVel()
+    endif
+
+    ; Update All 6 Plasma Bolts
+    if b1Act == 1
+        let b1Y = b1Y + -20
+        if b1Y == 70
+            let b1Act = 0
+        endif
+        if b1Act == 1
+            let h1 = CheckBoltHit(b1X, b1Y)
+            if h1 == 1
+                let b1Act = 0
+            endif
+        endif
+    endif
+
+    if b2Act == 1
+        let b2Y = b2Y + -20
+        if b2Y == 70
+            let b2Act = 0
+        endif
+        if b2Act == 1
+            let h2 = CheckBoltHit(b2X, b2Y)
+            if h2 == 1
+                let b2Act = 0
+            endif
+        endif
+    endif
+
+    if b3Act == 1
+        let b3Y = b3Y + -20
+        if b3Y == 70
+            let b3Act = 0
+        endif
+        if b3Act == 1
+            let h3 = CheckBoltHit(b3X, b3Y)
+            if h3 == 1
+                let b3Act = 0
+            endif
+        endif
+    endif
+
+    if b4Act == 1
+        let b4Y = b4Y + -20
+        if b4Y == 70
+            let b4Act = 0
+        endif
+        if b4Act == 1
+            let h4 = CheckBoltHit(b4X, b4Y)
+            if h4 == 1
+                let b4Act = 0
+            endif
+        endif
+    endif
+
+    if b5Act == 1
+        let b5Y = b5Y + -20
+        if b5Y == 70
+            let b5Act = 0
+        endif
+        if b5Act == 1
+            let h5 = CheckBoltHit(b5X, b5Y)
+            if h5 == 1
+                let b5Act = 0
+            endif
+        endif
+    endif
+
+    if b6Act == 1
+        let b6Y = b6Y + -20
+        if b6Y == 70
+            let b6Act = 0
+        endif
+        if b6Act == 1
+            let h6 = CheckBoltHit(b6X, b6Y)
+            if h6 == 1
+                let b6Act = 0
+            endif
+        endif
+    endif
+    return 1
+endproc
+
+proc RenderArcadeFrame(hwnd)
+    struct ps = PAINTSTRUCT
+    let hdc = BeginPaint(hwnd, &ps)
+
+    let hBgPen   = CreatePen(0, 1, 3355443)
+    let hBgBrush = CreateSolidBrush(789524)
+    let oldP0    = SelectObject(hdc, hBgPen)
+    let oldB0    = SelectObject(hdc, hBgBrush)
+    Rectangle(hdc, 20, 62, 620, 420)
+    SelectObject(hdc, oldP0)
+    SelectObject(hdc, oldB0)
+    DeleteObject(hBgPen)
+    DeleteObject(hBgBrush)
+
+    SetPixel(hdc, 85,  105, 16777215)
+    SetPixel(hdc, 190, 165, 16776960)
+    SetPixel(hdc, 440, 115, 16777215)
+    SetPixel(hdc, 535, 195, 16711935)
+    SetPixel(hdc, 130, 275, 16777215)
+    SetPixel(hdc, 495, 290, 16776960)
+
+    if warpFlash == 1
+        let hWarpPen = CreatePen(0, 3, 16776960)
+        let oldWP    = SelectObject(hdc, hWarpPen)
+        MoveToEx(hdc, warpFromX, 376, 0)
+        LineTo(hdc, shipX + 20, 376)
+        SelectObject(hdc, oldWP)
+        DeleteObject(hWarpPen)
+    endif
+    if warpFlash == 2
+        let hWarpPen = CreatePen(0, 3, 16776960)
+        let oldWP    = SelectObject(hdc, hWarpPen)
+        MoveToEx(hdc, warpFromX, 376, 0)
+        LineTo(hdc, shipX + 20, 376)
+        SelectObject(hdc, oldWP)
+        DeleteObject(hWarpPen)
+    endif
+    if warpFlash == 3
+        let hWarpPen = CreatePen(0, 3, 16776960)
+        let oldWP    = SelectObject(hdc, hWarpPen)
+        MoveToEx(hdc, warpFromX, 376, 0)
+        LineTo(hdc, shipX + 20, 376)
+        SelectObject(hdc, oldWP)
+        DeleteObject(hWarpPen)
+    endif
+    if warpFlash == 4
+        let hWarpPen = CreatePen(0, 3, 16776960)
+        let oldWP    = SelectObject(hdc, hWarpPen)
+        MoveToEx(hdc, warpFromX, 376, 0)
+        LineTo(hdc, shipX + 20, 376)
+        SelectObject(hdc, oldWP)
+        DeleteObject(hWarpPen)
+    endif
+
+    let dronePenCol  = 16711935
+    let droneFillCol = 6291552
+    if droneFlash == 1
+        let dronePenCol  = 16777215
+        let droneFillCol = 65535
+    endif
+    if droneFlash == 2
+        let dronePenCol  = 16777215
+        let droneFillCol = 65535
+    endif
+    if droneFlash == 3
+        let dronePenCol  = 16777215
+        let droneFillCol = 65535
+    endif
+    if droneFlash == 4
+        let dronePenCol  = 16777215
+        let droneFillCol = 65535
+    endif
+
+    let dRight    = droneX + 64
+    let hDronePen = CreatePen(0, 2, dronePenCol)
+    let hDroneBr  = CreateSolidBrush(droneFillCol)
+    let oldDP     = SelectObject(hdc, hDronePen)
+    let oldDB     = SelectObject(hdc, hDroneBr)
+    Rectangle(hdc, droneX, 118, dRight, 146)
+    Ellipse(hdc, droneX + 18, 110, droneX + 46, 134)
+    SelectObject(hdc, oldDP)
+    SelectObject(hdc, oldDB)
+    DeleteObject(hDronePen)
+    DeleteObject(hDroneBr)
+
+    let hLaserPen = CreatePen(0, 4, 65535)
+    let oldLP     = SelectObject(hdc, hLaserPen)
+    if b1Act == 1
+        MoveToEx(hdc, b1X, b1Y, 0)
+        LineTo(hdc, b1X, b1Y + 18)
+    endif
+    if b2Act == 1
+        MoveToEx(hdc, b2X, b2Y, 0)
+        LineTo(hdc, b2X, b2Y + 18)
+    endif
+    if b3Act == 1
+        MoveToEx(hdc, b3X, b3Y, 0)
+        LineTo(hdc, b3X, b3Y + 18)
+    endif
+    if b4Act == 1
+        MoveToEx(hdc, b4X, b4Y, 0)
+        LineTo(hdc, b4X, b4Y + 18)
+    endif
+    if b5Act == 1
+        MoveToEx(hdc, b5X, b5Y, 0)
+        LineTo(hdc, b5X, b5Y + 18)
+    endif
+    if b6Act == 1
+        MoveToEx(hdc, b6X, b6Y, 0)
+        LineTo(hdc, b6X, b6Y + 18)
+    endif
+    SelectObject(hdc, oldLP)
+    DeleteObject(hLaserPen)
+
+    let noseX    = shipX + 20
+    let leftWing = shipX
+    let rghtWing = shipX + 40
+
+    let hShipPen = CreatePen(0, 2, 16776960)
+    let oldSP    = SelectObject(hdc, hShipPen)
+    MoveToEx(hdc, noseX, 356, 0)
+    LineTo(hdc, leftWing, 392)
+    LineTo(hdc, rghtWing, 392)
+    LineTo(hdc, noseX, 356)
+    SelectObject(hdc, oldSP)
+    DeleteObject(hShipPen)
+
+    wsprintfW(pHudText, "ROUND %d/5  |  SCORE: %d  |  TIME: %ds  |  [E] WARP  [HOLD SPACE] HOSE", roundNum, scorePoints, timeLeftSec)
+
+    SetBkMode(hdc, TRANSPARENT)
+    SetTextColor(hdc, 16776960)
+    if gameOver == 1
+        if missionWon == 1
+            SetTextColor(hdc, 65535)
+            wsprintfW(pHudText, "VICTORY! ALL 5 ROUNDS CLEARED! FINAL SCORE: %d", scorePoints)
+        endif
+        if missionWon == 0
+            SetTextColor(hdc, 16711935)
+            wsprintfW(pHudText, "TIME EXPIRED (60s)! FINAL SCORE: %d", scorePoints)
+        endif
+
+        let hEndPen   = CreatePen(0, 2, 65535)
+        let hEndBrush = CreateSolidBrush(1315860)
+        let oldEP     = SelectObject(hdc, hEndPen)
+        let oldEB     = SelectObject(hdc, hEndBrush)
+        Rectangle(hdc, 95, 210, 545, 265)
+        SelectObject(hdc, oldEP)
+        SelectObject(hdc, oldEB)
+        DeleteObject(hEndPen)
+        DeleteObject(hEndBrush)
+        TextOutW(hdc, 115, 230, pHudText, lstrlenW(pHudText))
+    endif
+
+    TextOutW(hdc, 32, 72, pHudText, lstrlenW(pHudText))
+    EndPaint(hwnd, &ps)
+endproc
+
+wndproc ArcadeV2WndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let btnStyle = WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON
+
+        CreateWindowExW(0, "BUTTON", "Warp to Nearest [E]", btnStyle, 20, 16, 190, 34, hwnd, ID_BTN_WARP, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Toggle Auto-Hose", btnStyle, 225, 16, 190, 34, hwnd, ID_BTN_HOSE, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Reset 60s Match", btnStyle, 430, 16, 190, 34, hwnd, ID_BTN_RESET, hInst, 0)
+
+        SetFocus(hwnd)
+        SetTimer(hwnd, TIMER_GAME, 33, 0)
+        return 0
+    endif
+
+    ; WM_KILLFOCUS (8) — Clear all held keys immediately so nothing ever sticks
+    if uMsg == 8
+        let leftHeld    = 0
+        let rightHeld   = 0
+        let triggerHeld = 0
+        return 0
+    endif
+
+    if uMsg == WM_LBUTTONDOWN
+        SetFocus(hwnd)
+        let triggerHeld = 1
+        FireNextBolt()
+        return 0
+    endif
+
+    if uMsg == WM_LBUTTONUP
+        let triggerHeld = 0
+        return 0
+    endif
+
+    ; Win32 WM_KEYDOWN (256) — Ignore auto-repeat floods by guarding with == 0
+    if uMsg == 256
+        if wParam == 65
+            let leftHeld = 1
+            return 0
+        endif
+        if wParam == 37
+            let leftHeld = 1
+            return 0
+        endif
+        if wParam == 68
+            let rightHeld = 1
+            return 0
+        endif
+        if wParam == 39
+            let rightHeld = 1
+            return 0
+        endif
+        if wParam == 69
+            WarpToNearest()
+            return 0
+        endif
+        if wParam == 16
+            WarpToNearest()
+            return 0
+        endif
+        if wParam == 32
+            if triggerHeld == 0
+                let triggerHeld = 1
+                FireNextBolt()
+            endif
+            return 0
+        endif
+        if wParam == 87
+            if triggerHeld == 0
+                let triggerHeld = 1
+                FireNextBolt()
+            endif
+            return 0
+        endif
+        if wParam == 70
+            if triggerHeld == 0
+                let triggerHeld = 1
+                FireNextBolt()
+            endif
+            return 0
+        endif
+        return 0
+    endif
+
+    ; Win32 WM_KEYUP (257) — Release Hold Latches
+    if uMsg == 257
+        if wParam == 65
+            let leftHeld = 0
+            return 0
+        endif
+        if wParam == 37
+            let leftHeld = 0
+            return 0
+        endif
+        if wParam == 68
+            let rightHeld = 0
+            return 0
+        endif
+        if wParam == 39
+            let rightHeld = 0
+            return 0
+        endif
+        if wParam == 32
+            let triggerHeld = 0
+            return 0
+        endif
+        if wParam == 87
+            let triggerHeld = 0
+            return 0
+        endif
+        if wParam == 70
+            let triggerHeld = 0
+            return 0
+        endif
+        return 0
+    endif
+
+    if uMsg == WM_TIMER
+        UpdateGameFrame()
+        InvalidateRect(hwnd, 0, 0)
+        return 0
+    endif
+
+    if uMsg == WM_PAINT
+        RenderArcadeFrame(hwnd)
+        return 0
+    endif
+
+    if uMsg == WM_COMMAND
+        if wParam == ID_BTN_WARP
+            WarpToNearest()
+            SetFocus(hwnd)
+            InvalidateRect(hwnd, 0, 0)
+            return 0
+        endif
+
+        if wParam == ID_BTN_HOSE
+            if triggerHeld == 1
+                let triggerHeld = 0
+                SetFocus(hwnd)
+                return 0
+            endif
+            let triggerHeld = 1
+            SetFocus(hwnd)
+            return 0
+        endif
+
+        if wParam == ID_BTN_RESET
+            let gameOver      = 0
+            let missionWon    = 0
+            let scorePoints   = 0
+            let roundNum      = 1
+            let roundHits     = 0
+            let timeLeftSec   = 60
+            let tickSubSec    = 0
+            let leftHeld      = 0
+            let rightHeld     = 0
+            let triggerHeld   = 0
+            let shipX         = 304
+            let droneX        = 112
+            let droneDir      = 1
+            let droneVel      = 8
+            let droneFlash    = 0
+            let aiDecisionCnt = 0
+            let chaosIdx      = 1
+            let b1Act         = 0
+            let b2Act         = 0
+            let b3Act         = 0
+            let b4Act         = 0
+            let b5Act         = 0
+            let b6Act         = 0
+            SetFocus(hwnd)
+            InvalidateRect(hwnd, 0, 0)
+            return 0
+        endif
+    endif
+
+    if uMsg == WM_DESTROY
+        KillTimer(hwnd, TIMER_GAME)
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = ArcadeV2WndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = CLASS_NAME
+
+RegisterClassExW(&wc)
+
+let winStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE
+let hMainWnd = CreateWindowExW(0, CLASS_NAME, APP_TITLE, winStyle, CW_USEDEFAULT, CW_USEDEFAULT, 655, 475, 0, 0, hInst, 0)
+
+ShowWindow(hMainWnd, SW_SHOW)
+SetFocus(hMainWnd)
+UpdateWindow(hMainWnd)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

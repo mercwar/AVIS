@@ -1,0 +1,14 @@
+LIBRARY avis_tab
+EXPORTS
+    AvisTab_CreateW
+    AvisTab_AddTabW
+    AvisTab_FindByPathW
+    AvisTab_GetCount
+    AvisTab_GetCurSel
+    AvisTab_SetCurSel
+    AvisTab_GetTabPathW
+    AvisTab_GetTabEditor
+    AvisTab_SetTabTitleW
+    AvisTab_RemoveTab
+    AvisTab_ClearAll
+    AvisTab_CloseOthers

@@ -1,0 +1,184 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\apps\mod\MsvcIde\ide_storage.avis
+if (!class_exists('AvisIdeStorage', false)) {
+    class AvisIdeStorage {
+        private $ffi;
+
+        public function __construct($ffi) {
+            $this->ffi = $ffi;
+        }
+
+        public function ensureDir(string $dir): void {
+            if ($this->ffi->root !== null) {
+                $this->ffi->root->AvisRoot_EnsureDirW($this->ffi->wide($this->ffi->root, $dir));
+                return;
+            }
+            if (!is_dir($dir)) @mkdir($dir, 0777, true);
+        }
+
+        public function readText(string $path): string {
+            if ($this->ffi->fio !== null) {
+                $wPath = $this->ffi->wide($this->ffi->fio, $path);
+                if ((int)$this->ffi->fio->AvisFio_FileExistsW($wPath) === 0) return '';
+                $wBuf = $this->ffi->fio->new("uint16_t[65536]");
+                if ((int)$this->ffi->fio->AvisFio_ReadAllWideW($wPath, $wBuf, 65536) > 0) {
+                    return $this->ffi->utf8($wBuf);
+                }
+            }
+            return file_exists($path) ? (string)file_get_contents($path) : '';
+        }
+
+        public function writeText(string $path, string $text): bool {
+            $this->ensureDir(dirname($path));
+            if ($this->ffi->fio !== null) {
+                $rc = (int)$this->ffi->fio->AvisFio_WriteAllWideW(
+                    $this->ffi->wide($this->ffi->fio, $path),
+                    $this->ffi->wide($this->ffi->fio, $text)
+                );
+                if ($rc > 0) return true;
+            }
+            return file_put_contents($path, $text) !== false;
+        }
+
+        public function deleteFile(string $path): bool {
+            if ($this->ffi->fio !== null) {
+                if ((int)$this->ffi->fio->AvisFio_DeleteFileW($this->ffi->wide($this->ffi->fio, $path)) > 0) {
+                    return true;
+                }
+            }
+            return file_exists($path) && @unlink($path);
+        }
+
+        public function iniStr(string $iniPath, string $sec, string $key, string $def = ''): string {
+            if ($this->ffi->ini !== null) {
+                $wOut = $this->ffi->ini->new("uint16_t[4096]");
+                $this->ffi->ini->AvisIni_ReadStrW(
+                    $this->ffi->wide($this->ffi->ini, $iniPath),
+                    $this->ffi->wide($this->ffi->ini, $sec),
+                    $this->ffi->wide($this->ffi->ini, $key),
+                    $this->ffi->wide($this->ffi->ini, $def),
+                    $wOut,
+                    4096
+                );
+                return $this->ffi->utf8($wOut);
+            }
+            return $def;
+        }
+
+        public function iniInt(string $iniPath, string $sec, string $key, int $def = 0): int {
+            if ($this->ffi->ini !== null) {
+                return (int)$this->ffi->ini->AvisIni_ReadIntW(
+                    $this->ffi->wide($this->ffi->ini, $iniPath),
+                    $this->ffi->wide($this->ffi->ini, $sec),
+                    $this->ffi->wide($this->ffi->ini, $key),
+                    $def
+                );
+            }
+            return $def;
+        }
+
+        public function setIniStr(string $iniPath, string $sec, string $key, string $val): void {
+            $this->ensureDir(dirname($iniPath));
+            if ($this->ffi->ini !== null) {
+                $this->ffi->ini->AvisIni_WriteStrW(
+                    $this->ffi->wide($this->ffi->ini, $iniPath),
+                    $this->ffi->wide($this->ffi->ini, $sec),
+                    $this->ffi->wide($this->ffi->ini, $key),
+                    $this->ffi->wide($this->ffi->ini, $val)
+                );
+            }
+        }
+
+        public function setIniInt(string $iniPath, string $sec, string $key, int $val): void {
+            $this->ensureDir(dirname($iniPath));
+            if ($this->ffi->ini !== null) {
+                $this->ffi->ini->AvisIni_WriteIntW(
+                    $this->ffi->wide($this->ffi->ini, $iniPath),
+                    $this->ffi->wide($this->ffi->ini, $sec),
+                    $this->ffi->wide($this->ffi->ini, $key),
+                    $val
+                );
+            }
+        }
+
+        public function formatJson(string $rawJson, string $tmpPath): array {
+            $this->ensureDir(dirname($tmpPath));
+            if ($this->ffi->json !== null) {
+                $h = (int)$this->ffi->json->AvisJson_ParseStringW($this->ffi->wide($this->ffi->json, $rawJson));
+                if ($h === 0) return ['ok' => false, 'text' => '', 'err' => 'AvisJson_ParseStringW failed'];
+                $saved = (int)$this->ffi->json->AvisJson_SaveFileW($h, $this->ffi->wide($this->ffi->json, $tmpPath), 1);
+                $this->ffi->json->AvisJson_Free($h);
+                if ($saved > 0 && file_exists($tmpPath)) {
+                    $txt = $this->readText($tmpPath);
+                    $this->deleteFile($tmpPath);
+                    return ['ok' => true, 'text' => $txt, 'err' => ''];
+                }
+            }
+            $dec = json_decode($rawJson, true);
+            if (!is_array($dec)) return ['ok' => false, 'text' => '', 'err' => json_last_error_msg()];
+            return ['ok' => true, 'text' => (string)json_encode($dec, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), 'err' => ''];
+        }
+
+        public function logBuildCsv(string $csvPath, array $cols): void {
+            $this->ensureDir(dirname($csvPath));
+            $pipe = implode('|', array_map(static fn($v): string => str_replace(["\r", "\n", "|"], ' ', (string)$v), $cols));
+            if ($this->ffi->csv !== null) {
+                $this->ffi->csv->AvisCsv_AppendRowToFileW(
+                    $this->ffi->wide($this->ffi->csv, $csvPath),
+                    $this->ffi->wide($this->ffi->csv, $pipe)
+                );
+                return;
+            }
+            file_put_contents($csvPath, implode(',', $cols) . "\r\n", FILE_APPEND);
+        }
+
+        public function exportSolutionXml(string $xmlPath, string $wsName, array $files): void {
+            if ($this->ffi->xml === null) return;
+            $this->ensureDir(dirname($xmlPath));
+            $h = (int)$this->ffi->xml->AvisXml_CreateFileW(
+                $this->ffi->wide($this->ffi->xml, $xmlPath),
+                $this->ffi->wide($this->ffi->xml, 'AvisCodeStudioSolution')
+            );
+            if ($h === 0) return;
+            $this->ffi->xml->AvisXml_WriteAttrW($h, $this->ffi->wide($this->ffi->xml, 'Workspace'), $this->ffi->wide($this->ffi->xml, $wsName));
+            $this->ffi->xml->AvisXml_WriteAttrW($h, $this->ffi->wide($this->ffi->xml, 'Updated'), $this->ffi->wide($this->ffi->xml, date('c')));
+            $this->ffi->xml->AvisXml_BeginElementW($h, $this->ffi->wide($this->ffi->xml, 'Files'));
+            foreach ($files as $f) {
+                $this->ffi->xml->AvisXml_BeginElementW($h, $this->ffi->wide($this->ffi->xml, 'File'));
+                $this->ffi->xml->AvisXml_WriteAttrW($h, $this->ffi->wide($this->ffi->xml, 'Ext'), $this->ffi->wide($this->ffi->xml, strtolower(pathinfo($f, PATHINFO_EXTENSION))));
+                $this->ffi->xml->AvisXml_WriteTextW($h, $this->ffi->wide($this->ffi->xml, $f));
+                $this->ffi->xml->AvisXml_EndElement($h);
+            }
+            $this->ffi->xml->AvisXml_EndElement($h);
+            $this->ffi->xml->AvisXml_CloseFile($h);
+        }
+
+        public function createTemplate(int $kind, string $v11Root, string $srcDir): array {
+            $ts = date('His');
+            if ($kind === 0) {
+                $p = "{$srcDir}\\avis_mod_{$ts}.c";
+                $c = "#include \"avis_root.h\"\r\n#include \"avis_fio.h\"\r\n\r\n__declspec(dllexport) int AVIS_CALL AvisMod_Init(void) {\r\n    return 1;\r\n}\r\n";
+            } elseif ($kind === 1) {
+                $p = "{$srcDir}\\avis_mod_{$ts}.h";
+                $g = "AVIS_MOD_{$ts}_H";
+                $c = "#ifndef {$g}\r\n#define {$g}\r\n\r\n#include \"avis_root.h\"\r\n\r\n#ifdef __cplusplus\r\nextern \"C\" {\r\n#endif\r\n\r\n__declspec(dllexport) int AVIS_CALL AvisMod_Init(void);\r\n\r\n#ifdef __cplusplus\r\n}\r\n#endif\r\n\r\n#endif\r\n";
+            } elseif ($kind === 2) {
+                $p = "{$v11Root}\\apps\\App_{$ts}.avis";
+                $c = "<?php\r\navis_load_bin('C:\\\\Mercwar-AI\\\\dc2win\\\\dc2win_bk\\\\AVIS\\\\v1.1\\\\controls\\\\window\\\\cmn_launcher.bin')->launch([\r\n    'caller' => __FILE__,\r\n    'json'   => 'json\\\\WebView2.json',\r\n    'node'   => 'main',\r\n    'proc'   => ['proc\\\\WebView2.json'],\r\n]);\r\n";
+            } elseif ($kind === 3) {
+                $p = "{$v11Root}\\apps\\proc\\proc_{$ts}.json";
+                $c = "{\r\n  \"default_node\": \"main\",\r\n  \"windows\": {\r\n    \"main\": {\r\n      \"procs\": {\r\n        \"on_load\": [\r\n          { \"cmd\": \"set_title\", \"title\": \"AVIS App {$ts}\" }\r\n        ]\r\n      }\r\n    }\r\n  }\r\n}\r\n";
+            } else {
+                $p = "{$v11Root}\\apps\\mod\\MsvcIde\\task_{$ts}.bat";
+                $c = "@echo off\r\nsetlocal\r\necho Executing AVIS build task {$ts}...\r\nendlocal\r\n";
+            }
+            $this->writeText($p, $c);
+            return ['path' => $p, 'content' => $c];
+        }
+    }
+}
+return new class {
+    public function create($ffi) {
+        return new AvisIdeStorage($ffi);
+    }
+};

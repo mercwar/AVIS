@@ -1,0 +1,82 @@
+; ============================================================================
+; avis_tree_mod.avis — Native C TreeView & Lazy Subfolder Loader (avis_tree.dll)
+; ============================================================================
+
+include "ext\avis_tree.dll"
+
+let AVIS_TREE_ID    = 1401
+let AVIS_TREE_WIDTH = 260
+
+let TREE_CMD_OPEN   = 3101
+let TREE_CMD_NEWF   = 3102
+let TREE_CMD_NEWD   = 3103
+let TREE_CMD_RENAME = 3104
+let TREE_CMD_DELETE = 3105
+let TREE_CMD_COPY   = 3106
+let TREE_CMD_REFR   = 3107
+
+_FG_LetEx(0, 1602, 512)
+let pTvNodeTag      = _FG_GetEx(0, 1602)
+
+_FG_LetEx(0, 1610, 1024)
+let pRootBaseW      = _FG_GetEx(0, 1610)
+
+_FG_LetEx(0, 1611, 1024)
+let pAppDirW        = _FG_GetEx(0, 1611)
+
+proc AvisTreeMod_Create(hwndParent, x, y, width, height)
+    return AvisTree_CreateW(hwndParent, AVIS_TREE_ID, x, y, width, height, 1)
+endproc
+
+proc AvisTreeMod_GetSelectedTextW(hTree, outTextBufW, maxChars)
+    if hTree == 0
+        return 0
+    endif
+
+    let hSel = AvisTree_GetSelectedItem(hTree)
+    if hSel == 0
+        return 0
+    endif
+
+    let isFolder = AvisTree_IsItemFolder(hTree, hSel)
+    if isFolder == 1
+        return 0
+    endif
+
+    RtlZeroMemory(pTvNodeTag, 512)
+    AvisTree_GetItemTagW(hTree, hSel, pTvNodeTag, 250)
+    lstrcpyW(outTextBufW, pTvNodeTag)
+    return hSel
+endproc
+
+proc AvisTreeMod_LoadFromPhp(hTree, rootLabelW, phpCmdA, manifestPathW)
+    if hTree == 0
+        return 0
+    endif
+
+    RtlZeroMemory(pRootBaseW, 1024)
+    AvisRoot_GetRootDirW(pRootBaseW, 500)
+
+    RtlZeroMemory(pAppDirW, 1024)
+    AvisRoot_MakePathW(pRootBaseW, "apps\\avis", pAppDirW, 500)
+
+    AvisTree_Clear(hTree)
+    let hRoot = AvisTree_AddNodeW(hTree, 0, "Project1 (AVIS + MSVC)", ".", 1)
+    return AvisTree_PopulateDirW(hTree, hRoot, pAppDirW, "")
+endproc
+
+proc AvisTreeMod_HydrateFolderItem(hTree, hFolder)
+    return 1
+endproc
+
+proc AvisTreeMod_HydrateSelectedFolder(hTree)
+    return 1
+endproc
+
+proc AvisTreeMod_Resize(hTree, x, y, width, height)
+    if hTree == 0
+        return 0
+    endif
+    MoveWindow(hTree, x, y, width, height, 1)
+    return 1
+endproc

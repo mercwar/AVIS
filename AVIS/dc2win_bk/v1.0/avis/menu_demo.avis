@@ -1,0 +1,51 @@
+use_header "ext\windows_hdr.dll"
+load_dll "kernel32.dll"
+load_dll "user32.dll"
+load_dll "ext\avis_shader.dll"
+load_dll "ext\avis_menu.dll"
+
+hInst = GetModuleHandleW(0)
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(0, IDC_HAND)
+wc.lpszClassName = "AvisHoloMenuWin"
+RegisterClassExW(&wc)
+
+win = CreateWindowExW(0, "AvisHoloMenuWin", "AVIS Holographic Launcher", WS_OVERLAPPEDWINDOW, 160, 100, 820, 560, 0, 0, hInst, 0)
+
+ctx = Shader_Init(win, 820, 560)
+Shader_CompileHLSL(ctx, "cbuffer Params : register(b0) { float iTime; float2 iRes; float pad; }; float4 main(float4 pos : SV_Position) : SV_Target { float2 uv = pos.xy / iRes; float2 p = (uv - 0.5) * float2(iRes.x / iRes.y, 1.0); float grid = smoothstep(0.94, 0.99, abs(sin(p.x * 28.0 + sin(p.y * 4.0 + iTime)))) + smoothstep(0.94, 0.99, abs(sin(p.y * 28.0 - iTime * 1.5))); float scan = 0.85 + 0.15 * sin(pos.y * 1.8 - iTime * 12.0); float glow = exp(-length(p) * 2.2); float3 baseCol = float3(0.03, 0.08, 0.16) + float3(0.0, 0.45, 0.65) * glow + float3(0.1, 0.75, 0.95) * grid * 0.35; return float4(baseCol * scan, 1.0); }")
+
+menu = Menu_Create(win)
+Menu_AddItem(menu, 1, "01 // LAUNCH RUNTIME MODULE", "Invokes Stub_LaunchApp (rebindable to any DLL)", 60, 120, 480, 68)
+Menu_AddItem(menu, 2, "02 // CYCLE HOLOGRAM MATRIX", "Invokes Stub_ToggleFx shader state handler", 60, 206, 480, 68)
+Menu_AddItem(menu, 3, "03 // INSPECT SDK HEADERS", "Invokes Stub_OpenSettings diagnostics stub", 60, 292, 480, 68)
+Menu_AddItem(menu, 4, "04 // TERMINATE SESSION", "Invokes Stub_ExitApp clean shutdown stub", 60, 378, 480, 68)
+
+Menu_BindCallback(menu, 1, "avis_menu.dll", "Stub_LaunchApp")
+Menu_BindCallback(menu, 2, "avis_menu.dll", "Stub_ToggleFx")
+Menu_BindCallback(menu, 3, "avis_menu.dll", "Stub_OpenSettings")
+Menu_BindCallback(menu, 4, "avis_menu.dll", "Stub_ExitApp")
+
+on_paint win
+    t = GetTickCount()
+    Shader_Render(ctx, t)
+    Menu_DrawOverlay(menu)
+    ValidateRect(win, 0)
+end
+
+ShowWindow(win, SW_SHOW)
+UpdateWindow(win)
+SetTimer(win, 1, 16, 0)
+
+MSG msg
+while GetMessageW(&msg, 0, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+    Menu_Poll(menu)
+    InvalidateRect(win, 0, 0)
+end

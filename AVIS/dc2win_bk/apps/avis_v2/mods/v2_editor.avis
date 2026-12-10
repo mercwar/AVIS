@@ -1,0 +1,83 @@
+; ============================================================================
+; avis_v2/mods/v2_editor.avis — Scintilla Editor, UTF-8 File I/O & Symbols
+; ============================================================================
+
+proc V2Editor_Create(hwnd)
+    let edStyle = WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_VSCROLL | WS_HSCROLL
+    let hSci = CreateWindowExW(0, "Scintilla", 0, edStyle, 250, 32, 600, 460, hwnd, IDC_V2_SCI, g_hSciLib, 0)
+    if hSci == 0
+        let hSci = CreateWindowExW(0, "Scintilla", 0, edStyle, 250, 32, 600, 460, hwnd, IDC_V2_SCI, AVIS_HINST, 0)
+    endif
+    if hSci == 0
+        let fbStyle = edStyle | 4292
+        let hSci = CreateWindowExW(EX_CLIENTEDGE, "EDIT", 0, fbStyle, 250, 32, 600, 460, hwnd, IDC_V2_SCI, AVIS_HINST, 0)
+    endif
+    AvisSci_InitDarkC(hSci)
+    return hSci
+endproc
+
+proc V2Editor_LoadFile(hwnd, fullPathW)
+    let hSci  = GetDlgItem(hwnd, IDC_V2_SCI)
+    let hOut  = GetDlgItem(hwnd, IDC_V2_OUT)
+    let hSyms = GetDlgItem(hwnd, IDC_V2_SYMS)
+
+    if AvisFio_FileExistsW(fullPathW) == 0
+        SetWindowTextW(hOut, fullPathW)
+        return 0
+    endif
+
+    let pUtf8 = AvisFio_ReadAllUtf8W(fullPathW, 0)
+    if pUtf8 == 0
+        return 0
+    endif
+
+    V2Browser_SetVisibleMode(hwnd, 0)
+
+    SendMessageA(hSci, 2171, 0, 0)
+    SendMessageA(hSci, 2181, 0, pUtf8)
+    if SendMessageA(hSci, 2183, 0, 0) == 0
+        SetWindowTextA(hSci, pUtf8)
+    endif
+
+    AvisFio_FreeBuffer(pUtf8)
+    SetWindowTextW(hwnd, fullPathW)
+    SetWindowTextW(hOut, fullPathW)
+    AvisCobj_FillSymbolTreeW(hSyms, fullPathW)
+    SetFocus(hSci)
+    return 1
+endproc
+
+proc V2Editor_SaveActive(hwnd)
+    let hSci = GetDlgItem(hwnd, IDC_V2_SCI)
+    let hOut = GetDlgItem(hwnd, IDC_V2_OUT)
+    if lstrlenW(pV2OpenPathW) == 0
+        SetWindowTextW(hOut, "[Save] Open a file from the Project Explorer first.")
+        return 0
+    endif
+
+    let txtLen = SendMessageA(hSci, 2183, 0, 0)
+    let maxLen = txtLen + 1
+    RtlZeroMemory(pV2TextBufA, 65536)
+    SendMessageA(hSci, 2182, maxLen, pV2TextBufA)
+
+    AvisFio_WriteAllUtf8W(pV2OpenPathW, pV2TextBufA, txtLen)
+    SetWindowTextW(hOut, pV2OpenPathW)
+    AvisCobj_FillSymbolTreeW(GetDlgItem(hwnd, IDC_V2_SYMS), pV2OpenPathW)
+    return 1
+endproc
+
+proc V2Editor_JumpToSymbol(hwnd)
+    let hSyms   = GetDlgItem(hwnd, IDC_V2_SYMS)
+    let hSci    = GetDlgItem(hwnd, IDC_V2_SCI)
+    let lineNum = AvisCobj_GetSelectedSymbolLineW(hSyms)
+    if lineNum <= 0
+        return 0
+    endif
+
+    V2Browser_SetVisibleMode(hwnd, 0)
+    let zLine = lineNum + -1
+    SendMessageA(hSci, 2024, zLine, 0)
+    SendMessageA(hSci, 2169, 0, 0)
+    SetFocus(hSci)
+    return lineNum
+endproc

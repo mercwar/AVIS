@@ -1,0 +1,97 @@
+{
+  "window": {
+    "id": 5001,
+    "title": "AVIS v1.1 WebView2 Browser - cron.iblogger.org",
+    "x": 120,
+    "y": 80,
+    "w": 1280,
+    "h": 820,
+    "bg_brush": 6
+  },
+  "controls": [
+    {
+      "id": 1001,
+      "bin": "controls/ocx/common.bin",
+      "type": "button",
+      "caption": "Back",
+      "action": "nav_back",
+      "x": 6,
+      "y": 6,
+      "w": 56,
+      "h": 30
+    },
+    {
+      "id": 1002,
+      "bin": "controls/ocx/common.bin",
+      "type": "button",
+      "caption": "Forward",
+      "action": "nav_forward",
+      "x": 66,
+      "y": 6,
+      "w": 62,
+      "h": 30
+    },
+    {
+      "id": 1003,
+      "bin": "controls/ocx/common.bin",
+      "type": "button",
+      "caption": "Reload",
+      "action": "nav_reload",
+      "x": 132,
+      "y": 6,
+      "w": 58,
+      "h": 30
+    },
+    {
+      "id": 1004,
+      "bin": "controls/ocx/common.bin",
+      "type": "button",
+      "caption": "Home",
+      "action": "nav_home",
+      "x": 194,
+      "y": 6,
+      "w": 56,
+      "h": 30
+    },
+    {
+      "id": 2001,
+      "bin": "controls/ocx/common.bin",
+      "type": "edit",
+      "text": "https://cron.iblogger.org",
+      "x": 256,
+      "y": 8,
+      "w": 958,
+      "h": 26,
+      "dock": "fill-width",
+      "right_margin": 60
+    },
+    {
+      "id": 1005,
+      "bin": "controls/ocx/common.bin",
+      "type": "button",
+      "caption": "Go",
+      "action": "nav_go",
+      "default": true,
+      "x": 1220,
+      "y": 6,
+      "w": 48,
+      "h": 30,
+      "dock": "anchor-right",
+      "right_offset": 6
+    },
+    {
+      "id": 6001,
+      "bin": "controls/ocx/wv2.bin",
+      "type": "webview",
+      "url": "https://cron.iblogger.org",
+      "user_data_dir": "cache\\wv2_browser_profile",
+      "x": 0,
+      "y": 42,
+      "w": 1280,
+      "h": 778,
+      "dock": "fill-client",
+      "right_margin": 0,
+      "bottom_margin": 0
+    }
+  ]
+}

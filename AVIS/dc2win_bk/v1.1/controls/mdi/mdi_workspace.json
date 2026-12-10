@@ -1,0 +1,21 @@
+{
+  "frame": {
+    "title": "AVIS v1.1 — MDI Browser & Control Workspace",
+    "x": 80,
+    "y": 50,
+    "w": 1340,
+    "h": 860
+  },
+  "children": [
+    {
+      "id": 7001,
+      "title": "AVIS WebView2 Browser (Compiled .bin)",
+      "bin": "controls\\wv2_host\\wv2_json_host.bin",
+      "target": "controls\\wv2\\manual_view.php",
+      "x": 16,
+      "y": 16,
+      "w": 1280,
+      "h": 760
+    }
+  ]
+}

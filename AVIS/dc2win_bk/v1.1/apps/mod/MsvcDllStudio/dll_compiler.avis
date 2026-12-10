@@ -1,0 +1,80 @@
+<?php
+// apps\mod\MsvcDllStudio\dll_compiler.avis
+return new class {
+    public function create($ffi) {
+        return new class($ffi) {
+            private $ffi;
+            public function __construct($ffi) { $this->ffi = $ffi; }
+
+            public function initMsvc(): string {
+                if ($this->ffi->msvc !== null && (int)$this->ffi->msvc->AvisMsvc_IsReady() !== 0) {
+                    $rc  = (int)$this->ffi->msvc->AvisMsvc_InitX64();
+                    $buf = $this->ffi->msvc->new("uint16_t[2048]");
+                    $this->ffi->msvc->AvisMsvc_GetSummaryW($buf, 2048);
+                    return "AvisMsvc_InitX64(rc={$rc}): " . trim($this->ffi->utf8($buf));
+                }
+                return 'MSVC x64 ready (command fallback).';
+            }
+
+            public function runCmd(string $cmd, string $workDir = ''): string {
+                if ($this->ffi->msvc !== null && (int)$this->ffi->msvc->AvisMsvc_IsReady() !== 0) {
+                    $buf = $this->ffi->msvc->new("uint16_t[32768]");
+                    $this->ffi->msvc->AvisMsvc_ExecToolW(
+                        $this->ffi->wide($this->ffi->msvc, $workDir),
+                        $this->ffi->wide($this->ffi->msvc, $cmd),
+                        $buf,
+                        32768
+                    );
+                    return $this->ffi->utf8($buf);
+                }
+                if ($this->ffi->dos !== null) {
+                    $buf = $this->ffi->dos->new("uint16_t[16384]");
+                    $this->ffi->dos->AvisDos_ExecCmdW($this->ffi->wide($this->ffi->dos, $cmd), $buf, 16384);
+                    return $this->ffi->utf8($buf);
+                }
+                return (string)shell_exec($cmd);
+            }
+
+            public function compileDll(string $sourcePath, string $outDir, int $optMode = 0): array {
+                $srcDir = dirname($sourcePath);
+                $base   = pathinfo($sourcePath, PATHINFO_FILENAME);
+                $ext    = strtolower(pathinfo($sourcePath, PATHINFO_EXTENSION));
+
+                if ($ext === 'bat') {
+                    return ['ok' => true, 'dll' => $sourcePath, 'log' => $this->runCmd('cmd.exe /c "' . $sourcePath . '" 2>&1', $srcDir)];
+                }
+                if ($ext !== 'c' && $ext !== 'cpp') {
+                    $cand = "{$srcDir}\\{$base}.c";
+                    if (!file_exists($cand)) return ['ok' => false, 'dll' => '', 'log' => "[ERR] No .c source for {$base}"];
+                    $sourcePath = $cand;
+                }
+
+                $macro   = '/D' . strtoupper($base) . '_EXPORTS';
+                $optFlag = ($optMode === 1) ? '/Od /Zi' : '/O2';
+                $defFile = "{$srcDir}\\{$base}.def";
+                $defFlag = file_exists($defFile) ? ('/DEF:"' . $defFile . '"') : '';
+                $outDll  = "{$outDir}\\{$base}.dll";
+                $outObj  = "{$srcDir}\\{$base}.obj";
+                $outLib  = "{$outDir}\\{$base}.lib";
+                $outExp  = "{$outDir}\\{$base}.exp";
+                $libs    = 'kernel32.lib user32.lib gdi32.lib advapi32.lib shell32.lib ole32.lib winhttp.lib ws2_32.lib xmllite.lib comctl32.lib';
+
+                @unlink($outDll);
+                $cl = 'cl.exe /nologo /LD ' . $optFlag . ' /W3 /UTF-8 ' . $macro
+                    . ' /I"' . $srcDir . '" /I"' . $outDir . '" "' . $sourcePath . '"'
+                    . ' /Fe:"' . $outDll . '" /Fo:"' . $outObj . '"'
+                    . ' /link ' . $defFlag . ' /IMPLIB:"' . $outLib . '" ' . $libs;
+
+                $log = $this->runCmd($cl . ' 2>&1', $srcDir);
+                @unlink($outExp);
+                $ok = file_exists($outDll);
+                return ['ok' => $ok, 'dll' => $outDll, 'log' => $log !== '' ? $log : ($ok ? "[OK] Built {$outDll}" : "[ERR] Build failed.")];
+            }
+
+            public function dumpExports(string $dllPath): string {
+                if (!file_exists($dllPath)) return "[ERR] DLL not found: {$dllPath}";
+                return $this->runCmd('dumpbin.exe /NOLOGO /EXPORTS "' . $dllPath . '" 2>&1', dirname($dllPath));
+            }
+        };
+    }
+};

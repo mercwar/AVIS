@@ -1,0 +1,10 @@
+LIBRARY avis_msvc
+EXPORTS
+    AvisMsvc_IsReady
+    AvisMsvc_FindVsInstallW
+    AvisMsvc_FindVcVarsW
+    AvisMsvc_InitX64
+    AvisMsvc_GetVarW
+    AvisMsvc_GetToolPathW
+    AvisMsvc_GetSummaryW
+    AvisMsvc_ExecToolW

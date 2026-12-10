@@ -1,0 +1,354 @@
+[09:15:35] [1] Loaded window JSON: C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\win\default_win.json
+[09:15:35] [2] Window created hwnd=17501376 topLevel=1
+[09:15:36] [3] Mounted id=1001 type=groupbox hwnd=14421346
+[09:15:36] [3] Mounted id=1002 type=defpush hwnd=6227084
+[09:15:36] [3] Mounted id=1003 type=autocheckbox hwnd=3081874
+[09:15:36] [3] Mounted id=1004 type=autoradio hwnd=30018288
+[09:15:36] [3] Mounted id=1005 type=autoradio hwnd=26740330
+[09:15:36] [3] Mounted id=2001 type=label hwnd=36767426
+[09:15:36] [3] Mounted id=2002 type=edit hwnd=7801800
+[09:15:36] [3] Mounted id=2003 type=label hwnd=4523288
+[09:15:36] [3] Mounted id=2004 type=combobox hwnd=21234624
+[09:15:36] [3] Mounted id=2005 type=listbox hwnd=12193286
+[09:15:36] [3] Mounted id=2006 type=trackbar hwnd=6490436
+[09:15:36] [3] Mounted id=2007 type=progressbar hwnd=29493948
+[09:15:36] [3] Mounted id=1006 type=push hwnd=3476488
+[09:15:36] [4] Window ready
+[09:17:04] [1] Loaded window JSON: C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\win\default_win.json
+[09:17:04] [2] Window created hwnd=10685322 topLevel=1
+[09:17:04] [3] Mounted id=1001 type=groupbox hwnd=3279782
+[09:17:04] [3] Mounted id=1002 type=defpush hwnd=29690556
+[09:17:04] [3] Mounted id=1003 type=autocheckbox hwnd=16779938
+[09:17:04] [3] Mounted id=1004 type=autoradio hwnd=4588824
+[09:17:04] [3] Mounted id=1005 type=autoradio hwnd=7867336
+[09:17:04] [3] Mounted id=2001 type=label hwnd=36832962
+[09:17:04] [3] Mounted id=2002 type=edit hwnd=26805866
+[09:17:04] [3] Mounted id=2003 type=label hwnd=30083824
+[09:17:04] [3] Mounted id=2004 type=combobox hwnd=3147410
+[09:17:04] [3] Mounted id=2005 type=listbox hwnd=14486882
+[09:17:04] [3] Mounted id=2006 type=trackbar hwnd=24776140
+[09:17:04] [3] Mounted id=2007 type=progressbar hwnd=8915364
+[09:17:04] [3] Mounted id=1006 type=push hwnd=5179368
+[09:17:04] [4] Window ready
+[09:23:04] [1] Window OCX reading JSON file: C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\win\default_win.json
+[09:23:09] [1] Window OCX reading JSON file: C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\win\browser_win.json
+[09:23:13] [1] Window OCX reading JSON file: C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\win\browser_win.json
+[09:24:11] [1] Window OCX reading JSON file: C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\win\browser_win.json
+[09:24:11] [2] Window created hwnd=3868306 topLevel=1
+[09:24:11] [3] Mounted id=1001 type=push hwnd=18811530
+[09:24:11] [3] Mounted id=1002 type=push hwnd=14091842
+[09:24:11] [3] Mounted id=1003 type=push hwnd=26477556
+[09:24:11] [3] Mounted id=2001 type=edit hwnd=11537770
+[09:24:11] [3] Mounted id=1004 type=defpush hwnd=5835734
+[09:24:11] [3] Mounted id=6001 type=webview hwnd=14290720
+[09:24:11] [4] Window ready
+[09:27:19] [1] Window OCX reading JSON file: browser_win.json
+[09:27:19] [2] Window created hwnd=15666494 topLevel=1
+[09:27:19] [3] Mounted id=1001 type=push hwnd=4263042
+[09:27:19] [3] Mounted id=1002 type=push hwnd=14486586
+[09:27:19] [3] Mounted id=1003 type=push hwnd=6163862
+[09:27:19] [3] Mounted id=1004 type=push hwnd=35914914
+[09:27:19] [3] Mounted id=2001 type=edit hwnd=21825626
+[09:27:19] [3] Mounted id=1005 type=defpush hwnd=30671518
+[09:27:20] [3] Mounted id=6001 type=webview hwnd=14092568
+[09:27:20] [4] Window ready
+[09:29:15] [1] Window OCX reading JSON file: browser_win.json
+[09:29:15] [2] Window created hwnd=3081248 topLevel=1
+[09:29:15] [3] Mounted id=1001 type=push hwnd=24120722
+[09:29:15] [3] Mounted id=1002 type=push hwnd=3998706
+[09:29:15] [3] Mounted id=1003 type=push hwnd=11209922
+[09:29:15] [3] Mounted id=1004 type=push hwnd=30607914
+[09:29:15] [3] Mounted id=2001 type=edit hwnd=11996522
+[09:29:15] [3] Mounted id=1005 type=defpush hwnd=10948296
+[09:29:16] [3] Mounted id=6001 type=webview hwnd=10489424
+[09:29:16] [4] Window ready
+[09:33:31] [1] Window OCX reading JSON file: browser_win.json
+[09:33:31] [2] Window created hwnd=7539162 topLevel=1
+[09:33:31] [3] Mounted id=1001 type=push hwnd=8128514
+[09:33:31] [3] Mounted id=1002 type=push hwnd=6491542
+[09:33:31] [3] Mounted id=1003 type=push hwnd=18025122
+[09:33:31] [3] Mounted id=1004 type=push hwnd=15797566
+[09:33:31] [3] Mounted id=2001 type=edit hwnd=14681666
+[09:33:31] [3] Mounted id=1005 type=defpush hwnd=22022234
+[09:33:31] [3] Mounted id=6001 type=webview hwnd=3999620
+[09:33:31] [4] Window ready
+[09:35:27] [1] Window OCX reading JSON file: browser_win.json
+[09:35:27] [2] Window created hwnd=6097436 topLevel=1
+[09:35:27] [3] Mounted id=1001 type=push hwnd=8717416
+[09:35:27] [3] Mounted id=1002 type=push hwnd=4195314
+[09:35:27] [3] Mounted id=1003 type=push hwnd=24905722
+[09:35:27] [3] Mounted id=1004 type=push hwnd=10292356
+[09:35:27] [3] Mounted id=2001 type=edit hwnd=17631770
+[09:35:27] [3] Mounted id=1005 type=defpush hwnd=5704766
+[09:35:28] [3] Mounted id=6001 type=webview hwnd=4459650
+[09:35:28] [4] Window ready
+[09:35:46] [1] Window OCX reading JSON file: browser_win.json
+[09:35:46] [2] Window created hwnd=31982238 topLevel=1
+[09:35:46] [3] Mounted id=1001 type=push hwnd=6752922
+[09:35:46] [3] Mounted id=1002 type=push hwnd=10686032
+[09:35:46] [3] Mounted id=1003 type=push hwnd=11928612
+[09:35:46] [3] Mounted id=1004 type=push hwnd=6030822
+[09:35:46] [3] Mounted id=2001 type=edit hwnd=7670234
+[09:35:46] [3] Mounted id=1005 type=defpush hwnd=18156194
+[09:35:48] [3] Mounted id=6001 type=webview hwnd=22283200
+[09:35:48] [4] Window ready
+[09:36:14] [1] Window OCX reading JSON file: browser_win.json
+[09:36:14] [2] Window created hwnd=6490652 topLevel=1
+[09:36:14] [3] Mounted id=1001 type=push hwnd=15994174
+[09:36:14] [3] Mounted id=1002 type=push hwnd=6753686
+[09:36:14] [3] Mounted id=1003 type=push hwnd=15208532
+[09:36:14] [3] Mounted id=1004 type=push hwnd=8785982
+[09:36:14] [3] Mounted id=2001 type=edit hwnd=31328810
+[09:36:14] [3] Mounted id=1005 type=defpush hwnd=8063300
+[09:36:15] [3] Mounted id=6001 type=webview hwnd=13374006
+[09:36:15] [4] Window ready
+[09:36:27] [1] Window OCX reading JSON file: browser_win.json
+[09:36:27] [2] Window created hwnd=22415450 topLevel=1
+[09:36:27] [3] Mounted id=1001 type=push hwnd=6883994
+[09:36:27] [3] Mounted id=1002 type=push hwnd=5966910
+[09:36:27] [3] Mounted id=1003 type=push hwnd=32113310
+[09:36:27] [3] Mounted id=1004 type=push hwnd=22414272
+[09:36:27] [3] Mounted id=2001 type=edit hwnd=12059266
+[09:36:27] [3] Mounted id=1005 type=defpush hwnd=14879802
+[09:36:29] [3] Mounted id=6001 type=webview hwnd=13043422
+[09:36:29] [4] Window ready
+[09:40:06] [1] Window OCX reading JSON file: browser_win.json
+[09:40:06] [2] Window created hwnd=39191520 topLevel=1
+[09:40:06] [3] Mounted id=1001 type=push hwnd=26412398
+[09:40:06] [3] Mounted id=1002 type=push hwnd=15140364
+[09:40:06] [3] Mounted id=1003 type=push hwnd=15010086
+[09:40:06] [3] Mounted id=1004 type=push hwnd=14748578
+[09:40:06] [3] Mounted id=2001 type=edit hwnd=24055122
+[09:40:06] [3] Mounted id=1005 type=defpush hwnd=14159218
+[09:40:08] [3] Mounted id=6001 type=webview hwnd=25822740
+[09:40:08] [4] Window ready
+[09:41:19] [1] Window OCX reading JSON file: browser_win.json
+[09:41:19] [2] Window created hwnd=6949404 topLevel=1
+[09:41:19] [3] Mounted id=1001 type=push hwnd=13502640
+[09:41:19] [3] Mounted id=1002 type=push hwnd=13110396
+[09:41:19] [3] Mounted id=1003 type=push hwnd=14945634
+[09:41:19] [3] Mounted id=1004 type=push hwnd=34147770
+[09:41:19] [3] Mounted id=2001 type=edit hwnd=10423608
+[09:41:19] [3] Mounted id=1005 type=defpush hwnd=9241704
+[09:41:20] [3] Mounted id=6001 type=webview hwnd=4391854
+[09:41:20] [4] Window ready
+[09:42:56] [1] Window OCX reading JSON file: browser_win.json
+[09:42:56] [2] Window created hwnd=23528694 topLevel=1
+[09:42:56] [3] Mounted id=1001 type=push hwnd=9372776
+[09:42:56] [3] Mounted id=1002 type=push hwnd=10225070
+[09:42:56] [3] Mounted id=1003 type=push hwnd=27592758
+[09:42:56] [3] Mounted id=1004 type=push hwnd=32442672
+[09:42:56] [3] Mounted id=2001 type=edit hwnd=24317266
+[09:42:56] [3] Mounted id=1005 type=defpush hwnd=15010722
+[09:42:57] [3] Mounted id=6001 type=webview hwnd=39388128
+[09:42:57] [4] Window ready
+[09:55:27] [1] Window OCX reading JSON file: browser_win.json
+[09:55:27] [2] Window created hwnd=17827962 topLevel=1
+[09:55:27] [3] Mounted id=1001 type=push hwnd=17107024
+[09:55:27] [3] Mounted id=1002 type=push hwnd=4392266
+[09:55:27] [3] Mounted id=1003 type=push hwnd=18091624
+[09:55:27] [3] Mounted id=1004 type=push hwnd=14616912
+[09:55:27] [3] Mounted id=2001 type=edit hwnd=4850134
+[09:55:27] [3] Mounted id=1005 type=defpush hwnd=4194766
+[09:55:28] [3] Mounted id=6001 type=webview hwnd=17891392
+[09:55:28] [4] Window ready
+[09:59:42] [1] Window OCX reading JSON file: browser_win.json
+[09:59:42] [2] Window created hwnd=15730242 topLevel=1
+[09:59:42] [3] Mounted id=1001 type=push hwnd=15141794
+[09:59:42] [3] Mounted id=1002 type=push hwnd=27723830
+[09:59:42] [3] Mounted id=1003 type=push hwnd=22220036
+[09:59:42] [3] Mounted id=1004 type=push hwnd=24052672
+[09:59:42] [3] Mounted id=2001 type=edit hwnd=10030024
+[09:59:42] [3] Mounted id=1005 type=defpush hwnd=9569384
+[09:59:43] [3] Mounted id=6001 type=webview hwnd=36439202
+[09:59:43] [4] Window ready
+[10:02:22] [1] Window OCX reading JSON file: browser_win.json
+[10:02:22] [2] Window created hwnd=24580602 topLevel=1
+[10:02:22] [3] Mounted id=1001 type=push hwnd=28378800
+[10:02:22] [3] Mounted id=1002 type=push hwnd=7997914
+[10:02:22] [3] Mounted id=1003 type=push hwnd=29558658
+[10:02:22] [3] Mounted id=1004 type=push hwnd=13830404
+[10:02:22] [3] Mounted id=2001 type=edit hwnd=13700220
+[10:02:22] [3] Mounted id=1005 type=defpush hwnd=15403302
+[10:02:23] [3] Mounted id=6001 type=webview hwnd=12846264
+[10:02:23] [4] Window ready
+[10:08:02] [1] Window OCX reading JSON file: browser_win.json
+[10:08:02] [2] Window created hwnd=9765992 topLevel=1
+[10:08:02] [3] Mounted id=1001 type=push hwnd=10161096
+[10:08:02] [3] Mounted id=1002 type=push hwnd=12127426
+[10:08:02] [3] Mounted id=1003 type=push hwnd=24579410
+[10:08:02] [3] Mounted id=1004 type=push hwnd=14094902
+[10:08:02] [3] Mounted id=2001 type=edit hwnd=27854902
+[10:08:02] [3] Mounted id=1005 type=defpush hwnd=14485680
+[10:08:03] [3] Mounted id=6001 type=webview hwnd=32704816
+[10:08:03] [4] Window ready
+[10:08:09] [1] Window OCX reading JSON file: browser_win.json
+[10:08:09] [2] Window created hwnd=15599910 topLevel=1
+[10:08:09] [3] Mounted id=1001 type=push hwnd=24711674
+[10:08:09] [3] Mounted id=1002 type=push hwnd=12977336
+[10:08:09] [3] Mounted id=1003 type=push hwnd=27003120
+[10:08:09] [3] Mounted id=1004 type=push hwnd=7736278
+[10:08:09] [3] Mounted id=2001 type=edit hwnd=26478100
+[10:08:09] [3] Mounted id=1005 type=defpush hwnd=47319624
+[10:08:10] [3] Mounted id=6001 type=webview hwnd=13961476
+[10:08:10] [4] Window ready
+[10:08:38] [1] Window OCX reading JSON file: browser_win.json
+[10:08:38] [2] Window created hwnd=5244804 topLevel=1
+[10:08:38] [3] Mounted id=1001 type=push hwnd=8718660
+[10:08:38] [3] Mounted id=1002 type=push hwnd=45157288
+[10:08:38] [3] Mounted id=1003 type=push hwnd=17239218
+[10:08:38] [3] Mounted id=1004 type=push hwnd=22482180
+[10:08:38] [3] Mounted id=2001 type=edit hwnd=8194522
+[10:08:38] [3] Mounted id=1005 type=defpush hwnd=27985974
+[10:08:39] [3] Mounted id=6001 type=webview hwnd=14027012
+[10:08:39] [4] Window ready
+[10:09:33] [1] Window OCX reading JSON file: browser_win.json
+[10:09:33] [2] Window created hwnd=14027900 topLevel=1
+[10:09:33] [3] Mounted id=1001 type=push hwnd=5583710
+[10:09:33] [3] Mounted id=1002 type=push hwnd=47450696
+[10:09:33] [3] Mounted id=1003 type=push hwnd=36964992
+[10:09:33] [3] Mounted id=1004 type=push hwnd=20581102
+[10:09:33] [3] Mounted id=2001 type=edit hwnd=7867350
+[10:09:33] [3] Mounted id=1005 type=defpush hwnd=31722250
+[10:09:34] [3] Mounted id=6001 type=webview hwnd=15141946
+[10:09:34] [4] Window ready
+[10:11:29] [1] Window OCX reading JSON file: browser_win.json
+[10:11:29] [2] Window created hwnd=18418184 topLevel=1
+[10:11:29] [3] Mounted id=1001 type=push hwnd=45616040
+[10:11:29] [3] Mounted id=1002 type=push hwnd=37160098
+[10:11:29] [3] Mounted id=1003 type=push hwnd=28313654
+[10:11:29] [3] Mounted id=1004 type=push hwnd=8522202
+[10:11:29] [3] Mounted id=2001 type=edit hwnd=33229104
+[10:11:29] [3] Mounted id=1005 type=defpush hwnd=19008026
+[10:11:30] [3] Mounted id=6001 type=webview hwnd=27330800
+[10:11:30] [4] Window ready
+[10:12:19] [1] Window OCX reading JSON file: browser_win.json
+[10:12:19] [2] Window created hwnd=31328956 topLevel=1
+[10:12:19] [3] Mounted id=1001 type=push hwnd=32442922
+[10:12:19] [3] Mounted id=1002 type=push hwnd=20974318
+[10:12:19] [3] Mounted id=1003 type=push hwnd=14421116
+[10:12:19] [3] Mounted id=1004 type=push hwnd=41288764
+[10:12:19] [3] Mounted id=2001 type=edit hwnd=8195030
+[10:12:19] [3] Mounted id=1005 type=defpush hwnd=15469626
+[10:12:20] [3] Mounted id=6001 type=webview hwnd=11865800
+[10:12:20] [4] Window ready
+[10:15:04] [1] Window OCX reading JSON file: browser_win.json
+[10:15:04] [2] Window created hwnd=28444726 topLevel=1
+[10:15:04] [3] Mounted id=1001 type=push hwnd=8653274
+[10:15:04] [3] Mounted id=1002 type=push hwnd=23858368
+[10:15:04] [3] Mounted id=1003 type=push hwnd=4064288
+[10:15:04] [3] Mounted id=1004 type=push hwnd=7276006
+[10:15:04] [3] Mounted id=2001 type=edit hwnd=18549256
+[10:15:04] [3] Mounted id=1005 type=defpush hwnd=27461872
+[10:15:05] [3] Mounted id=6001 type=webview hwnd=19139098
+[10:15:05] [4] Window ready
+[10:18:15] [1] Window OCX reading JSON file: browser_win.json
+[10:18:15] [2] Window created hwnd=27198996 topLevel=1
+[10:18:15] [3] Mounted id=1001 type=push hwnd=31656636
+[10:18:15] [3] Mounted id=1002 type=push hwnd=40109762
+[10:18:15] [3] Mounted id=1003 type=push hwnd=45812648
+[10:18:15] [3] Mounted id=1004 type=push hwnd=13502174
+[10:18:15] [3] Mounted id=2001 type=edit hwnd=27725260
+[10:18:15] [3] Mounted id=1005 type=defpush hwnd=25104890
+[10:18:17] [3] Mounted id=6001 type=webview hwnd=5845854
+[10:18:17] [4] Window ready
+[10:29:49] [1] Window OCX reading JSON file: browser_win.json
+[10:29:49] [2] Window created hwnd=21105178 topLevel=1
+[10:29:49] [3] Mounted id=1001 type=push hwnd=26084288
+[10:29:49] [3] Mounted id=1002 type=push hwnd=46205864
+[10:29:49] [3] Mounted id=1003 type=push hwnd=9834558
+[10:29:49] [3] Mounted id=1004 type=push hwnd=34081072
+[10:29:49] [3] Mounted id=2001 type=edit hwnd=19532858
+[10:29:49] [3] Mounted id=1005 type=defpush hwnd=11734148
+[10:29:50] [3] Mounted id=6001 type=webview hwnd=11471322
+[10:29:50] [4] Window ready
+[10:35:12] [1] Window OCX reading JSON file: browser_win.json
+[10:35:12] [2] Window created hwnd=5571864 topLevel=1
+[10:35:13] [3] Mounted id=1001 type=push hwnd=16518050
+[10:35:13] [3] Mounted id=1002 type=push hwnd=7867986
+[10:35:13] [3] Mounted id=1003 type=push hwnd=27198452
+[10:35:13] [3] Mounted id=1004 type=push hwnd=28182768
+[10:35:13] [3] Mounted id=2001 type=edit hwnd=7602646
+[10:35:13] [3] Mounted id=1005 type=defpush hwnd=6685646
+[10:35:14] [3] Mounted id=6001 type=webview hwnd=21367322
+[10:35:14] [4] Window ready
+[10:38:04] [1] Window OCX reading JSON file: browser_win.json
+[10:38:04] [2] Window created hwnd=11930756 topLevel=1
+[10:38:04] [3] Mounted id=1001 type=push hwnd=28968102
+[10:38:04] [3] Mounted id=1002 type=push hwnd=39062144
+[10:38:04] [3] Mounted id=1003 type=push hwnd=7277974
+[10:38:04] [3] Mounted id=1004 type=push hwnd=10031166
+[10:38:04] [3] Mounted id=2001 type=edit hwnd=11733108
+[10:38:04] [3] Mounted id=1005 type=defpush hwnd=14159440
+[10:38:05] [3] Mounted id=6001 type=webview hwnd=22218696
+[10:38:05] [4] Window ready
+[10:45:46] [1] Window OCX reading JSON file: browser_win.json
+[10:45:46] [2] Window created hwnd=5242898 topLevel=1
+[10:45:46] [3] Mounted id=1001 type=push hwnd=6098754
+[10:45:46] [3] Mounted id=1002 type=push hwnd=31196864
+[10:45:46] [3] Mounted id=1003 type=push hwnd=11473382
+[10:45:46] [3] Mounted id=1004 type=push hwnd=25234510
+[10:45:46] [3] Mounted id=2001 type=edit hwnd=19009138
+[10:45:46] [3] Mounted id=1005 type=defpush hwnd=11276674
+[10:45:48] [3] Mounted id=6001 type=webview hwnd=38996644
+[10:45:48] [4] Window ready
+[10:47:43] [1] Window OCX reading JSON file: browser_win.json
+[10:47:43] [2] Window created hwnd=38600730 topLevel=1
+[10:47:43] [3] Mounted id=1001 type=push hwnd=11734656
+[10:47:43] [3] Mounted id=1002 type=push hwnd=15994764
+[10:47:43] [3] Mounted id=1003 type=push hwnd=14824292
+[10:47:43] [3] Mounted id=1004 type=push hwnd=39062180
+[10:47:43] [3] Mounted id=2001 type=edit hwnd=19270992
+[10:47:43] [3] Mounted id=1005 type=defpush hwnd=20448814
+[10:47:45] [3] Mounted id=6001 type=webview hwnd=8654484
+[10:47:45] [4] Window ready
+[10:50:46] [1] Window OCX reading JSON file: browser_win.json
+[10:50:46] [2] Window created hwnd=18679464 topLevel=1
+[10:50:46] [3] Mounted id=1001 type=push hwnd=38731802
+[10:50:46] [3] Mounted id=1002 type=push hwnd=5570578
+[10:50:46] [3] Mounted id=1003 type=push hwnd=17631344
+[10:50:46] [3] Mounted id=1004 type=push hwnd=19663952
+[10:50:46] [3] Mounted id=2001 type=edit hwnd=6360254
+[10:50:46] [3] Mounted id=1005 type=defpush hwnd=13241042
+[10:50:48] [3] Mounted id=6001 type=webview hwnd=19336528
+[10:50:48] [4] Window ready
+[10:55:05] [1] Window OCX reading JSON file: browser_win.json
+[10:55:05] [2] Window created hwnd=31066686 topLevel=1
+[10:55:05] [3] Mounted id=1001 type=push hwnd=17762416
+[10:55:05] [3] Mounted id=1002 type=push hwnd=10289690
+[10:55:05] [3] Mounted id=1003 type=push hwnd=6557590
+[10:55:05] [3] Mounted id=1004 type=push hwnd=45943010
+[10:55:05] [3] Mounted id=2001 type=edit hwnd=7934160
+[10:55:05] [3] Mounted id=1005 type=defpush hwnd=19729488
+[10:55:06] [3] Mounted id=6001 type=webview hwnd=6425790
+[10:55:06] [4] Window ready
+[11:02:46] [1] Window OCX reading JSON file: browser_win.json
+[11:02:46] [2] Window created hwnd=11669890 topLevel=1
+[11:02:46] [3] Mounted id=1001 type=push hwnd=19467028
+[11:02:46] [3] Mounted id=1002 type=push hwnd=7737204
+[11:02:46] [3] Mounted id=1003 type=push hwnd=9506870
+[11:02:46] [3] Mounted id=1004 type=push hwnd=7475514
+[11:02:46] [3] Mounted id=2001 type=edit hwnd=7276520
+[11:02:46] [3] Mounted id=1005 type=defpush hwnd=26871208
+[11:02:48] [3] Mounted id=6001 type=webview hwnd=12455628
+[11:02:48] [4] Window ready
+[12:00:52] [1] Window OCX reading JSON file: C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\win\browser_win.json
+[12:00:52] [2] Window created hwnd=8847726 topLevel=1
+[12:00:52] [3] Mounted id=1001 type=button hwnd=36373908
+[12:00:52] [3] Mounted id=1002 type=button hwnd=40764578
+[12:00:53] [3] Mounted id=1003 type=button hwnd=8392944
+[12:00:53] [3] Mounted id=1004 type=button hwnd=30475168
+[12:00:53] [3] Mounted id=2001 type=edit hwnd=21760764
+[12:00:53] [3] Mounted id=1005 type=button hwnd=11470038
+[12:00:53] [3] Mounted id=6001 type=webview hwnd=21956730
+[12:00:53] [4] Window ready
+[12:02:53] [1] Window OCX reading JSON file: C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\win\browser_win.json
+[12:02:53] [2] Window created hwnd=17238014 topLevel=1
+[12:02:53] [3] Mounted id=1001 type=button hwnd=6619598
+[12:02:53] [3] Mounted id=1002 type=button hwnd=23922778
+[12:02:53] [3] Mounted id=1003 type=button hwnd=16978202
+[12:02:53] [3] Mounted id=1004 type=button hwnd=13373128
+[12:02:53] [3] Mounted id=2001 type=edit hwnd=23333388
+[12:02:53] [3] Mounted id=1005 type=button hwnd=16976166
+[12:02:53] [3] Mounted id=6001 type=webview hwnd=8194740
+[12:02:53] [4] Window ready

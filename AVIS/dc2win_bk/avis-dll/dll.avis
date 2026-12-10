@@ -1,0 +1,15 @@
+
+@avis
+    header "ext\windows_hdr.dll"
+    import "kernel32.dll"
+    import "user32.dll"
+    import "ext\avis_root.dll"
+    import "ext\avis_tracker.dll"
+    import "ext\avis_fio.dll"
+    import "ext\avis_wv2.dll"
+    import "ext\avis_wv2_ui.dll"
+@end
+
+// Open dark-themed WebView2 browser window with Back/Forward/Reload/URL toolbar
+hBrowser = AvisBrowser_OpenToolbarWindowW("AVIS v2.0 Browser", 120, 90, 1200, 780, "https://example.com")
+AvisBrowser_WaitClosed(hBrowser)

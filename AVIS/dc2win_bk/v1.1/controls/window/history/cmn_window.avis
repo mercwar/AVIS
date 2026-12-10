@@ -1,0 +1,449 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\window\cmn_window.avis
+return new class {
+    public int $hwnd = 0;
+    public int $id   = 0;
+    public string $activeNode = '';
+    public string $loadedJsonPath = '';
+    public string $lastError = '';
+    public array $spec = [];
+
+    private $factory    = null;
+    private $docker     = null;
+    private $avisApi    = null;
+    private $u32Ref     = null;
+    private $k32Ref     = null;
+    private $toWideFn   = null;
+    private $clsName    = null;
+    private $clsNamePtr = null;
+    private $wc         = null;
+
+    private int $hFont = 0;
+    private bool $isTopLevel  = false;
+    private bool $isRunning   = true;
+    private bool $isBusy      = false;
+    private bool $isDestroyed = false;
+
+    private array $mounted   = [];
+    private array $defs      = [];
+    private array $listeners = [];
+
+    private function bootModules(): void {
+        if ($this->factory === null || $this->docker === null) {
+            $winDir = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\controls\\window';
+            require_once $winDir . '\\cmn_win_controls.avis';
+            require_once $winDir . '\\cmn_win_dock.avis';
+            $this->factory = new \AvisCmnWinControls();
+            $this->docker  = new \AvisCmnWinDock();
+        }
+        if (!isset($GLOBALS['__avis_win_api'])) {
+            $avisDll = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\ext\\avis.dll';
+            $GLOBALS['__avis_win_api'] = FFI::cdef("
+                typedef struct { uintptr_t hwnd; uint32_t msg; uintptr_t wParam; intptr_t lParam; } AVIS_WIN_EVENT;
+                uintptr_t Avis_GetNativeWndProc(void);
+                int       Avis_PopWindowEvent(AVIS_WIN_EVENT* outEvt);
+                int       Avis_PumpEvents(uint32_t waitMs);
+            ", $avisDll);
+        }
+        if (!isset($GLOBALS['__avis_win_gdi'])) {
+            $GLOBALS['__avis_win_gdi'] = FFI::cdef("
+                uintptr_t CreateFontW(int cHeight, int cWidth, int cEscapement, int cOrientation, int cWeight, uint32_t bItalic, uint32_t bUnderline, uint32_t bStrikeOut, uint32_t iCharSet, uint32_t iOutPrecision, uint32_t iClipPrecision, uint32_t iQuality, uint32_t iPitchAndFamily, const uint16_t* pszFaceName);
+                int       DeleteObject(uintptr_t ho);
+            ", "gdi32.dll");
+        }
+        $this->avisApi = $GLOBALS['__avis_win_api'];
+    }
+
+    private function toInt($val): int {
+        if (is_int($val)) return $val;
+        if ($val instanceof FFI\CData) return (int)$val->cdata;
+        return (int)$val;
+    }
+
+    public function resolveJsonPath(string $v11Root, string $rawTarget): string {
+        $winDir = $v11Root . '\\controls\\window';
+        $altDir = $v11Root . '\\controls\\win';
+        $clean  = trim($rawTarget);
+        if ($clean === '') {
+            $files = glob($winDir . '\\*.json') ?: [];
+            sort($files, SORT_NATURAL | SORT_FLAG_CASE);
+            return $files[0] ?? '';
+        }
+        foreach ([
+            $clean,
+            $v11Root . '\\' . ltrim(str_replace('/', '\\', $clean), '\\'),
+            $winDir . '\\' . ltrim(str_replace('/', '\\', $clean), '\\'),
+            $altDir . '\\' . ltrim(str_replace('/', '\\', $clean), '\\'),
+        ] as $cand) {
+            if (file_exists($cand)) return $cand;
+            if (!str_ends_with(strtolower($cand), '.json') && file_exists($cand . '.json')) return $cand . '.json';
+        }
+        return '';
+    }
+
+    private function selectJsonNode(array $rootData, string $nodeName = ''): array {
+        $node = trim($nodeName);
+        if ($node === '') {
+            $node = trim((string)($rootData['default_node'] ?? ($rootData['node'] ?? '')));
+        }
+        if ($node !== '') {
+            $this->activeNode = $node;
+            if (isset($rootData['windows'][$node]) && is_array($rootData['windows'][$node])) return $rootData['windows'][$node];
+            if (isset($rootData['nodes'][$node]) && is_array($rootData['nodes'][$node]))     return $rootData['nodes'][$node];
+            if (isset($rootData[$node]) && is_array($rootData[$node]))                       return $rootData[$node];
+        }
+        return $rootData;
+    }
+
+    public function mountFromJsonNode($u32, $k32, callable $toWide, int $parentHwnd, string $jsonFile, string $nodeName = ''): int {
+        $this->lastError = '';
+        $v11Root = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1';
+        $path    = $this->resolveJsonPath($v11Root, $jsonFile);
+        if ($path === '' || !file_exists($path)) {
+            $this->lastError = "JSON file not found: {$jsonFile}";
+            return 0;
+        }
+        $raw = (string)file_get_contents($path);
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            $this->lastError = "Invalid JSON in {$path}: " . json_last_error_msg();
+            return 0;
+        }
+        $this->loadedJsonPath = $path;
+        $nodeSpec = $this->selectJsonNode($decoded, $nodeName);
+        if (empty($nodeSpec['controls']) && empty($nodeSpec['window'])) {
+            $this->lastError = "JSON node '{$nodeName}' not found or empty in {$path}";
+            return 0;
+        }
+        return $this->mountFromJson($u32, $k32, $toWide, $parentHwnd, $nodeSpec);
+    }
+
+    public function mountFromJsonFile($u32, $k32, callable $toWide, int $parentHwnd, string $jsonTarget = ''): int {
+        $filePart = $jsonTarget;
+        $nodePart = '';
+        if (str_contains($jsonTarget, '#')) {
+            [$filePart, $nodePart] = explode('#', $jsonTarget, 2);
+        }
+        return $this->mountFromJsonNode($u32, $k32, $toWide, $parentHwnd, $filePart, $nodePart);
+    }
+
+    public function on(string $eventOrAction, callable $handler): void {
+        $this->listeners[strtolower(trim($eventOrAction))][] = $handler;
+    }
+
+    public function getControl(int $id) {
+        return $this->mounted[$id] ?? null;
+    }
+
+    public function getControlValue(int $id) {
+        $item = $this->mounted[$id] ?? null;
+        $def  = $this->defs[$id] ?? [];
+        $type = strtolower((string)($def['type'] ?? ''));
+
+        if (is_object($item)) {
+            if (method_exists($item, 'getValue')) return $item->getValue();
+            if (method_exists($item, 'getChecked')) return $item->getChecked();
+            return null;
+        }
+        if (is_int($item) && $item !== 0 && $this->factory !== null) {
+            if ($type === 'edit' || $type === 'textbox' || $type === 'label') return $this->factory->getText($item);
+            if ($type === 'combobox' || $type === 'dropdown' || $type === 'listbox') return $this->factory->getSelectedIndex($item, $type);
+            if ($type === 'trackbar' || $type === 'slider') return $this->factory->getTrackbarPos($item);
+        }
+        return null;
+    }
+
+    public function setControlValue(int $id, $val): void {
+        $item = $this->mounted[$id] ?? null;
+        $def  = $this->defs[$id] ?? [];
+        $type = strtolower((string)($def['type'] ?? ''));
+
+        if (is_object($item) && method_exists($item, 'setValue')) {
+            $item->setValue($val);
+            return;
+        }
+        if (is_int($item) && $item !== 0 && $this->factory !== null) {
+            if ($type === 'progressbar') {
+                $this->factory->sendMsg($item, 0x0402, (int)$val, 0);
+            } elseif ($type === 'trackbar' || $type === 'slider') {
+                $this->factory->sendMsg($item, 0x0405, 1, (int)$val);
+            } elseif ($type === 'edit' || $type === 'textbox' || $type === 'label') {
+                if ($this->u32Ref !== null && $this->toWideFn !== null) {
+                    $this->u32Ref->SetWindowTextW($item, ($this->toWideFn)((string)$val));
+                }
+            }
+        }
+    }
+
+    public function applyControlJson(int $id, array $patch): void {
+        $item = $this->mounted[$id] ?? null;
+        if (is_object($item) && method_exists($item, 'applyJson')) {
+            $item->applyJson($patch);
+            return;
+        }
+        if (is_int($item) && $item !== 0 && $this->factory !== null) {
+            if (array_key_exists('enabled', $patch)) {
+                $this->factory->setEnabled($item, !empty($patch['enabled']));
+            }
+            if (array_key_exists('visible', $patch) && $this->u32Ref !== null) {
+                $this->u32Ref->ShowWindow($item, !empty($patch['visible']) ? 5 : 0);
+            }
+            if ((isset($patch['text']) || isset($patch['caption'])) && $this->u32Ref !== null && $this->toWideFn !== null) {
+                $this->u32Ref->SetWindowTextW($item, ($this->toWideFn)((string)($patch['text'] ?? $patch['caption'])));
+            }
+        }
+    }
+
+    private function emit(string $key, array $args): void {
+        $k = strtolower(trim($key));
+        if ($k === '') return;
+        foreach ($this->listeners[$k] ?? [] as $fn) $fn($this, $args);
+        foreach ($this->listeners['*'] ?? [] as $fn) $fn($this, $args);
+    }
+
+    public function mountFromJson($u32, $k32, callable $toWide, int $parentHwnd, array $windowSpec): int {
+        @set_time_limit(0);
+        $this->bootModules();
+
+        if (empty($windowSpec['controls']) && !empty($windowSpec['json'])) {
+            return $this->mountFromJsonNode($u32, $k32, $toWide, $parentHwnd, (string)$windowSpec['json'], (string)($windowSpec['node'] ?? ''));
+        }
+        if (empty($windowSpec['controls']) && (!empty($windowSpec['windows']) || !empty($windowSpec['nodes']))) {
+            $windowSpec = $this->selectJsonNode($windowSpec, (string)($windowSpec['node'] ?? ''));
+        }
+
+        $this->isBusy   = true;
+        $this->u32Ref   = $u32;
+        $this->k32Ref   = $k32;
+        $this->toWideFn = $toWide;
+        $this->spec     = $windowSpec;
+
+        $winCfg      = is_array($windowSpec['window'] ?? null) ? $windowSpec['window'] : $windowSpec;
+        $this->id    = (int)($winCfg['id'] ?? 5001);
+        $title       = (string)($winCfg['title'] ?? 'AVIS v1.1 — Common & OCX Window');
+        $x           = (int)($winCfg['x'] ?? 160);
+        $y           = (int)($winCfg['y'] ?? 100);
+        $w           = (int)($winCfg['w'] ?? 720);
+        $h           = (int)($winCfg['h'] ?? 520);
+        $bgBrush     = (int)($winCfg['bg_brush'] ?? 6);
+        $fontName    = (string)($winCfg['font_name'] ?? 'Segoe UI');
+        $fontSize    = (int)($winCfg['font_size'] ?? 10);
+        $defaultMode = (string)($winCfg['control_mode'] ?? ($windowSpec['control_mode'] ?? 'ocx'));
+
+        $this->isTopLevel = ($parentHwnd === 0);
+        $v11Root = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1';
+        $hInst   = $this->toInt($k32->GetModuleHandleW(null));
+
+        $height = -abs((int)round($fontSize * 96 / 72));
+        $rawFnt = $GLOBALS['__avis_win_gdi']->CreateFontW($height, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, $toWide($fontName));
+        $this->hFont = $this->toInt($rawFnt);
+
+        $clsStr           = "AvisCmnWin_" . $this->id . "_" . getmypid();
+        $this->clsName    = $u32->new("uint16_t[" . (strlen($clsStr) + 1) . "]");
+        for ($i = 0; $i < strlen($clsStr); $i++) {
+            $this->clsName[$i] = ord($clsStr[$i]);
+        }
+        $this->clsName[strlen($clsStr)] = 0;
+        $this->clsNamePtr = FFI::addr($this->clsName[0]);
+
+        $this->wc = $u32->new("WNDCLASSEXW");
+        $this->wc->cbSize        = FFI::sizeof($this->wc);
+        $this->wc->style         = 0x0003;
+        $this->wc->lpfnWndProc   = $u32->cast("WNDPROC", $this->avisApi->Avis_GetNativeWndProc());
+        $this->wc->hInstance     = $hInst;
+        $this->wc->hCursor       = $u32->LoadCursorW(0, 32512);
+        $this->wc->hbrBackground = $bgBrush;
+        $this->wc->lpszClassName = $this->clsNamePtr;
+        $atom = (int)$u32->RegisterClassExW(FFI::addr($this->wc));
+        if ($atom === 0) {
+            $this->lastError = "RegisterClassExW failed for {$clsStr}";
+            $this->isBusy = false;
+            return 0;
+        }
+
+        $winStyle = $this->isTopLevel ? 0x12CF0000 : 0x52000000;
+        $this->hwnd = $this->toInt($u32->CreateWindowExW(
+            0, $this->clsNamePtr, $toWide($title), $winStyle,
+            $x, $y, $w, $h, $parentHwnd, $this->isTopLevel ? 0 : $this->id, $hInst, null
+        ));
+
+        if ($this->hwnd === 0) {
+            $this->lastError = "CreateWindowExW returned 0";
+            $this->isBusy = false;
+            return 0;
+        }
+
+        foreach ($windowSpec['controls'] ?? [] as $idx => $ctrlSpec) {
+            $cid = (int)($ctrlSpec['id'] ?? (1000 + $idx));
+            $ctrlSpec['id'] = $cid;
+            if (!isset($ctrlSpec['font_name'])) $ctrlSpec['font_name'] = $fontName;
+            if (!isset($ctrlSpec['font_size'])) $ctrlSpec['font_size'] = $fontSize;
+            $this->defs[$cid] = $ctrlSpec;
+
+            $created = $this->factory->createControl($u32, $k32, $toWide, $this->hwnd, $hInst, $this->hFont, $v11Root, $ctrlSpec, $defaultMode);
+            if (is_object($created) || (is_int($created) && $created !== 0)) {
+                $this->mounted[$cid] = $created;
+            }
+        }
+
+        $rc = $u32->new("RECT");
+        $u32->GetClientRect($this->hwnd, FFI::addr($rc));
+        $this->docker->apply(
+            $u32,
+            max(1, (int)$rc->right - (int)$rc->left),
+            max(1, (int)$rc->bottom - (int)$rc->top),
+            $this->defs,
+            $this->mounted
+        );
+
+        $this->isBusy = false;
+        $u32->ShowWindow($this->hwnd, 5);
+        $u32->UpdateWindow($this->hwnd);
+        $this->drainNativeEvents();
+        return $this->hwnd;
+    }
+
+    private function drainNativeEvents(): void {
+        if ($this->avisApi === null || $this->isBusy) return;
+        $evt    = $this->avisApi->new("AVIS_WIN_EVENT");
+        $evtPtr = FFI::addr($evt);
+
+        while ($this->avisApi->Avis_PopWindowEvent($evtPtr) > 0) {
+            $msg    = (int)$evt->msg;
+            $wParam = (int)$evt->wParam;
+            $lParam = (int)$evt->lParam;
+
+            if ($msg === 0x0111) {
+                $ctrlId     = $wParam & 0xFFFF;
+                $notifyCode = ($wParam >> 16) & 0xFFFF;
+                if ($notifyCode !== 0x0400) {
+                    $this->handleCommand($ctrlId, $notifyCode);
+                }
+            } elseif ($msg === 0x0113) {
+                $this->emit('on_timer', ['event' => 'on_timer', 'timer_id' => $wParam]);
+            } elseif ($msg === 0x0114 || $msg === 0x0115) {
+                foreach ($this->mounted as $cid => $item) {
+                    if (is_object($item) && ($item->hwnd ?? 0) === $lParam && method_exists($item, 'onScroll')) {
+                        $args = $item->onScroll();
+                        if (is_array($args) && !empty($args['event'])) {
+                            $this->emit($args['event'], $args);
+                            if (!empty($args['action'])) $this->emit($args['action'], $args);
+                        }
+                        break;
+                    } elseif (is_int($item) && $item === $lParam && $this->factory !== null) {
+                        $pos    = $this->factory->getTrackbarPos($lParam);
+                        $cDef   = $this->defs[$cid] ?? [];
+                        $action = (string)($cDef['action'] ?? ($cDef['events']['on_change'] ?? ''));
+                        $args   = ['event' => 'on_change', 'id' => $cid, 'value' => $pos, 'action' => $action];
+                        $this->emit('on_change', $args);
+                        if ($action !== '') $this->emit($action, $args);
+                        break;
+                    }
+                }
+            } elseif ($msg === 0x0005) {
+                $nw = $lParam & 0xFFFF;
+                $nh = ($lParam >> 16) & 0xFFFF;
+                if ($nw > 16 && $nh > 16 && $this->docker !== null && $this->u32Ref !== null) {
+                    $this->docker->apply($this->u32Ref, $nw, $nh, $this->defs, $this->mounted);
+                }
+            } elseif ($msg === 0x0002 && $this->isTopLevel) {
+                $this->onTopLevelDestroy($this->u32Ref, $this->k32Ref);
+                break;
+            }
+        }
+    }
+
+    public function handleCommand(int $ctrlId, int $notifyCode): void {
+        $def  = $this->defs[$ctrlId] ?? [];
+        $type = strtolower((string)($def['type'] ?? ''));
+        if ($type === 'webview' || $type === 'wv2') return;
+
+        $item = $this->mounted[$ctrlId] ?? null;
+        if (is_object($item) && method_exists($item, 'onCommand')) {
+            $args = $item->onCommand($this->u32Ref, $this->toWideFn, $notifyCode);
+            if (is_array($args) && !empty($args['event'])) {
+                $this->emit($args['event'], $args);
+                if (!empty($args['action'])) $this->emit($args['action'], $args);
+            }
+            return;
+        }
+        if (is_int($item) && $item !== 0) {
+            $evtName = ($notifyCode === 0) ? 'on_click' : 'on_change';
+            $action  = (string)($def['events'][$evtName] ?? ($def['action'] ?? ''));
+            $args    = [
+                'event'       => $evtName,
+                'type'        => $type,
+                'id'          => $ctrlId,
+                'hwnd'        => $item,
+                'notify_code' => $notifyCode,
+                'action'      => $action,
+                'value'       => $this->getControlValue($ctrlId),
+            ];
+            $this->emit($evtName, $args);
+            if ($action !== '') $this->emit($action, $args);
+        }
+    }
+
+    public function onTopLevelDestroy($u32, $k32): void {
+        if ($this->isDestroyed) return;
+        $this->isDestroyed = true;
+        $this->isBusy      = true;
+        $this->cleanupControls($u32, $k32);
+        $this->hwnd      = 0;
+        $this->isRunning = false;
+    }
+
+    public function runMessageLoop(): void {
+        if (!$this->isTopLevel || $this->u32Ref === null || $this->avisApi === null) return;
+        @set_time_limit(0);
+        gc_disable();
+        try {
+            while ($this->isRunning && $this->avisApi->Avis_PumpEvents(25) > 0) {
+                $this->drainNativeEvents();
+            }
+        } finally {
+            gc_enable();
+        }
+        $this->destroy($this->u32Ref, $this->k32Ref);
+    }
+
+    public function resize($u32, int $x, int $y, int $w, int $h): void {
+        if ($this->hwnd !== 0) {
+            $u32->SetWindowPos($this->hwnd, 0, $x, $y, $w, $h, 0x0004);
+        }
+    }
+
+    private function cleanupControls($u32, $k32): void {
+        foreach ($this->mounted as $item) {
+            if (is_object($item) && method_exists($item, 'destroy')) {
+                $item->destroy($u32, $k32);
+            } elseif (is_int($item) && $item !== 0) {
+                $u32->DestroyWindow($item);
+            }
+        }
+        $this->mounted = [];
+        $this->defs    = [];
+    }
+
+    public function destroy($u32, $k32): void {
+        $this->isBusy = true;
+        if (!$this->isDestroyed) {
+            $this->isDestroyed = true;
+            $this->cleanupControls($u32, $k32);
+            if ($this->hwnd !== 0) {
+                $u32->DestroyWindow($this->hwnd);
+                $this->hwnd = 0;
+            }
+        }
+        if ($this->hFont !== 0 && isset($GLOBALS['__avis_win_gdi'])) {
+            $GLOBALS['__avis_win_gdi']->DeleteObject($this->hFont);
+            $this->hFont = 0;
+        }
+        if ($this->clsNamePtr !== null) {
+            $u32->UnregisterClassW($this->clsNamePtr, $this->toInt($k32->GetModuleHandleW(null)));
+            $this->clsNamePtr = null;
+            $this->clsName    = null;
+        }
+        $this->wc = null;
+    }
+};

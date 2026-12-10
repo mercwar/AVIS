@@ -1,0 +1,10 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\apps\MsvcIde.avis
+avis_load_bin('C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\controls\\window\\cmn_launcher.bin')->launch([
+    'caller' => __FILE__,
+    'json'   => 'json\\MsvcIde.json',
+    'node'   => 'main',
+    'proc'   => [
+        'proc\\MsvcIde.json',
+    ],
+]);

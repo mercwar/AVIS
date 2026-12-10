@@ -1,0 +1,47 @@
+{
+  "control": {
+    "id": 2001,
+    "x": 8,
+    "y": 62,
+    "width": 280,
+    "height": 530,
+    "dark_theme": 1,
+    "max_depth": 2,
+    "default_name_control_id": 2006,
+    "path_display_control_id": 2005,
+    "fallback_name": "new_file"
+  },
+  "roots": [
+    {
+      "label": "projects",
+      "rel_to_v11": "dll\\projects",
+      "expanded": 1,
+      "scan": 1
+    }
+  ],
+  "drives": ["C", "D", "E", "F"],
+  "templates": {
+    "c": "// {name}.c\r\n",
+    "h": "#ifndef {NAME}_H\r\n#define {NAME}_H\r\n\r\n#endif\r\n",
+    "avis": "<?php\r\n// {name}.avis\r\n"
+  },
+  "context_menu": [
+    {
+      "type": "popup",
+      "label": "File",
+      "items": [
+        { "id": 9101, "type": "item", "label": "Create File Here (.c)", "action": "create_file", "ext": "c" },
+        { "id": 9102, "type": "item", "label": "Create Header Here (.h)", "action": "create_file", "ext": "h" },
+        { "id": 9103, "type": "item", "label": "Create AVIS Script Here (.avis)", "action": "create_file", "ext": "avis" },
+        { "id": 9104, "type": "item", "label": "Create Folder Here", "action": "create_folder" },
+        { "type": "separator" },
+        { "id": 9105, "type": "item", "label": "New DLL Module (.c/.h/.def)", "action": "scaffold_module" },
+        { "type": "separator" },
+        { "id": 9106, "type": "item", "label": "Delete Selected File", "action": "delete_file" }
+      ]
+    },
+    { "type": "separator" },
+    { "id": 9107, "type": "item", "label": "Build Selected DLL", "action": "build_selected" },
+    { "id": 9108, "type": "item", "label": "Rebuild Tree Bins", "action": "rebuild_bins" }
+  ]
+}

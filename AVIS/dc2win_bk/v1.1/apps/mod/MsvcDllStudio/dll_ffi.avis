@@ -1,0 +1,93 @@
+<?php
+// apps\mod\MsvcDllStudio\dll_ffi.avis
+return new class {
+    public $k32    = null;
+    public $u32    = null;
+    public $msvc   = null;
+    public $msvcex = null;
+    public $dos    = null;
+    public $fio    = null;
+    public $con    = null;
+
+    public function init(string $v11Root): void {
+        if (!isset($GLOBALS['__studio_k32'])) {
+            $GLOBALS['__studio_k32'] = FFI::cdef("
+                uintptr_t LoadLibraryW(const uint16_t* lpLibFileName);
+                int       SetDllDirectoryW(const uint16_t* lpPathName);
+                int       MultiByteToWideChar(uint32_t CodePage, uint32_t dwFlags, const char* lpMultiByteStr, int cbMultiByte, uint16_t* lpWideCharStr, int cchWideChar);
+                int       WideCharToMultiByte(uint32_t CodePage, uint32_t dwFlags, const uint16_t* lpWideCharStr, int cchWideChar, char* lpMultiByteStr, int cbMultiByte, const char* lpDefaultChar, int* lpUsedDefaultChar);
+            ", "kernel32.dll");
+        }
+        if (!isset($GLOBALS['__studio_u32'])) {
+            $GLOBALS['__studio_u32'] = FFI::cdef("
+                typedef struct { int32_t x; int32_t y; } POINT;
+                uintptr_t CreatePopupMenu(void);
+                int       AppendMenuW(uintptr_t hMenu, uint32_t uFlags, uintptr_t uIDNewItem, const uint16_t* lpNewItem);
+                int       TrackPopupMenu(uintptr_t hMenu, uint32_t uFlags, int x, int y, int nReserved, uintptr_t hWnd, const void* prcRect);
+                int       DestroyMenu(uintptr_t hMenu);
+                int       GetCursorPos(POINT* lpPoint);
+                int       SetForegroundWindow(uintptr_t hWnd);
+                intptr_t  SendMessageW(uintptr_t hWnd, uint32_t Msg, uintptr_t wParam, intptr_t lParam);
+            ", "user32.dll");
+        }
+        $this->k32 = $GLOBALS['__studio_k32'];
+        $this->u32 = $GLOBALS['__studio_u32'];
+
+        $extDir = $v11Root . '\\ext';
+        $this->k32->SetDllDirectoryW($this->wide($this->k32, $extDir));
+
+        $this->bind($extDir, 'msvc', 'avis_msvc.dll', "
+            int AvisMsvc_IsReady(void);
+            int AvisMsvc_InitX64(void);
+            int AvisMsvc_GetSummaryW(uint16_t* outSummaryBuf, int maxChars);
+            int AvisMsvc_ExecToolW(const uint16_t* wWorkDir, const uint16_t* wCmdLine, uint16_t* outLogBuf, int maxChars);
+        ");
+        $this->bind($extDir, 'msvcex', 'avis_msvcex.dll', "
+            int      AvisMsvcEx_IsReady(void);
+            uint32_t AvisMsvcEx_LaunchTargetW(const uint16_t* wExePath, const uint16_t* wArgs, const uint16_t* wWorkDir, int debugMode);
+            int      AvisMsvcEx_StopTarget(void);
+            uint32_t AvisMsvcEx_GetLastExitCode(void);
+            int      AvisMsvcEx_ReadDebugLogW(uint16_t* outLogBuf, int maxChars);
+            void     AvisMsvcEx_ClearDebugLog(void);
+        ");
+        $this->bind($extDir, 'dos', 'avis_dos.dll', "
+            int AvisDos_ExecCmdW(const uint16_t* wDosCmd, uint16_t* outCaptureBuf, int maxChars);
+        ");
+        $this->bind($extDir, 'fio', 'avis_fio.dll', "
+            int AvisFio_ReadAllWideW(const uint16_t* wFilePath, uint16_t* outWideBuf, int maxChars);
+            int AvisFio_WriteAllWideW(const uint16_t* wFilePath, const uint16_t* wText);
+        ");
+        $this->bind($extDir, 'con', 'avis_console.dll', "
+            int DC_Execute(const char* mode, const char* path, const char* name, const char* extension);
+        ");
+    }
+
+    private function bind(string $extDir, string $prop, string $dll, string $cdef): void {
+        $path = $extDir . '\\' . $dll;
+        if (!file_exists($path)) return;
+        $this->k32->LoadLibraryW($this->wide($this->k32, $path));
+        try {
+            $this->$prop = FFI::cdef($cdef, $path);
+        } catch (\Throwable $e) {
+        }
+    }
+
+    public function wide($target, string $utf8): FFI\CData {
+        $len = (int)$this->k32->MultiByteToWideChar(65001, 0, $utf8, -1, null, 0);
+        if ($len <= 0) $len = 1;
+        $kBuf = $this->k32->new("uint16_t[$len]");
+        $this->k32->MultiByteToWideChar(65001, 0, $utf8, -1, $kBuf, $len);
+        if ($target === $this->k32) return $kBuf;
+        $tBuf = $target->new("uint16_t[$len]");
+        FFI::memcpy($tBuf, $kBuf, $len * 2);
+        return $tBuf;
+    }
+
+    public function utf8(FFI\CData $wBuf): string {
+        $bytes = (int)$this->k32->WideCharToMultiByte(65001, 0, $wBuf, -1, null, 0, null, null);
+        if ($bytes <= 1) return '';
+        $cBuf = $this->k32->new("char[$bytes]");
+        $this->k32->WideCharToMultiByte(65001, 0, $wBuf, -1, $cBuf, $bytes, null, null);
+        return FFI::string($cBuf, $bytes - 1);
+    }
+};

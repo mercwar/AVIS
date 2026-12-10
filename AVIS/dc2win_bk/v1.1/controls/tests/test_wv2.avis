@@ -1,0 +1,321 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\tests\test_wv2.avis
+error_reporting(E_ALL);
+@ini_set('display_errors', '0');
+@ini_set('max_execution_time', '0');
+@set_time_limit(0);
+
+
+$v11Root = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1';
+$extDir  = $v11Root . '\\ext';
+$avisDll = $extDir . '\\avis.dll';
+$rootDll = $extDir . '\\avis_root.dll';
+$wv2Dll  = $extDir . '\\avis_wv2.dll';
+$profDir = $extDir . '\\cache\\wv2_standalone_profile';
+
+if (!is_dir($profDir)) {
+    @mkdir($profDir, 0777, true);
+}
+
+$k32 = FFI::cdef("
+    uintptr_t GetModuleHandleW(const uint16_t* lpModuleName);
+    uintptr_t LoadLibraryW(const uint16_t* lpLibFileName);
+    int       SetDllDirectoryW(const uint16_t* lpPathName);
+    int       MultiByteToWideChar(uint32_t CodePage, uint32_t dwFlags, const char* lpMultiByteStr, int cbMultiByte, uint16_t* lpWideCharStr, int cchWideChar);
+    int       WideCharToMultiByte(uint32_t CodePage, uint32_t dwFlags, const uint16_t* lpWideCharStr, int cchWideChar, char* lpMultiByteStr, int cbMultiByte, const char* lpDefaultChar, int* lpUsedDefaultChar);
+", "kernel32.dll");
+
+$u32 = FFI::cdef("
+    typedef intptr_t (*WNDPROC)(uintptr_t hwnd, uint32_t msg, uintptr_t wParam, intptr_t lParam);
+    typedef struct {
+        uint32_t cbSize;
+        uint32_t style;
+        WNDPROC  lpfnWndProc;
+        int32_t  cbClsExtra;
+        int32_t  cbWndExtra;
+        uintptr_t hInstance;
+        uintptr_t hIcon;
+        uintptr_t hCursor;
+        uintptr_t hbrBackground;
+        const uint16_t* lpszMenuName;
+        const uint16_t* lpszClassName;
+        uintptr_t hIconSm;
+    } WNDCLASSEXW;
+    typedef struct {
+        int32_t left;
+        int32_t top;
+        int32_t right;
+        int32_t bottom;
+    } RECT;
+
+    uint16_t  RegisterClassExW(const WNDCLASSEXW* lpwcx);
+    int       UnregisterClassW(const uint16_t* lpClassName, uintptr_t hInstance);
+    uintptr_t CreateWindowExW(uint32_t dwExStyle, const uint16_t* lpClassName, const uint16_t* lpWindowName, uint32_t dwStyle, int x, int y, int nWidth, int nHeight, uintptr_t hWndParent, uintptr_t hMenu, uintptr_t hInstance, void* lpParam);
+    int       DestroyWindow(uintptr_t hWnd);
+    int       GetClientRect(uintptr_t hWnd, RECT* lpRect);
+    int       ShowWindow(uintptr_t hWnd, int nCmdShow);
+    int       UpdateWindow(uintptr_t hWnd);
+    int       SetWindowTextW(uintptr_t hWnd, const uint16_t* lpString);
+    int       GetWindowTextLengthW(uintptr_t hWnd);
+    int       GetWindowTextW(uintptr_t hWnd, uint16_t* lpString, int nMaxCount);
+    int       SetWindowPos(uintptr_t hWnd, uintptr_t hWndInsertAfter, int X, int Y, int cx, int cy, uint32_t uFlags);
+    uintptr_t LoadCursorW(uintptr_t hInstance, uintptr_t lpCursorName);
+    intptr_t  SendMessageW(uintptr_t hWnd, uint32_t Msg, uintptr_t wParam, intptr_t lParam);
+    int       MessageBoxW(uintptr_t hWnd, const uint16_t* lpText, const uint16_t* lpCaption, uint32_t uType);
+", "user32.dll");
+
+$gdi = FFI::cdef("
+    uintptr_t GetStockObject(int i);
+", "gdi32.dll");
+
+$toInt = static function ($v): int {
+    if (is_int($v)) return $v;
+    if ($v instanceof FFI\CData) return (int)$v->cdata;
+    return (int)$v;
+};
+
+$widePool = [];
+$wideIdx  = 0;
+$toWide = static function (string $utf8) use ($k32, &$widePool, &$wideIdx): FFI\CData {
+    $len = $k32->MultiByteToWideChar(65001, 0, $utf8, -1, null, 0);
+    if ($len <= 0) $len = 1;
+    $buf = $k32->new("uint16_t[$len]");
+    $k32->MultiByteToWideChar(65001, 0, $utf8, -1, $buf, $len);
+    $widePool[$wideIdx] = $buf;
+    $wideIdx = ($wideIdx + 1) & 15;
+    return $buf;
+};
+
+$getText = static function (int $hwnd) use ($u32, $k32): string {
+    if ($hwnd === 0) return '';
+    $chars = (int)$u32->GetWindowTextLengthW($hwnd);
+    if ($chars <= 0) return '';
+    $wBuf = $u32->new("uint16_t[" . ($chars + 2) . "]");
+    $u32->GetWindowTextW($hwnd, $wBuf, $chars + 1);
+    $bytes = (int)$k32->WideCharToMultiByte(65001, 0, $wBuf, -1, null, 0, null, null);
+    if ($bytes <= 1) return '';
+    $uBuf = $k32->new("char[$bytes]");
+    $k32->WideCharToMultiByte(65001, 0, $wBuf, -1, $uBuf, $bytes, null, null);
+    return FFI::string($uBuf, $bytes - 1);
+};
+
+try {
+    $avisApi = FFI::cdef("
+        typedef struct { uintptr_t hwnd; uint32_t msg; uintptr_t wParam; intptr_t lParam; } AVIS_WIN_EVENT;
+        uintptr_t Avis_GetNativeWndProc(void);
+        int       Avis_PopWindowEvent(AVIS_WIN_EVENT* outEvt);
+        int       Avis_PumpEvents(uint32_t waitMs);
+    ", $avisDll);
+} catch (\Throwable $e) {
+    $u32->MessageBoxW(0, $toWide("avis.dll missing exports (rebuild avis.dll first):\n" . $e->getMessage()), $toWide("AVIS FFI Error"), 0x10);
+    exit(1);
+}
+
+$k32->SetDllDirectoryW($toWide($extDir));
+if (file_exists($rootDll)) {
+    $k32->LoadLibraryW($toWide($rootDll));
+}
+
+try {
+    $wv2 = FFI::cdef("
+        int       AvisWv2_AttachW(uintptr_t parentHwnd, const uint16_t* wUserDataDir);
+        int       AvisWv2_Resize(int x, int y, int width, int height);
+        void      AvisWv2_Shutdown(void);
+        int       AvisWv2_NavigateW(const uint16_t* wUrl, uint32_t timeoutMs);
+        int       AvisWv2_ExecScriptW(const uint16_t* wJsCode, uint16_t* outResultBuf, int maxChars, uint32_t timeoutMs);
+    ", $wv2Dll);
+} catch (\Throwable $e) {
+    $u32->MessageBoxW(0, $toWide("avis_wv2.dll FFI error:\n" . $e->getMessage()), $toWide("WV2 FFI Error"), 0x10);
+    exit(1);
+}
+
+// Control IDs
+$ID_BACK    = 1001;
+$ID_FORWARD = 1002;
+$ID_RELOAD  = 1003;
+$ID_HOME    = 1004;
+$ID_URL     = 2001;
+$ID_GO      = 1005;
+$ID_WVHOST  = 6001;
+
+$homeUrl    = 'http://cron.iblogger.org';
+$isRunning  = true;
+$wvAttached = false;
+
+$hwndMain    = 0;
+$hwndBack    = 0;
+$hwndForward = 0;
+$hwndReload  = 0;
+$hwndHome    = 0;
+$hwndUrl     = 0;
+$hwndGo      = 0;
+$hwndWvHost  = 0;
+
+$normalizeUrl = static function (string $raw): string {
+    $u = trim($raw);
+    if ($u === '' || $u === 'about:blank') return 'about:blank';
+    if (str_starts_with($u, 'http://') || str_starts_with($u, 'https://') || str_starts_with($u, 'file:///')) {
+        return $u;
+    }
+    return 'http://' . $u;
+};
+
+$navigateTo = static function (string $target) use ($wv2, $u32, $toWide, $normalizeUrl, &$wvAttached, &$hwndUrl): void {
+    $url = $normalizeUrl($target);
+    if ($hwndUrl !== 0) {
+        $u32->SetWindowTextW($hwndUrl, $toWide($url));
+    }
+    if ($wvAttached) {
+        $wv2->AvisWv2_NavigateW($toWide($url), 0);
+    }
+};
+
+$layoutControls = static function (int $cw, int $ch) use (
+    $u32, $wv2, &$wvAttached,
+    &$hwndBack, &$hwndForward, &$hwndReload, &$hwndHome, &$hwndUrl, &$hwndGo, &$hwndWvHost
+): void {
+    if ($cw < 100 || $ch < 80) return;
+    $barH = 30;
+    $pad  = 6;
+    $btnW = 54;
+    $goW  = 48;
+
+    $x = $pad;
+    if ($hwndBack !== 0)    { $u32->SetWindowPos($hwndBack,    0, $x, $pad, $btnW, $barH, 0x0004); $x += $btnW + 4; }
+    if ($hwndForward !== 0) { $u32->SetWindowPos($hwndForward, 0, $x, $pad, $btnW, $barH, 0x0004); $x += $btnW + 4; }
+    if ($hwndReload !== 0)  { $u32->SetWindowPos($hwndReload,  0, $x, $pad, $btnW, $barH, 0x0004); $x += $btnW + 4; }
+    if ($hwndHome !== 0)    { $u32->SetWindowPos($hwndHome,    0, $x, $pad, $btnW, $barH, 0x0004); $x += $btnW + 6; }
+
+    $urlW = max(80, $cw - $x - $goW - ($pad * 2));
+    if ($hwndUrl !== 0) {
+        $u32->SetWindowPos($hwndUrl, 0, $x, $pad + 2, $urlW, $barH - 4, 0x0004);
+    }
+    if ($hwndGo !== 0) {
+        $u32->SetWindowPos($hwndGo, 0, $x + $urlW + 4, $pad, $goW, $barH, 0x0004);
+    }
+
+    $topY = $barH + ($pad * 2);
+    $wvH  = max(32, $ch - $topY);
+    if ($hwndWvHost !== 0) {
+        $u32->SetWindowPos($hwndWvHost, 0, 0, $topY, $cw, $wvH, 0x0004);
+    }
+    if ($wvAttached) {
+        $wv2->AvisWv2_Resize(0, 0, $cw, $wvH);
+    }
+};
+
+$hInst   = $toInt($k32->GetModuleHandleW(null));
+$clsName = $toWide("AvisNativeWv2_" . getmypid());
+
+$wc = $u32->new("WNDCLASSEXW");
+$wc->cbSize        = FFI::sizeof($wc);
+$wc->style         = 0x0003; // CS_HREDRAW | CS_VREDRAW
+$wc->lpfnWndProc   = $u32->cast("WNDPROC", $avisApi->Avis_GetNativeWndProc());
+$wc->hInstance     = $hInst;
+$wc->hCursor       = $u32->LoadCursorW(0, 32512);
+$wc->hbrBackground = 6; // COLOR_WINDOW + 1
+$wc->lpszClassName = $u32->cast('const uint16_t*', $clsName);
+$u32->RegisterClassExW(FFI::addr($wc));
+
+$hwndMain = $toInt($u32->CreateWindowExW(
+    0,
+    $clsName,
+    $toWide("AVIS Native-Pump Browser - cron.iblogger.org"),
+    0x12CF0000, // WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN
+    120, 80, 1280, 820,
+    0, 0, $hInst, null
+));
+
+if ($hwndMain === 0) {
+    $u32->MessageBoxW(0, $toWide("CreateWindowExW failed for main window"), $toWide("Win32 Error"), 0x10);
+    exit(1);
+}
+
+$hFont = $toInt($gdi->GetStockObject(17)); // DEFAULT_GUI_FONT
+
+$mkChild = static function (string $cls, string $text, int $style, int $exStyle, int $id) use ($u32, $toInt, $toWide, $hwndMain, $hInst, $hFont): int {
+    $h = $toInt($u32->CreateWindowExW(
+        $exStyle,
+        $toWide($cls),
+        $toWide($text),
+        $style,
+        0, 0, 60, 28,
+        $hwndMain,
+        $id,
+        $hInst,
+        null
+    ));
+    if ($h !== 0 && $hFont !== 0) {
+        $u32->SendMessageW($h, 0x0030, $hFont, 1); // WM_SETFONT
+    }
+    return $h;
+};
+
+$hwndBack    = $mkChild("BUTTON", "Back",    0x50000000, 0, $ID_BACK);
+$hwndForward = $mkChild("BUTTON", "Forward", 0x50000000, 0, $ID_FORWARD);
+$hwndReload  = $mkChild("BUTTON", "Reload",  0x50000000, 0, $ID_RELOAD);
+$hwndHome    = $mkChild("BUTTON", "Home",    0x50000000, 0, $ID_HOME);
+$hwndUrl     = $mkChild("EDIT",   $homeUrl,  0x50800080, 0x00000200, $ID_URL);
+$hwndGo      = $mkChild("BUTTON", "Go",      0x50000000, 0, $ID_GO);
+$hwndWvHost  = $mkChild("STATIC", "",        0x52000000, 0x00000004, $ID_WVHOST);
+
+$rc = $u32->new("RECT");
+$u32->GetClientRect($hwndMain, FFI::addr($rc));
+$cw = max(100, (int)$rc->right - (int)$rc->left);
+$ch = max(80,  (int)$rc->bottom - (int)$rc->top);
+$layoutControls($cw, $ch);
+
+$u32->ShowWindow($hwndMain, 5);
+$u32->UpdateWindow($hwndMain);
+
+if ($hwndWvHost !== 0) {
+    $ok = (int)$wv2->AvisWv2_AttachW($hwndWvHost, $toWide($profDir));
+    if ($ok !== 0) {
+        $wvAttached = true;
+        $layoutControls($cw, $ch);
+        $navigateTo($homeUrl);
+    } else {
+        $u32->MessageBoxW(0, $toWide("AvisWv2_AttachW returned 0"), $toWide("WV2 Attach Error"), 0x10);
+    }
+}
+
+gc_disable();
+$evt    = $avisApi->new("AVIS_WIN_EVENT");
+$evtPtr = FFI::addr($evt);
+
+while ($isRunning && $avisApi->Avis_PumpEvents(25) > 0) {
+    while ($avisApi->Avis_PopWindowEvent($evtPtr) > 0) {
+        $eMsg = (int)$evt->msg;
+        $eWp  = (int)$evt->wParam;
+        $eLp  = (int)$evt->lParam;
+
+        if ($eMsg === 0x0111) { // WM_COMMAND
+            $ctrlId = $eWp & 0xFFFF;
+            $code   = ($eWp >> 16) & 0xFFFF;
+            if ($code === 0) {
+                if ($ctrlId === $ID_BACK && $wvAttached) {
+                    $wv2->AvisWv2_ExecScriptW($toWide("history.back();"), null, 0, 500);
+                } elseif ($ctrlId === $ID_FORWARD && $wvAttached) {
+                    $wv2->AvisWv2_ExecScriptW($toWide("history.forward();"), null, 0, 500);
+                } elseif ($ctrlId === $ID_RELOAD && $wvAttached) {
+                    $wv2->AvisWv2_ExecScriptW($toWide("location.reload();"), null, 0, 500);
+                } elseif ($ctrlId === $ID_HOME) {
+                    $navigateTo($homeUrl);
+                } elseif ($ctrlId === $ID_GO) {
+                    $navigateTo($getText($hwndUrl));
+                }
+            }
+        } elseif ($eMsg === 0x0005) { // WM_SIZE
+            $layoutControls($eLp & 0xFFFF, ($eLp >> 16) & 0xFFFF);
+        } elseif ($eMsg === 0x0002) { // WM_DESTROY
+            if ($wvAttached) {
+                $wv2->AvisWv2_Shutdown();
+                $wvAttached = false;
+            }
+            $isRunning = false;
+        }
+    }
+}
+gc_enable();
+
+$u32->UnregisterClassW($clsName, $hInst);

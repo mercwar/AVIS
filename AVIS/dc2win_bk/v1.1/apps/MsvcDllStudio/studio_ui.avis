@@ -1,0 +1,151 @@
+<?php
+return new class {
+    private $env;
+    private $bld;
+    private $win;
+    private $editor;
+    private $tree;
+
+    public function bind($env, $bld, $win, $editor, $tree): self {
+        $this->env    = $env;
+        $this->bld    = $bld;
+        $this->win    = $win;
+        $this->editor = $editor;
+        $this->tree   = $tree;
+        return $this;
+    }
+
+    public function start(): void {
+        $this->win->create();
+        $this->editor->create(false);
+        $this->tree->loadFromBins(false);
+        $this->editor->log('[AVIS MSVC DLL Studio Ready — Tree & Scintilla hydrated from .bin/JSON]');
+        $this->win->show();
+        $this->loop();
+    }
+
+
+    private function onCommand(int $cid): void {
+        $ds = DIRECTORY_SEPARATOR;
+        if ($cid === 1001) {
+            $c = $this->bld->scaffoldModule($this->win->getText(2006));
+            $this->tree->refresh();
+            $this->editor->openFile($c);
+            $this->editor->log("[NEW DLL] Created {$c}");
+        } elseif ($cid === 1002) {
+            $this->editor->saveActive();
+        } elseif ($cid === 1003 || $cid === 1009) {
+            $src = $this->editor->saveActive();
+            if ($src !== '') {
+                $this->editor->log("[BUILD] {$src}");
+                $this->editor->log($this->bld->buildDll($src, $cid === 1009));
+            }
+        } elseif ($cid === 1004) {
+            $pattern = $this->env->v11Root . $ds . 'dll' . $ds . 'projects' . $ds . '*' . $ds . '*.c';
+            foreach (glob($pattern) ?: array() as $cFile) {
+                $this->editor->log('[BUILD ALL] ' . basename($cFile));
+                $this->editor->log($this->bld->buildDll($cFile, false));
+            }
+        } elseif ($cid === 1005) {
+            $cur = trim($this->win->getText(2005));
+            if ($cur !== '') $this->editor->log($this->bld->exports($cur));
+        } elseif ($cid === 1006 || $cid === 1007 || $cid === 1008) {
+            $ext = ($cid === 1006) ? 'c' : (($cid === 1007) ? 'h' : 'def');
+            $this->editor->openSibling($ext);
+        } elseif ($cid === 1010) {
+            $cli = trim($this->win->getText(2007));
+            if ($cli !== '') {
+                $this->editor->log("> {$cli}");
+                $this->editor->log(trim($this->bld->exec($cli . ' 2>&1')));
+            }
+        }
+    }
+
+    private function loop(): void {
+        $hdr     = $this->env->hdr;
+        $n48     = 48;
+        $msgBuf  = $hdr->new("uint8_t[{$n48}]");
+
+        $wmClose = $this->env->c('WM_CLOSE');
+        $wmCmd   = $this->env->c('WM_COMMAND');
+        $wmLDown = $this->env->c('WM_LBUTTONDOWN');
+        $wmLUp   = $this->env->c('WM_LBUTTONUP');
+        $wmLDbl  = $this->env->c('WM_LBUTTONDBLCLK');
+        $wmRDown = $this->env->c('WM_RBUTTONDOWN');
+        $wmRUp   = $this->env->c('WM_RBUTTONUP');
+
+        $o0 = 0; $o8 = 8; $o16 = 16; $o24 = 24;
+        $z = 0; $i1 = 1; $i2 = 2; $i3 = 3; $n4 = 4;
+
+        $lastW = 0;
+        $lastH = 0;
+        $rc    = $hdr->new("int32_t[{$n4}]");
+
+        while ($this->win->hwnd !== 0 && (int)$this->env->IsWindow($this->win->hwnd) !== 0) {
+            if ((int)$this->env->GetMessageW(FFI::addr($msgBuf), 0, 0, 0) <= 0) break;
+
+            $targetHwnd = (int)$hdr->cast('uintptr_t*', FFI::addr($msgBuf[$o0]))[$z];
+            $m          = (int)$hdr->cast('uint32_t*',  FFI::addr($msgBuf[$o8]))[$z];
+            $wParam     = (int)$hdr->cast('uintptr_t*', FFI::addr($msgBuf[$o16]))[$z];
+            $lParam     = (int)$hdr->cast('intptr_t*',  FFI::addr($msgBuf[$o24]))[$z];
+
+            if ($m === $wmClose && $targetHwnd === $this->win->hwnd) {
+                $this->env->DestroyWindow($this->win->hwnd);
+                $this->win->hwnd = 0;
+                break;
+            }
+
+            if ($m === $wmCmd) {
+                $notifyCode = ($wParam >> 16) & 0xFFFF;
+                if ($notifyCode === 0) {
+                    $this->onCommand($wParam & 0xFFFF);
+                }
+            }
+
+            $isTree = ($this->win->hTree !== 0) && ($targetHwnd === $this->win->hTree || (int)$this->env->IsChild($this->win->hTree, $targetHwnd) !== 0);
+            if ($isTree && ($m === $wmRDown || $m === $wmRUp)) {
+                if ($m === $wmRDown) {
+                    $this->env->SendMessageW($targetHwnd, $wmLDown, 1, $lParam);
+                    $this->env->SendMessageW($targetHwnd, $wmLUp,   0, $lParam);
+                    $sel = $this->tree->selectedPath();
+                    if ($sel !== '') $this->win->setText(2005, $sel);
+                    $this->tree->showMenu();
+                }
+                continue;
+            }
+
+            if ($isTree && $m === $wmLDbl) {
+                $sel = $this->tree->selectedPath();
+                if ($sel !== '' && is_file($sel)) {
+                    $this->editor->openFile($sel);
+                    continue;
+                } elseif ($sel !== '' && is_dir($sel)) {
+                    $hSel = (int)$this->env->AvisTree_GetSelectedItem($this->win->hTree);
+                    if ($hSel !== 0) $this->tree->addDirNodes($hSel, $sel, 0, 0);
+                }
+            }
+
+            $this->env->TranslateMessage(FFI::addr($msgBuf));
+            $this->env->DispatchMessageW(FFI::addr($msgBuf));
+
+            if ((int)$this->env->IsWindow($this->win->hwnd) === 0) {
+                $this->win->hwnd = 0;
+                break;
+            }
+
+            if ($isTree && $m === $wmLUp) {
+                $sel = $this->tree->selectedPath();
+                if ($sel !== '') $this->win->setText(2005, $sel);
+            }
+
+            $this->env->GetClientRect($this->win->hwnd, FFI::addr($rc));
+            $cw = (int)$rc[$i2] - (int)$rc[$i0];
+            $ch = (int)$rc[$i3] - (int)$rc[$i1];
+            if ($cw !== $lastW || $ch !== $lastH) {
+                $lastW = $cw;
+                $lastH = $ch;
+                $this->win->layout();
+            }
+        }
+    }
+};

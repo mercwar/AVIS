@@ -1,0 +1,88 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\window\cmn_win_ffi.avis
+return new class {
+    public $k32 = null;
+    public $u32 = null;
+    public $gdi = null;
+
+    private array $widePool = [];
+    private int $wideIdx = 0;
+
+    public function init(): void {
+        if (!isset($GLOBALS['__avis_win_k32'])) {
+            $GLOBALS['__avis_win_k32'] = FFI::cdef("
+                uintptr_t GetModuleHandleW(const uint16_t* lpModuleName);
+                uintptr_t GetCommandLineW(void);
+                int       MultiByteToWideChar(uint32_t CodePage, uint32_t dwFlags, const char* lpMultiByteStr, int cbMultiByte, uint16_t* lpWideCharStr, int cchWideChar);
+                int       WideCharToMultiByte(uint32_t CodePage, uint32_t dwFlags, const uint16_t* lpWideCharStr, int cchWideChar, char* lpMultiByteStr, int cbMultiByte, const char* lpDefaultChar, int* lpUsedDefaultChar);
+            ", "kernel32.dll");
+        }
+        if (!isset($GLOBALS['__avis_win_u32'])) {
+            $GLOBALS['__avis_win_u32'] = FFI::cdef("
+                typedef intptr_t (*WNDPROC)(uintptr_t hwnd, uint32_t msg, uintptr_t wParam, intptr_t lParam);
+                typedef struct { uint32_t cbSize; uint32_t style; WNDPROC lpfnWndProc; int32_t cbClsExtra; int32_t cbWndExtra; uintptr_t hInstance; uintptr_t hIcon; uintptr_t hCursor; uintptr_t hbrBackground; const uint16_t* lpszMenuName; const uint16_t* lpszClassName; uintptr_t hIconSm; } WNDCLASSEXW;
+                typedef struct { int32_t left; int32_t top; int32_t right; int32_t bottom; } RECT;
+                uint16_t  RegisterClassExW(const WNDCLASSEXW* lpwcx);
+                int       UnregisterClassW(const uint16_t* lpClassName, uintptr_t hInstance);
+                uintptr_t CreateWindowExW(uint32_t dwExStyle, const uint16_t* lpClassName, const uint16_t* lpWindowName, uint32_t dwStyle, int x, int y, int nWidth, int nHeight, uintptr_t hWndParent, uintptr_t hMenu, uintptr_t hInstance, void* lpParam);
+                int       DestroyWindow(uintptr_t hWnd);
+                int       GetClientRect(uintptr_t hWnd, RECT* lpRect);
+                int       ShowWindow(uintptr_t hWnd, int nCmdShow);
+                int       UpdateWindow(uintptr_t hWnd);
+                int       SetWindowTextW(uintptr_t hWnd, const uint16_t* lpString);
+                int       SetWindowPos(uintptr_t hWnd, uintptr_t hWndInsertAfter, int X, int Y, int cx, int cy, uint32_t uFlags);
+                uintptr_t LoadCursorW(uintptr_t hInstance, uintptr_t lpCursorName);
+                int       MessageBoxW(uintptr_t hWnd, const uint16_t* lpText, const uint16_t* lpCaption, uint32_t uType);
+            ", "user32.dll");
+        }
+        if (!isset($GLOBALS['__avis_win_gdi'])) {
+            $GLOBALS['__avis_win_gdi'] = FFI::cdef("
+                uintptr_t CreateFontW(int cHeight, int cWidth, int cEscapement, int cOrientation, int cWeight, uint32_t bItalic, uint32_t bUnderline, uint32_t bStrikeOut, uint32_t iCharSet, uint32_t iOutPrecision, uint32_t iClipPrecision, uint32_t iQuality, uint32_t iPitchAndFamily, const uint16_t* pszFaceName);
+                int       DeleteObject(uintptr_t ho);
+            ", "gdi32.dll");
+        }
+
+        $this->k32 = $GLOBALS['__avis_win_k32'];
+        $this->u32 = $GLOBALS['__avis_win_u32'];
+        $this->gdi = $GLOBALS['__avis_win_gdi'];
+    }
+
+    public function toInt($val): int {
+        if (is_int($val)) return $val;
+        if ($val instanceof FFI\CData) return (int)$val->cdata;
+        return (int)$val;
+    }
+
+    public function toWide(string $utf8): FFI\CData {
+        $this->init();
+        $len = (int)$this->k32->MultiByteToWideChar(65001, 0, $utf8, -1, null, 0);
+        if ($len <= 0) $len = 1;
+        $buf = $this->k32->new("uint16_t[$len]");
+        $this->k32->MultiByteToWideChar(65001, 0, $utf8, -1, $buf, $len);
+        $this->widePool[$this->wideIdx] = $buf;
+        $this->wideIdx = ($this->wideIdx + 1) & 15;
+        return $buf;
+    }
+
+    public function getCommandLineTokens(): array {
+        $this->init();
+        $cmdPtr = $this->k32->cast("const uint16_t*", $this->k32->GetCommandLineW());
+        $cmdLen = (int)$this->k32->WideCharToMultiByte(65001, 0, $cmdPtr, -1, null, 0, null, null);
+        if ($cmdLen <= 1) return [];
+        $cmdBuf = $this->k32->new("char[$cmdLen]");
+        $this->k32->WideCharToMultiByte(65001, 0, $cmdPtr, -1, $cmdBuf, $cmdLen, null, null);
+        $rawCmd = FFI::string($cmdBuf, $cmdLen - 1);
+
+        preg_match_all('/"([^"]*)"|(\S+)/', $rawCmd, $matches);
+        $tokens = [];
+        foreach ($matches[0] as $i => $full) {
+            $tokens[] = ($matches[1][$i] !== '') ? $matches[1][$i] : $matches[2][$i];
+        }
+        return $tokens;
+    }
+
+    public function alert(string $text, string $title = 'AVIS Window', int $flags = 0x10): void {
+        $this->init();
+        $this->u32->MessageBoxW(0, $this->toWide($text), $this->toWide($title), $flags);
+    }
+};

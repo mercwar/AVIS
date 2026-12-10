@@ -1,0 +1,131 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\window\cmn_launcher.avis
+return new class {
+    public function launch(string|array $appMeta = '', ?callable $onReady = null): void {
+        error_reporting(E_ALL);
+        @ini_set('display_errors', '0');
+        @ini_set('max_execution_time', '0');
+        @set_time_limit(0);
+
+        $v11Root = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1';
+        $winDir  = $v11Root . '\\controls\\window';
+
+        $ffi = file_exists($winDir . '\\cmn_win_ffi.bin')
+            ? avis_load_bin($winDir . '\\cmn_win_ffi.bin')
+            : require_once $winDir . '\\cmn_win_ffi.avis';
+        $ffi->init();
+
+        $win = file_exists($winDir . '\\cmn_window.bin')
+            ? avis_load_bin($winDir . '\\cmn_window.bin')
+            : require_once $winDir . '\\cmn_window.avis';
+
+        $meta       = is_array($appMeta) ? $appMeta : ['json' => trim((string)$appMeta)];
+        $callerFile = trim((string)($meta['caller'] ?? ''));
+
+        // Detect clicked .avis path and any trailing CLI args directly from Windows command line
+        $tokens      = $ffi->getCommandLineTokens();
+        $cliArgs     = [];
+        $clickedPath = '';
+        $foundScript = false;
+        foreach ($tokens as $tok) {
+            if ($foundScript) {
+                $cliArgs[] = $tok;
+            } elseif (str_ends_with(strtolower($tok), '.avis') && stripos($tok, 'avis.dll') === false) {
+                $clickedPath = $tok;
+                $foundScript = true;
+            }
+        }
+
+        $realScript = ($clickedPath !== '' && file_exists($clickedPath)) ? $clickedPath : $callerFile;
+        $baseDir    = ($realScript !== '') ? dirname($realScript) : '';
+        $appSlug    = ($realScript !== '') ? pathinfo($realScript, PATHINFO_FILENAME) : '';
+
+        // 1. Resolve JSON layout file & node switch
+        $rawJson = $cliArgs[0] ?? ($meta['json'] ?? '');
+        if (is_array($rawJson)) {
+            $rawJson = (string)($rawJson[0] ?? '');
+        }
+        $jsonArg    = trim((string)$rawJson);
+        $nodeSwitch = trim((string)($cliArgs[1] ?? ($meta['node'] ?? '')));
+
+        if ($jsonArg === '' && $baseDir !== '' && $appSlug !== '') {
+            foreach ([
+                $baseDir . '\\json\\' . $appSlug . '.json',
+                $baseDir . '\\' . $appSlug . '.json',
+            ] as $autoCand) {
+                if (file_exists($autoCand)) {
+                    $jsonArg = $autoCand;
+                    break;
+                }
+            }
+        }
+
+        if ($jsonArg === '') {
+            $ffi->alert(
+                "No JSON layout file found.\nPass ['json' => 'json\\\\{$appSlug}.json'] or place ./json/{$appSlug}.json next to your .avis file.",
+                "AVIS Click Launcher"
+            );
+            return;
+        }
+
+        $targetJson = $jsonArg;
+        if (!str_contains($targetJson, '#') && $nodeSwitch !== '') {
+            $targetJson .= '#' . $nodeSwitch;
+        }
+
+        // 2. Collect one or more header / proc / code files (preserving arrays, never casting array to string)
+        $procList = [];
+        if (isset($cliArgs[2]) && trim((string)$cliArgs[2]) !== '') {
+            foreach (array_slice($cliArgs, 2) as $cliProc) {
+                $p = trim((string)$cliProc);
+                if ($p !== '') {
+                    $procList[] = $p;
+                }
+            }
+        } else {
+            foreach (['headers', 'header', 'proc', 'procs', 'code'] as $sectionKey) {
+                if (!isset($meta[$sectionKey])) {
+                    continue;
+                }
+                $val = $meta[$sectionKey];
+                if (is_array($val)) {
+                    foreach ($val as $item) {
+                        $p = trim((string)$item);
+                        if ($p !== '') {
+                            $procList[] = $p;
+                        }
+                    }
+                } else {
+                    $p = trim((string)$val);
+                    if ($p !== '') {
+                        $procList[] = $p;
+                    }
+                }
+            }
+        }
+
+        try {
+            $hwnd = $win->mountFromJsonFile($ffi->u32, $ffi->k32, [$ffi, 'toWide'], 0, $targetJson, $baseDir, $procList);
+            if ($hwnd === 0) {
+                $detail = ($win->lastError !== '') ? ("\nReason: " . $win->lastError) : '';
+                $ffi->alert("Failed to open JSON window:\n{$targetJson}\nBaseDir: {$baseDir}{$detail}", "AVIS Window Error");
+                return;
+            }
+
+            // Fallback close_window handler if no proc file defined one
+            $win->on('close_window', static function ($w) use ($ffi): void {
+                if ($w->hwnd !== 0) {
+                    $ffi->u32->DestroyWindow($w->hwnd);
+                }
+            });
+
+            if ($onReady !== null) {
+                $onReady($win, $ffi);
+            }
+
+            $win->runMessageLoop();
+        } catch (\Throwable $e) {
+            $ffi->alert("AVIS Runtime Error:\n" . $e->getMessage() . "\nLine: " . $e->getLine(), "AVIS Error");
+        }
+    }
+};

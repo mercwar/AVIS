@@ -1,0 +1,25 @@
+@avis
+    header "ext\windows_hdr.dll"
+    import "kernel32.dll"
+    import "user32.dll"
+    import "ext\avis_root.dll"
+    import "ext\avis_tracker.dll"
+    import "ext\avis_console.dll"
+    import "ext\avis_dos.dll"
+@end
+
+outBuf = GlobalAlloc(0x0040, 65536)
+
+// Open a headless DOS session backed by avis_console.dll + avis_tracker.dll
+hDos = AvisDos_OpenHeadlessW(".")
+
+// Set an environment variable inside the persistent DOS shell
+AvisDos_SetEnvW(hDos, "AVIS_MODE", "WIN11_BATCH_ACTIVE")
+
+// Run a full multi-line DOS batch block
+AvisDos_RunBatchW(hDos, "@echo off\r\necho Mode: %AVIS_MODE%\r\necho Dir: %CD%\r\nfor %%F in (*.avis) do echo Found AVIS: %%F", outBuf, 32768, 10000)
+
+MessageBoxW(NULL, outBuf, "AVIS Headless DOS Batch Output", 0x40)
+
+AvisDos_Close(hDos)
+GlobalFree(outBuf)

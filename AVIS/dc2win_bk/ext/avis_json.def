@@ -1,0 +1,15 @@
+LIBRARY avis_json
+EXPORTS
+    AvisJson_IsReady
+    AvisJson_ParseFileW
+    AvisJson_ParseStringW
+    AvisJson_SaveFileW
+    AvisJson_Free
+    AvisJson_GetStringW
+    AvisJson_SetStringW
+    AvisJson_GetIntW
+    AvisJson_SetIntW
+    AvisJson_ArrayCount
+    AvisJson_GetArrayItem
+    AvisJson_GetObjectItemW
+    AvisJson_PushKeyToHwndW

@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AVIS SDK Reference Help</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-alt: #1f242c;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-soft: rgba(88, 166, 255, 0.14);
+      --green: #3fb950;
+      --purple: #d2a8ff;
+      --orange: #ffa657;
+      --red: #ff7b72;
+      --mono: "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.55;
+      padding: 24px;
+    }
+
+    .container { max-width: 1200px; margin: 0 auto; }
+
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    h1 { font-size: 1.5rem; font-weight: 700; color: var(--text); }
+
+    .module-badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(88, 166, 255, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      font-family: var(--mono);
+    }
+
+    .group-desc { color: var(--muted); font-size: 0.95rem; }
+
+    .nav-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+
+    .page-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    select {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 0.88rem;
+      cursor: pointer;
+      outline: none;
+    }
+
+    select:focus { border-color: var(--accent); }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+      align-items: center;
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 240px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .search-box:focus { border-color: var(--accent); }
+
+    .btn {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover:not(:disabled) { background: #272d37; border-color: var(--accent); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+    .library-card, .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .lib-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+    }
+
+    .lib-title { font-size: 1.3rem; font-family: var(--mono); color: var(--accent); }
+
+    .lib-id {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 6px;
+      color: var(--orange);
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .meta-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+
+    .meta-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .meta-val { font-family: var(--mono); font-size: 0.9rem; color: var(--text); word-break: break-all; }
+    .role-box { margin-bottom: 18px; color: var(--text); font-size: 0.95rem; }
+
+    h3 {
+      font-size: 0.92rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 20px 0 10px;
+    }
+
+    .dep-list { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .dep-tag {
+      font-family: var(--mono);
+      font-size: 0.83rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 6px;
+      color: var(--green);
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 6px; margin-bottom: 14px; }
+    th, td { text-align: left; padding: 10px 12px; border: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-alt); color: var(--muted); font-weight: 600; }
+    .mono { font-family: var(--mono); }
+
+    .struct-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+
+    .struct-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .struct-name {
+      font-family: var(--mono);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--orange);
+    }
+
+    .fn-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .fn-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .fn-name { font-family: var(--mono); font-size: 1.05rem; font-weight: 700; color: var(--purple); }
+
+    .fn-cc {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+
+    .sig-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      overflow-x: auto;
+    }
+
+    .sig-code { font-family: var(--mono); font-size: 0.88rem; color: var(--accent); white-space: nowrap; }
+
+    .copy-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .copy-btn:hover { color: var(--text); border-color: var(--accent); }
+    .fn-desc { font-size: 0.92rem; margin-bottom: 10px; }
+
+    .ret-box {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      padding: 8px 12px;
+      background: rgba(63, 185, 80, 0.08);
+      border-left: 3px solid var(--green);
+      border-radius: 4px;
+    }
+
+    .dir-badge {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--orange);
+    }
+
+    pre {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.88rem;
+      color: #c9d1d9;
+      margin-top: 12px;
+    }
+
+    .error-banner {
+      background: rgba(255, 123, 114, 0.12);
+      border: 1px solid var(--red);
+      color: var(--red);
+      padding: 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="errorBanner" class="error-banner"></div>
+
+    <nav class="nav-bar">
+      <div class="page-controls">
+        <button class="btn" id="prevBtn">&larr; Prev</button>
+        <select id="pageSelect" aria-label="Select SDK Module"></select>
+        <button class="btn" id="nextBtn">Next &rarr;</button>
+      </div>
+      <div class="page-controls">
+        <label style="font-size: 0.85rem; color: var(--muted); display: flex; align-items: center; gap: 6px; cursor: pointer;">
+          <input type="checkbox" id="globalSearchToggle" />
+          Search all modules
+        </label>
+      </div>
+    </nav>
+
+    <header id="docHeader"></header>
+
+    <div class="toolbar">
+      <input
+        type="text"
+        id="searchInput"
+        class="search-box"
+        placeholder="Filter functions, structs, signatures, parameters, or constants..."
+      />
+      <div id="filterButtons" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
+    </div>
+
+    <main id="appRoot"></main>
+  </div>
+
+  <script>
+    const COMPILED_SDK_MODULES = /*__SDK_DATA_PAYLOAD__*/ {};
+    const MODULE_KEYS = Object.keys(COMPILED_SDK_MODULES).sort();
+    const MAX_PAGES = MODULE_KEYS.length;
+
+    let currentIndex = 0;
+    let currentXmlDoc = null;
+    let activeLibFilter = "ALL";
+    const parsedDocs = new Map();
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function textOf(parent, tagName) {
+      const el = parent ? parent.querySelector(":scope > " + tagName) : null;
+      return el ? el.textContent.trim() : "";
+    }
+
+    function showError(msg) {
+      const banner = document.getElementById("errorBanner");
+      if (msg) {
+        banner.innerHTML = msg;
+        banner.style.display = "block";
+      } else {
+        banner.style.display = "none";
+      }
+    }
+
+    function getParsedDoc(filename) {
+      if (parsedDocs.has(filename)) return parsedDocs.get(filename);
+      const rawXml = (COMPILED_SDK_MODULES[filename] || "").replace(/^\uFEFF/, "").trim();
+      if (!rawXml) return null;
+      const doc = new DOMParser().parseFromString(rawXml, "application/xml");
+      parsedDocs.set(filename, doc);
+      return doc;
+    }
+
+    function initPageSelector() {
+      const select = document.getElementById("pageSelect");
+      select.innerHTML = "";
+      MODULE_KEYS.forEach((fname, idx) => {
+        const opt = document.createElement("option");
+        opt.value = idx;
+        opt.textContent = `Module ${idx + 1} / ${MAX_PAGES} (${fname})`;
+        select.appendChild(opt);
+      });
+      select.addEventListener("change", (e) => loadPage(Number(e.target.value)));
+    }
+
+    function updateNavButtons() {
+      document.getElementById("pageSelect").value = currentIndex;
+      document.getElementById("prevBtn").disabled = currentIndex <= 0;
+      document.getElementById("nextBtn").disabled = currentIndex >= MAX_PAGES - 1;
+    }
+
+    function loadPage(index) {
+      if (MAX_PAGES === 0) {
+        showError("No compiled XML modules found. Run <code>build_sdk_help.bat</code> in root first.");
+        return;
+      }
+      if (index < 0 || index >= MAX_PAGES) return;
+      currentIndex = index;
+      updateNavButtons();
+      showError("");
+
+      const filename = MODULE_KEYS[currentIndex];
+      const doc = getParsedDoc(filename);
+      const parseError = doc ? doc.querySelector("parsererror") : null;
+
+      if (!doc || parseError) {
+        showError(`XML Parse Error in ${escapeHtml(filename)}: ${escapeHtml(parseError ? parseError.textContent : "Empty XML")}`);
+        return;
+      }
+
+      currentXmlDoc = doc;
+      activeLibFilter = "ALL";
+      buildFilterButtons();
+      renderView();
+    }
+
+    function buildFilterButtons() {
+      const container = document.getElementById("filterButtons");
+      container.innerHTML = "";
+
+      if (document.getElementById("globalSearchToggle").checked && document.getElementById("searchInput").value.trim()) {
+        return;
+      }
+
+      const libs = currentXmlDoc.querySelectorAll("Library");
+      if (libs.length <= 1) return;
+
+      const allBtn = document.createElement("button");
+      allBtn.className = "btn active";
+      allBtn.textContent = "All Libraries";
+      allBtn.onclick = () => {
+        activeLibFilter = "ALL";
+        updateFilterButtonStates();
+        renderView();
+      };
+      container.appendChild(allBtn);
+
+      libs.forEach((lib, idx) => {
+        const key = lib.getAttribute("id") || String(idx);
+        const name = textOf(lib, "Name") || key;
+        const btn = document.createElement("button");
+        btn.className = "btn";
+        btn.dataset.libKey = key;
+        btn.textContent = name;
+        btn.onclick = () => {
+          activeLibFilter = key;
+          updateFilterButtonStates();
+          renderView();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function updateFilterButtonStates() {
+      document.querySelectorAll("#filterButtons .btn").forEach((b) => {
+        const isAll = !b.dataset.libKey && activeLibFilter === "ALL";
+        const isMatch = b.dataset.libKey === activeLibFilter;
+        b.classList.toggle("active", isAll || isMatch);
+      });
+    }
+
+    function copyText(text, btn) {
+      navigator.clipboard.writeText(text).then(() => {
+        const prev = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => (btn.textContent = prev), 1200);
+      });
+    }
+
+    function renderFunctionsHtml(functions) {
+      if (functions.length === 0) {
+        return `<p style="color: var(--muted); font-size: 0.9rem;">No matching functions found.</p>`;
+      }
+
+      let html = "";
+      functions.forEach((fn) => {
+        const fnName = fn.getAttribute("name") || "";
+        const cc = fn.getAttribute("callingConvention") || "";
+        const sig = textOf(fn, "Signature");
+        const desc = textOf(fn, "Description");
+        const params = Array.from(fn.querySelectorAll("Parameters > Param"));
+        const retEl = fn.querySelector(":scope > Returns");
+
+        html += `
+          <div class="fn-card">
+            <div class="fn-top">
+              <span class="fn-name">${escapeHtml(fnName)}</span>
+              ${cc ? `<span class="fn-cc">${escapeHtml(cc)}</span>` : ""}
+            </div>
+            <div class="sig-row">
+              <code class="sig-code">${escapeHtml(sig)}</code>
+              <button class="copy-btn" data-sig="${escapeHtml(sig)}">Copy</button>
+            </div>
+            <p class="fn-desc">${escapeHtml(desc)}</p>
+        `;
+
+        if (params.length > 0) {
+          html += `
+            <table>
+              <thead><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr></thead>
+              <tbody>
+          `;
+          params.forEach((p) => {
+            html += `
+              <tr>
+                <td class="mono">${escapeHtml(p.getAttribute("name"))}</td>
+                <td class="mono" style="color: var(--accent);">${escapeHtml(p.getAttribute("type"))}</td>
+                <td><span class="dir-badge">${escapeHtml(p.getAttribute("direction") || "in")}</span></td>
+                <td>${escapeHtml(p.textContent.trim())}</td>
+              </tr>
+            `;
+          });
+          html += `</tbody></table>`;
+        }
+
+        if (retEl) {
+          const retType = retEl.getAttribute("type") || "";
+          const retDesc = retEl.textContent.trim();
+          html += `
+            <div class="ret-box">
+              <strong>Returns</strong> <span class="mono" style="color: var(--green);">(${escapeHtml(retType)})</span>: ${escapeHtml(retDesc)}
+            </div>
+          `;
+        }
+
+        html += `</div>`;
+      });
+
+      return html;
+    }
+
+    function renderStructsHtml(structs) {
+      if (structs.length === 0) return "";
+      let html = `<h3>Structures (${structs.length})</h3>`;
+      structs.forEach((st) => {
+        const sName = st.getAttribute("name") || "";
+        const sSize = st.getAttribute("sizeBytes") || "";
+        const fields = Array.from(st.querySelectorAll("Field"));
+
+        html += `
+          <div class="struct-card">
+            <div class="struct-header">
+              <span class="struct-name">${escapeHtml(sName)}</span>
+              ${sSize ? `<span class="fn-cc">${escapeHtml(sSize)} bytes</span>` : ""}
+            </div>
+        `;
+
+        if (fields.length > 0) {
+          html += `
+            <table>
+              <thead><tr><th>Field</th><th>Type</th><th>Offset</th><th>Description</th></tr></thead>
+              <tbody>
+          `;
+          fields.forEach((f) => {
+            html += `
+              <tr>
+                <td class="mono">${escapeHtml(f.getAttribute("name"))}</td>
+                <td class="mono" style="color: var(--accent);">${escapeHtml(f.getAttribute("type"))}</td>
+                <td class="mono">${escapeHtml(f.getAttribute("offset"))}</td>
+                <td>${escapeHtml(f.textContent.trim())}</td>
+              </tr>
+            `;
+          });
+          html += `</tbody></table>`;
+        }
+
+        html += `</div>`;
+      });
+      return html;
+    }
+
+    function renderModuleContent(doc, query, moduleTag) {
+      const fragment = document.createDocumentFragment();
+      const libraries = Array.from(doc.querySelectorAll("Library"));
+      const rootExports = Array.from(doc.querySelectorAll(":scope > Exports > Function")).filter((fn) => {
+        if (!query) return true;
+        return fn.textContent.toLowerCase().includes(query) ||
+               (fn.getAttribute("name") || "").toLowerCase().includes(query);
+      });
+
+      libraries.forEach((lib, idx) => {
+        const key = lib.getAttribute("id") || String(idx);
+        if (!moduleTag && activeLibFilter !== "ALL" && activeLibFilter !== key) return;
+
+        const name = textOf(lib, "Name");
+        const defFile = textOf(lib, "DefFile");
+        const headerFile = textOf(lib, "HeaderFile");
+        const role = textOf(lib, "Role");
+
+        const deps = Array.from(lib.querySelectorAll("Dependencies > Dependency")).map((d) =>
+          d.textContent.trim()
+        );
+
+        const constants = Array.from(lib.querySelectorAll("Constants > Constant")).filter((c) => {
+          if (!query) return true;
+          return ((c.getAttribute("name") || "") + " " + (c.getAttribute("value") || "") + " " + c.textContent)
+            .toLowerCase()
+            .includes(query);
+        });
+
+        const structs = Array.from(lib.querySelectorAll("Structures > Struct")).filter((st) => {
+          if (!query) return true;
+          return st.textContent.toLowerCase().includes(query) ||
+                 (st.getAttribute("name") || "").toLowerCase().includes(query);
+        });
+
+        const libFunctions = Array.from(lib.querySelectorAll("Exports > Function")).filter((fn) => {
+          if (!query) return true;
+          return fn.textContent.toLowerCase().includes(query) ||
+                 (fn.getAttribute("name") || "").toLowerCase().includes(query);
+        });
+
+        // If <Exports> is at root level and there is only 1 <Library>, attach root exports to this library card
+        const attachRootExports = (libraries.length === 1 && libFunctions.length === 0 && rootExports.length > 0);
+        const functions = attachRootExports ? rootExports : libFunctions;
+
+        if (
+          query &&
+          constants.length === 0 &&
+          structs.length === 0 &&
+          functions.length === 0 &&
+          !name.toLowerCase().includes(query)
+        ) {
+          return;
+        }
+
+        const section = document.createElement("section");
+        section.className = "library-card";
+
+        const badgeParts = [];
+        if (moduleTag) badgeParts.push(escapeHtml(moduleTag));
+        if (lib.getAttribute("id")) badgeParts.push(`ID: ${escapeHtml(lib.getAttribute("id"))}`);
+
+        let html = `
+          <div class="lib-header">
+            <div class="lib-title">${escapeHtml(name)}</div>
+            ${badgeParts.length ? `<span class="lib-id">${badgeParts.join(" &bull; ")}</span>` : ""}
+          </div>
+          <p class="role-box">${escapeHtml(role)}</p>
+          <div class="meta-grid">
+            <div class="meta-item">
+              <div class="meta-label">Definition File</div>
+              <div class="meta-val">${escapeHtml(defFile)}</div>
+            </div>
+            <div class="meta-item">
+              <div class="meta-label">C Header File</div>
+              <div class="meta-val">${escapeHtml(headerFile)}</div>
+            </div>
+          </div>
+        `;
+
+        if (deps.length > 0) {
+          html += `<h3>Dependencies (${deps.length})</h3><div class="dep-list">`;
+          deps.forEach((d) => (html += `<span class="dep-tag">${escapeHtml(d)}</span>`));
+          html += `</div>`;
+        }
+
+        if (constants.length > 0) {
+          html += `
+            <h3>Constants (${constants.length})</h3>
+            <table>
+              <thead><tr><th>Name</th><th>Value</th><th>Description</th></tr></thead>
+              <tbody>
+          `;
+          constants.forEach((c) => {
+            html += `
+              <tr>
+                <td class="mono" style="color: var(--orange);">${escapeHtml(c.getAttribute("name"))}</td>
+                <td class="mono">${escapeHtml(c.getAttribute("value"))}</td>
+                <td>${escapeHtml(c.textContent.trim())}</td>
+              </tr>
+            `;
+          });
+          html += `</tbody></table>`;
+        }
+
+        html += renderStructsHtml(structs);
+
+        if (functions.length > 0 || !query) {
+          html += `<h3>Exported Functions (${functions.length})</h3>`;
+          html += renderFunctionsHtml(functions);
+        }
+
+        section.innerHTML = html;
+        fragment.appendChild(section);
+      });
+
+      // Handle root-level <Exports> if there were multiple <Library> blocks or zero <Library> blocks
+      if (rootExports.length > 0 && libraries.length !== 1) {
+        const expCard = document.createElement("section");
+        expCard.className = "section-card";
+        expCard.innerHTML = `
+          <div class="lib-header">
+            <div class="lib-title">Exported Functions (${rootExports.length})</div>
+            ${moduleTag ? `<span class="lib-id">${escapeHtml(moduleTag)}</span>` : ""}
+          </div>
+          ${renderFunctionsHtml(rootExports)}
+        `;
+        fragment.appendChild(expCard);
+      }
+
+      return fragment;
+    }
+
+    function renderView() {
+      if (!currentXmlDoc) return;
+
+      const query = document.getElementById("searchInput").value.trim().toLowerCase();
+      const globalMode = document.getElementById("globalSearchToggle").checked && query.length > 0;
+      const main = document.getElementById("appRoot");
+      main.innerHTML = "";
+
+      if (globalMode) {
+        document.getElementById("docHeader").innerHTML = `
+          <div class="header-top">
+            <h1>AVIS DLL Extension Reference — Global Search</h1>
+            <span class="module-badge">All ${MAX_PAGES} Modules</span>
+          </div>
+          <p class="group-desc">Showing matching libraries, structs, and functions across all compiled XML modules for "<strong>${escapeHtml(query)}</strong>".</p>
+        `;
+
+        MODULE_KEYS.forEach((fname) => {
+          const doc = getParsedDoc(fname);
+          if (doc && !doc.querySelector("parsererror")) {
+            main.appendChild(renderModuleContent(doc, query, fname));
+          }
+        });
+      } else {
+        const filename = MODULE_KEYS[currentIndex];
+        const rootRef = currentXmlDoc.querySelector("AvisDllReference");
+        const modNum = rootRef ? rootRef.getAttribute("module") : currentIndex + 1;
+        const totalMod = rootRef ? rootRef.getAttribute("totalModules") : MAX_PAGES;
+        const groupDesc = textOf(currentXmlDoc.querySelector("LibraryGroup"), "Description");
+
+        document.getElementById("docHeader").innerHTML = `
+          <div class="header-top">
+            <h1>AVIS DLL Extension Reference</h1>
+            <span class="module-badge">Module ${escapeHtml(modNum)} of ${escapeHtml(totalMod)} &bull; ${escapeHtml(filename)}</span>
+          </div>
+          ${groupDesc ? `<p class="group-desc">${escapeHtml(groupDesc)}</p>` : ""}
+        `;
+
+        main.appendChild(renderModuleContent(currentXmlDoc, query, ""));
+
+        const exampleEl = currentXmlDoc.querySelector("AvisScriptExample");
+        if (exampleEl) {
+          const exDesc = textOf(exampleEl, "Description");
+          const exCode = textOf(exampleEl, "Code");
+          const exCard = document.createElement("section");
+          exCard.className = "script-card";
+          exCard.innerHTML = `
+            <div class="lib-header">
+              <div class="lib-title" style="color: var(--green);">.avis Script Integration Example</div>
+              <button class="copy-btn" id="copyScriptBtn">Copy Script</button>
+            </div>
+            <p class="role-box">${escapeHtml(exDesc)}</p>
+            <pre><code>${escapeHtml(exCode)}</code></pre>
+          `;
+          main.appendChild(exCard);
+
+          const copyScriptBtn = document.getElementById("copyScriptBtn");
+          if (copyScriptBtn) copyScriptBtn.onclick = () => copyText(exCode, copyScriptBtn);
+        }
+      }
+
+      document.querySelectorAll(".copy-btn[data-sig]").forEach((btn) => {
+        btn.onclick = () => copyText(btn.getAttribute("data-sig"), btn);
+      });
+    }
+
+    document.getElementById("prevBtn").onclick = () => loadPage(currentIndex - 1);
+    document.getElementById("nextBtn").onclick = () => loadPage(currentIndex + 1);
+    document.getElementById("searchInput").addEventListener("input", () => {
+      buildFilterButtons();
+      renderView();
+    });
+    document.getElementById("globalSearchToggle").addEventListener("change", () => {
+      buildFilterButtons();
+      renderView();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (document.activeElement === document.getElementById("searchInput")) return;
+      if (e.key === "ArrowLeft") loadPage(currentIndex - 1);
+      if (e.key === "ArrowRight") loadPage(currentIndex + 1);
+    });
+
+    initPageSelector();
+    loadPage(0);
+  </script>
+</body>
+</html>

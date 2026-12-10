@@ -1,0 +1,58 @@
+# avis_combo.avis — Read-Only Select Dropdown (Combo Box) Demo
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_combo.dll"
+
+hInst = GetModuleHandleW(0)
+className = "AvisCustomComboWnd"
+windowTitle = "AVIS v1.0 — Read-Only Select Dropdown"
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(0, MAKEINTRESOURCE(32512))
+wc.hbrBackground = CreateSolidBrush(RGB(12, 16, 26))
+wc.lpszClassName = className
+
+RegisterClassExW(&wc)
+
+hwnd = CreateWindowExW(0, className, windowTitle, WS_OVERLAPPEDWINDOW | WS_VISIBLE, 180, 140, 560, 420, 0, 0, hInst, 0)
+
+cb = Combo_Create(hwnd, 70, 95, 400, 44, "Select file filter or drive mode...")
+Combo_AddItem(cb, "ALL DRIVES (C:\\ - Z:\\)", "MODE_ALL_DRIVES")
+Combo_AddItem(cb, "SINGLE DRIVE (C:\\)", "C:\\")
+Combo_AddItem(cb, "AVIS RUNTIME FOLDER", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS")
+Combo_AddItem(cb, "FILTER: AVIS SCRIPTS (*.avis)", ".avis")
+Combo_AddItem(cb, "FILTER: C / HEADER SOURCE (*.c;*.h)", ".c;.h")
+Combo_AddItem(cb, "FILTER: BATCH & DEF (*.bat;*.def)", ".bat;.def")
+Combo_AddItem(cb, "FILTER: ALL FILES (*.*)", "*")
+
+on_paint hwnd
+    PAINTSTRUCT ps
+    hdc = BeginPaint(hwnd, &ps)
+
+    SetBkMode(hdc, 1)
+    SetTextColor(hdc, RGB(0, 229, 255))
+    TextOutW(hdc, 70, 52, "CUSTOM GDI COMBO BOX // READ-ONLY SELECT MODE", 45)
+
+    SetTextColor(hdc, RGB(140, 175, 200))
+    TextOutW(hdc, 70, 355, "Click Box to Open | Click Option or Use Up/Down/Enter/Esc.", 58)
+
+    Combo_Draw(cb, hdc)
+
+    EndPaint(hwnd, &ps)
+end
+
+ShowWindow(hwnd, 5)
+UpdateWindow(hwnd)
+SetTimer(hwnd, 1, 16, 0)
+
+MSG msg
+while GetMessageW(&msg, 0, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+    Combo_Update(cb)
+end
+
+Combo_Destroy(cb)

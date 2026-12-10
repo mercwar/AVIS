@@ -1,0 +1,14 @@
+LIBRARY avis_csv
+EXPORTS
+    AvisCsv_OpenFileW
+    AvisCsv_Create
+    AvisCsv_SaveFileW
+    AvisCsv_Close
+    AvisCsv_GetRowCount
+    AvisCsv_GetColCount
+    AvisCsv_FindColByNameW
+    AvisCsv_GetCellW
+    AvisCsv_GetCellByNameW
+    AvisCsv_SetCellW
+    AvisCsv_AddRowW
+    AvisCsv_AppendRowToFileW

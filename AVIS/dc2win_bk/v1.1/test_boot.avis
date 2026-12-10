@@ -1,0 +1,75 @@
+<?php
+function log_step(string $logFile, string $line): void {
+    file_put_contents($logFile, $line . PHP_EOL, FILE_APPEND);
+}
+
+$logFile = __DIR__ . '\\boot_ok.txt';
+file_put_contents($logFile, "[1] Boot started: PHP " . PHP_VERSION . " | Script: " . __FILE__ . PHP_EOL);
+
+$extDir    = __DIR__ . '\\ext';
+$winHdrDll = $extDir . '\\windows_hdr.dll';
+log_step($logFile, "[2] Paths set | ExtDir: $extDir | WinHdrExists: " . (file_exists($winHdrDll) ? "YES" : "NO"));
+
+$ffiLoaded = extension_loaded('ffi');
+log_step($logFile, "[3] FFI extension loaded: " . ($ffiLoaded ? "YES" : "NO"));
+
+if ($ffiLoaded) {
+    try {
+        log_step($logFile, "[4] Binding kernel32.dll via FFI::cdef...");
+        $k32 = FFI::cdef("
+            void* LoadLibraryW(const uint16_t* lpLibFileName);
+            int   MultiByteToWideChar(uint32_t CodePage, uint32_t dwFlags, const char* lpMultiByteStr, int cbMultiByte, uint16_t* lpWideCharStr, int cchWideChar);
+        ", "kernel32.dll");
+        log_step($logFile, "[5] kernel32.dll bound OK");
+
+        $toWide = function (string $utf8) use ($k32): FFI\CData {
+            $len = $k32->MultiByteToWideChar(65001, 0, $utf8, -1, null, 0);
+            if ($len <= 0) $len = 1;
+            $buf = FFI::new("uint16_t[$len]");
+            $k32->MultiByteToWideChar(65001, 0, $utf8, -1, $buf, $len);
+            return $buf;
+        };
+
+        if (file_exists($winHdrDll)) {
+            log_step($logFile, "[6] Calling LoadLibraryW on windows_hdr.dll...");
+            $hMod = $k32->LoadLibraryW($toWide($winHdrDll));
+            log_step($logFile, "[7] LoadLibraryW returned: " . ($hMod !== null ? "VALID_HANDLE" : "NULL"));
+        }
+
+        if (!function_exists('MessageBoxW')) {
+            log_step($logFile, "[8] Binding user32.dll MessageBoxW via FFI::cdef...");
+            $u32 = FFI::cdef("
+                int MessageBoxW(void* hWnd, const uint16_t* lpText, const uint16_t* lpCaption, uint32_t uType);
+            ", "user32.dll");
+
+            function MessageBoxW(int $hWnd, string $text, string $caption = 'AVIS', int $type = 0): int {
+                global $u32, $toWide;
+                return $u32->MessageBoxW(
+                    $hWnd ? FFI::cast('void*', $hWnd) : null,
+                    $toWide($text),
+                    $toWide($caption),
+                    $type
+                );
+            }
+            log_step($logFile, "[9] MessageBoxW wrapper defined OK");
+        }
+    } catch (\Throwable $e) {
+        log_step($logFile, "[ERR] Throwable caught: " . $e->getMessage());
+    }
+}
+
+$exts = implode(', ', get_loaded_extensions());
+log_step($logFile, "[10] Loaded Extensions: " . $exts);
+
+$msg  = "AVIS + PHP " . PHP_VERSION . " Booted Successfully\n\n";
+$msg .= "Script: " . __FILE__ . "\n\n";
+$msg .= "Loaded Extensions:\n" . $exts;
+
+if (function_exists('MessageBoxW')) {
+    log_step($logFile, "[11] Calling MessageBoxW now...");
+    /* MB_ICONINFORMATION (0x40) | MB_SETFOREGROUND (0x10000) | MB_TOPMOST (0x40000) = 0x50040 (327744) */
+    $btn = MessageBoxW(0, $msg, "AVIS Runtime Verification", 0x50040);
+    log_step($logFile, "[12] MessageBoxW closed with button: " . $btn);
+} else {
+    log_step($logFile, "[11] MessageBoxW not defined (FFI disabled or failed)");
+}

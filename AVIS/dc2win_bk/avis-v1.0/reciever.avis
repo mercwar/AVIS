@@ -1,0 +1,32 @@
+// AVIS Instance 2 - Receiver
+use_header "ext\windows_hdr.dll"
+load_dll "kernel32.dll"
+load_dll "user32.dll"
+load_dll "gdi32.dll"
+
+hInst = GetModuleHandleW(0)
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = 6
+wc.lpszClassName = "AvisReceiverClass"
+atom = RegisterClassExW(&wc)
+
+win = CreateWindowExW(0, "AvisReceiverClass", "Avis Instance 2 - Receiver", WS_OVERLAPPEDWINDOW, 680, 150, 480, 260, 0, 0, hInst, 0)
+
+lbl = CreateWindowExW(0, "STATIC", "Waiting for cross-process cdata...", WS_CHILD | WS_VISIBLE, 25, 25, 410, 24, win, 201, hInst, 0)
+outBox = CreateWindowExW(WS_EX_CLIENTEDGE, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_MULTILINE | ES_READONLY, 25, 60, 410, 120, win, 202, hInst, 0)
+
+ShowWindow(win, SW_SHOW)
+UpdateWindow(win)
+
+MSG msg
+while GetMessageW(&msg, 0, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+end
+ExitProcess(0)

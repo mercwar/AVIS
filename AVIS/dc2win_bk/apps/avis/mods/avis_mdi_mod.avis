@@ -1,0 +1,73 @@
+; ============================================================================
+; avis_mdi_mod.avis — Reusable MDI Client, Child Loader & Resize Module
+; ============================================================================
+
+let AVIS_MDI_ID = 1
+
+proc AvisMdi_CreateClient(hwndParent, firstChildId)
+    struct ccs = WNDCLASSEXW
+    ccs.cbSize      = 0
+    ccs.style       = 0
+    ccs.lpfnWndProc = firstChildId
+
+    let mdiStyle = WS_CHILD | WS_CLIPCHILDREN | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL
+    return CreateWindowExW(EX_CLIENTEDGE, "MDIClient", 0, mdiStyle, 0, 0, 880, 600, hwndParent, AVIS_MDI_ID, AVIS_HINST, &ccs)
+endproc
+
+proc AvisMdi_LoadChild(hMdiClient, childClass, titleText, x, y, width, height)
+    if hMdiClient == 0
+        return 0
+    endif
+    return CreateMDIWindowW(childClass, titleText, 0, x, y, width, height, hMdiClient, AVIS_HINST, 0)
+endproc
+
+proc AvisMdi_Resize(hwndParent, wParam, lParam, leftOffset)
+    if wParam == SIZE_MINIMIZED
+        return 0
+    endif
+
+    let hMdi = GetDlgItem(hwndParent, AVIS_MDI_ID)
+    if hMdi == 0
+        return 0
+    endif
+
+    let clientW = Avis_GetSizeWidth(lParam)
+    let clientH = Avis_GetSizeHeight(lParam)
+    let negOff  = 0
+    if leftOffset == 260
+        let negOff = -260
+    endif
+    let mdiW    = clientW + negOff
+
+    MoveWindow(hMdi, leftOffset, 0, mdiW, clientH, 1)
+    return 1
+endproc
+
+proc AvisMdi_RunLoop(hwndMain)
+    struct msg = MSG
+    while GetMessageW(&msg, 0, 0, 0) > 0
+        let hMdiAcc  = GetDlgItem(hwndMain, AVIS_MDI_ID)
+        let isMdiMsg = TranslateMDISysAccel(hMdiAcc, &msg)
+        if isMdiMsg == 0
+            TranslateMessage(&msg)
+            DispatchMessageW(&msg)
+        endif
+    endwhile
+endproc
+include "dwmapi.dll"
+include "uxtheme.dll"
+
+_FG_LetEx(0, 1445, 16)
+let pDarkAttrVal = _FG_GetEx(0, 1445)
+
+proc AvisMdi_ApplyDarkTitle(hwndTarget)
+    if hwndTarget == 0
+        return 0
+    endif
+    let oneVal = 1
+    RtlZeroMemory(pDarkAttrVal, 16)
+    ; Store 1 in pDarkAttrVal via WS_VISIBLE flag trick or SetWindowTheme
+    SetWindowTheme(hwndTarget, "DarkMode_Explorer", 0)
+    SetWindowPos(hwndTarget, 0, 0, 0, 0, 0, 39)
+    return 1
+endproc

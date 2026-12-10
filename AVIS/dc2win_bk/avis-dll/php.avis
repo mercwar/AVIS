@@ -1,0 +1,19 @@
+@avis
+    header "ext\windows_hdr.dll"
+    import "kernel32.dll"
+    import "user32.dll"
+    import "ext\avis_root.dll"
+    import "ext\avis_tracker.dll"
+    import "ext\avis_php.dll"
+@end
+
+outBuf = GlobalAlloc(0x0040, 65536)
+
+AvisPhp_InitAppW(NULL, NULL)
+AvisPhp_EvalW("echo 'AVIS v2.0 + PHP ' . PHP_VERSION . ' (' . PHP_OS_FAMILY . ')' . PHP_EOL; echo 'Server Time: ' . date('Y-m-d H:i:s');")
+AvisPhp_StreamReadW(outBuf, 32768)
+
+MessageBoxW(NULL, outBuf, "AVIS v2.0 + PHP 8.5+ Bridge", 0x40)
+
+AvisPhp_ShutdownApp()
+GlobalFree(outBuf)

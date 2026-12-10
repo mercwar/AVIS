@@ -1,0 +1,11 @@
+LIBRARY avis_root
+EXPORTS
+    AvisRoot_GetRootDirW
+    AvisRoot_GetWorkDirW
+    AvisRoot_SetWorkDirW
+    AvisRoot_MakePathW
+    AvisRoot_EnsureDirW
+    AvisRoot_DirExistsW
+    AvisRoot_ListFolderW
+    AvisRoot_Utf8ToWide
+    AvisRoot_WideToUtf8

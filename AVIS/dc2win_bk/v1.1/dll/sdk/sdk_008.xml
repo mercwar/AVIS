@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AvisDllReference module="8" totalModules="12">
+  <Library>
+    <Name>avis_csv.dll</Name>
+    <DefFile>ext\avis_csv.def</DefFile>
+    <HeaderFile>projects\csv\avis_csv.h</HeaderFile>
+    <Role>RFC-4180 compliant wide-string CSV table parser, builder, header-aware cell mutator, and streaming row appender backed by avis_fio.dll, avis_root.dll, and avis_tracker.dll.</Role>
+    <Dependencies>
+      <Dependency>ext\windows_hdr.dll</Dependency>
+      <Dependency>ext\avis_root.dll</Dependency>
+      <Dependency>ext\avis_tracker.dll</Dependency>
+      <Dependency>ext\avis_fio.dll</Dependency>
+    </Dependencies>
+    <TrackerIntegration>
+      <Namespace name="FG_NS_ID64" value="5">Registers each active AvisCsvDoc instance pointer under its 64-bit AVIS_CSV_HANDLE upon creation and removes it in AvisCsv_Close.</Namespace>
+    </TrackerIntegration>
+  </Library>
+
+  <Exports>
+    <Function name="AvisCsv_OpenFileW" callingConvention="__stdcall">
+      <Signature>AVIS_CSV_HANDLE AvisCsv_OpenFileW(const AVIS_WCHAR* wFilePath, int hasHeader)</Signature>
+      <Description>Reads a UTF-8 CSV file (auto-skipping UTF-8 BOM if present), parses RFC-4180 quoted fields and escaped quotes (""), and returns a tracked 64-bit handle.</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">Relative or full path to the .csv file.</Param>
+        <Param name="hasHeader" type="int" direction="in">1 if row 0 contains column header names; 0 otherwise.</Param>
+      </Parameters>
+      <Returns type="uint64_t">Tracked AVIS_CSV_HANDLE, or 0 if the file cannot be read.</Returns>
+    </Function>
+
+    <Function name="AvisCsv_Create" callingConvention="__stdcall">
+      <Signature>AVIS_CSV_HANDLE AvisCsv_Create(int hasHeader)</Signature>
+      <Description>Allocates a new empty in-memory CSV document and registers it in avis_tracker (FG_NS_ID64).</Description>
+      <Parameters>
+        <Param name="hasHeader" type="int" direction="in">1 to treat row 0 as column headers for name-based lookups; 0 otherwise.</Param>
+      </Parameters>
+      <Returns type="uint64_t">Tracked AVIS_CSV_HANDLE, or 0 on allocation failure.</Returns>
+    </Function>
+
+    <Function name="AvisCsv_SaveFileW" callingConvention="__stdcall">
+      <Signature>int AvisCsv_SaveFileW(AVIS_CSV_HANDLE hCsv, const AVIS_WCHAR* wOutFilePath)</Signature>
+      <Description>Serializes all rows and columns to UTF-8 with CRLF line endings, automatically quoting cells containing commas, quotes, or newlines, and writes to disk via avis_fio.dll.</Description>
+      <Parameters>
+        <Param name="hCsv" type="uint64_t" direction="in">Handle returned by AvisCsv_Create or AvisCsv_OpenFileW.</Param>
+        <Param name="wOutFilePath" type="const AVIS_WCHAR*" direction="in">Destination .csv file path.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisCsv_Close" callingConvention="__stdcall">
+      <Signature>void AvisCsv_Close(AVIS_CSV_HANDLE hCsv)</Signature>
+      <Description>Unregisters hCsv from avis_tracker (FG_NS_ID64) and frees all allocated row arrays and cell strings.</Description>
+      <Parameters>
+        <Param name="hCsv" type="uint64_t" direction="in">Active CSV document handle.</Param>
+      </Parameters>
+      <Returns type="void">None.</Returns>
+    </Function>
+
+    <Function name="AvisCsv_GetRowCount" callingConvention="__stdcall">
+      <Signature>int AvisCsv_GetRowCount(AVIS_CSV_HANDLE hCsv)</Signature>
+      <Description>Returns the total number of rows in the CSV document (including the header row if present).</Description>
+      <Parameters>
+        <Param name="hCsv" type="uint64_t" direction="in">Active CSV document handle.</Param>
+      </Parameters>
+      <Returns type="int">Total row count, or 0 if empty or invalid.</Returns>
+    </Function>
+
+    <Function name="AvisCsv_GetColCount" callingConvention="__stdcall">
+      <Signature>int AvisCsv_GetColCount(AVIS_CSV_HANDLE hCsv, int rowIndex)</Signature>
+      <Description>Returns the number of columns stored in the specified zero-based row.</Description>
+      <Parameters>
+        <Param name="hCsv" type="uint64_t" direction="in">Active CSV document handle.</Param>
+        <Param name="rowIndex" type="int" direction="in">Zero-based row index.</Param>
+      </Parameters>
+      <Returns type="int">Column count for rowIndex, or 0 if out of range.</Returns>
+    </Function>
+
+    <Function name="AvisCsv_FindColByNameW" callingConvention="__stdcall">
+      <Signature>int AvisCsv_FindColByNameW(AVIS_CSV_HANDLE hCsv, const AVIS_WCHAR* wColName)</Signature>
+      <Description>Performs a case-insensitive search across row 0 when hasHeader is 1 and returns the matching zero-based column index.</Description>
+      <Parameters>
+        <Param name="hCsv" type="uint64_t" direction="in">Active CSV document handle created or opened with hasHeader = 1.</Param>
+        <Param name="wColName" type="const AVIS_WCHAR*" direction="in">Column header name to locate.</Param>
+      </Parameters>
+      <Returns type="int">Zero-based column index, or -1 if not found or hasHeader is 0.</Returns>
+    </Function>
+
+    <Function name="AvisCsv_GetCellW" callingConvention="__stdcall">
+      <Signature>int AvisCsv_GetCellW(AVIS_CSV_HANDLE hCsv, int rowIndex, int colIndex, AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Copies the wide-character cell value at (rowIndex, colIndex) into outBuf.</Description>
+      <Parameters>
+        <Param name="hCsv" type="uint64_t" direction="in">Active CSV document handle.</Param>
+        <Param name="rowIndex" type="int" direction="in">Zero-based row index.</Param>
+        <Param name="colIndex" type="int" direction="in">Zero-based column index.</Param>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving the wide-character cell value.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length copied to outBuf, or 0 if out of range or empty.</Returns>
+    </Function>
+
+    <Function name="AvisCsv_GetCellByNameW" callingConvention="__stdcall">
+      <Signature>int AvisCsv_GetCellByNameW(AVIS_CSV_HANDLE hCsv, int rowIndex, const AVIS_WCHAR* wColName, AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Resolves wColName against row 0 and copies the cell value at rowIndex into outBuf.</Description>
+      <Parameters>
+        <Param name="hCsv" type="uint64_t" direction="in">Active CSV document handle with hasHeader = 1.</Param>
+        <Param name="rowIndex" type="int" direction="in">Zero-based data row index (typically 1 or higher).</Param>
+        <Param name="wColName" type="const AVIS_WCHAR*" direction="in">Case-insensitive column header name.</Param>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving the wide-character cell value.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length copied to outBuf, or 0 if column or row is not found.</Returns>
+    </Function>
+
+    <Function name="AvisCsv_SetCellW" callingConvention="__stdcall">
+      <Signature>int AvisCsv_SetCellW(AVIS_CSV_HANDLE hCsv, int rowIndex, int colIndex, const AVIS_WCHAR* wValue)</Signature>
+      <Description>Sets or overwrites a cell at (rowIndex, colIndex), automatically expanding rows and padding intermediate columns if needed.</Description>
+      <Parameters>
+        <Param name="hCsv" type="uint64_t" direction="in">Active CSV document handle.</Param>
+        <Param name="rowIndex" type="int" direction="in">Zero-based row index.</Param>
+        <Param name="colIndex" type="int" direction="in">Zero-based column index.</Param>
+        <Param name="wValue" type="const AVIS_WCHAR*" direction="in">New wide-character cell text.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on allocation or parameter failure.</Returns>
+    </Function>
+
+    <Function name="AvisCsv_AddRowW" callingConvention="__stdcall">
+      <Signature>int AvisCsv_AddRowW(AVIS_CSV_HANDLE hCsv, const AVIS_WCHAR* wPipeSeparatedFields)</Signature>
+      <Description>Splits a pipe-delimited string ("Col1|Col2|Col3") into individual cells and appends them as a new row at the end of hCsv.</Description>
+      <Parameters>
+        <Param name="hCsv" type="uint64_t" direction="in">Active CSV document handle.</Param>
+        <Param name="wPipeSeparatedFields" type="const AVIS_WCHAR*" direction="in">Fields separated by '|' characters (commas inside fields are preserved safely).</Param>
+      </Parameters>
+      <Returns type="int">Zero-based index of the newly added row, or -1 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisCsv_AppendRowToFileW" callingConvention="__stdcall">
+      <Signature>int AvisCsv_AppendRowToFileW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wPipeSeparatedFields)</Signature>
+      <Description>Appends a single pipe-delimited row directly to the end of wFilePath on disk with automatic RFC-4180 escaping, without loading the entire CSV into memory.</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">Target .csv file path (created if it does not exist).</Param>
+        <Param name="wPipeSeparatedFields" type="const AVIS_WCHAR*" direction="in">Fields separated by '|' characters.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+  </Exports>
+
+  <AvisScriptExample>
+    <Description>Complete .avis script creating a header-indexed CSV table, appending rows with embedded commas, querying cells by header name, and streaming a direct disk append.</Description>
+    <Code><![CDATA[
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_root.dll"
+load_dll "ext\avis_tracker.dll"
+load_dll "ext\avis_fio.dll"
+load_dll "ext\avis_csv.dll"
+
+AvisRoot_EnsureDirW("data")
+
+// 1. Create a CSV table with row 0 as headers
+hCsv = AvisCsv_Create(1)
+AvisCsv_AddRowW(hCsv, "Module|Category|Notes")
+AvisCsv_AddRowW(hCsv, "avis_json|Storage|cJSON parser, writer")
+AvisCsv_AddRowW(hCsv, "avis_csv|Storage|RFC-4180 quoted engine")
+AvisCsv_SaveFileW(hCsv, "data\modules.csv")
+AvisCsv_Close(hCsv)
+
+// 2. Append a new row directly to disk without reopening the whole table
+AvisCsv_AppendRowToFileW("data\modules.csv", "avis_dos|System|Registry & EXE generator")
+
+// 3. Reopen the CSV and read cell values by column header name
+hRead = AvisCsv_OpenFileW("data\modules.csv", 1)
+totalRows = AvisCsv_GetRowCount(hRead)
+notesBuf = alloc(512)
+AvisCsv_GetCellByNameW(hRead, 1, "Notes", notesBuf, 256)
+AvisCsv_Close(hRead)
+    ]]></Code>
+  </AvisScriptExample>
+</AvisDllReference>

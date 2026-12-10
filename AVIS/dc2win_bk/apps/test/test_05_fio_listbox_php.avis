@@ -1,0 +1,179 @@
+; ============================================================================
+; test_05_fio_listbox_php.avis — Disk File I/O, Live ListBox & On-Demand PHP
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "gdi32.dll"
+
+; Load avis_php.dll on demand from script
+include "avis_php.dll" "avis_php.def"
+
+let APP_TITLE    = "AVIS Test #5 — File I/O + Live ListBox + On-Demand PHP"
+let CLASS_NAME   = "AvisFioListBoxTest05"
+let LOG_FILE     = "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\test_05_out.txt"
+
+let ID_INPUT     = 5001
+let ID_BTN_WRITE = 5002
+let ID_BTN_READ  = 5003
+let ID_BTN_PHP   = 5004
+let ID_BTN_CLEAR = 5005
+let ID_LISTBOX   = 5006
+
+let hInst        = GetModuleHandleW(0)
+let hEditInput   = 0
+let hListLog     = 0
+
+; ----------------------------------------------------------------------------
+; 1. Allocate Tracker Memory Slots in FG_NS_USER (0)
+; ----------------------------------------------------------------------------
+_FG_LetEx(0, 1001, 512)
+let pInputBuf = _FG_GetEx(0, 1001)
+
+
+; ----------------------------------------------------------------------------
+; 2. Helper: Append a Line to the Win32 LISTBOX (LB_ADDSTRING = 384)
+; ----------------------------------------------------------------------------
+proc LogToList(msgText)
+    let LB_ADDSTRING = 384
+    SendMessageW(hListLog, LB_ADDSTRING, 0, msgText)
+endproc
+
+proc WriteEntryToDisk(hwnd)
+    let txtLen = GetWindowTextLengthW(hEditInput)
+    if txtLen == 0
+        let warnFlags = MB_OK | MB_ICONWARNING
+        MessageBoxW(hwnd, "Type a log entry in the box first!", APP_TITLE, warnFlags)
+        SetFocus(hEditInput)
+        return 0
+    endif
+
+    GetWindowTextW(hEditInput, pInputBuf, 250)
+
+    let hFio = AvisFio_OpenWriteW(LOG_FILE, 0)
+    if hFio == 0
+        LogToList("[ERROR] AvisFio_OpenWriteW returned 0 (check ext\\avis_fio.dll or path).")
+        return 0
+    endif
+
+    let charBytes = txtLen + txtLen
+    let byteLen   = charBytes + 2
+    let written   = AvisFio_WriteBytes(hFio, pInputBuf, byteLen)
+    AvisFio_Close(hFio)
+
+    LogToList("[AVIS_FIO WRITE] Wrote bytes to test_05_out.txt:")
+    LogToList(pInputBuf)
+    SetWindowTextW(hEditInput, "")
+    SetFocus(hEditInput)
+    return 1
+endproc
+
+proc ReadEntryFromDisk(hwnd)
+    let hFio = AvisFio_OpenReadW(LOG_FILE)
+    if hFio == 0
+        LogToList("[WARN] AvisFio_OpenReadW returned 0 — file not found yet.")
+        return 0
+    endif
+
+    _FG_LetEx(0, 1002, 2048)
+    let pReadBuf = _FG_GetEx(0, 1002)
+
+    let bytesRead = AvisFio_ReadBytes(hFio, pReadBuf, 2040)
+    AvisFio_Close(hFio)
+
+    LogToList("[AVIS_FIO READ] Loaded from test_05_out.txt:")
+    LogToList(pReadBuf)
+    return 1
+endproc
+
+
+; ----------------------------------------------------------------------------
+; 5. Procedure: Invoke On-Demand PHP Engine (avis_php.dll)
+; ----------------------------------------------------------------------------
+proc RunPhpAudit(hwnd)
+    AvisPhp_EvalCodeA("file_put_contents('C:/Mercwar-AI/dc2win/dc2win_bk/AVIS/test_05_php.txt', 'PHP verified in-process at ' . date('H:i:s'));")
+    LogToList("[PHP ENGINE] Executed inline PHP & wrote test_05_php.txt!")
+    let infoFlags = MB_OK | MB_ICONINFORMATION
+    MessageBoxW(hwnd, "On-demand PHP executed in-process and wrote test_05_php.txt!", APP_TITLE, infoFlags)
+endproc
+
+; ----------------------------------------------------------------------------
+; 6. Main x64 Window Procedure
+; ----------------------------------------------------------------------------
+wndproc FioListWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let lblStyle  = WS_CHILD | WS_VISIBLE
+        let editStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL
+        let btnStyle  = WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON
+        let listStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | LBS_NOTIFY
+
+        CreateWindowExW(0, "STATIC", "Audit Log Entry:", lblStyle, 20, 16, 200, 20, hwnd, 0, hInst, 0)
+        let hEditInput = CreateWindowExW(0, "EDIT", "AVIS Engine Online — System Check OK", editStyle, 20, 40, 520, 28, hwnd, ID_INPUT, hInst, 0)
+
+        CreateWindowExW(0, "BUTTON", "Write to Disk", btnStyle, 20, 78, 122, 34, hwnd, ID_BTN_WRITE, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Read Disk", btnStyle, 152, 78, 122, 34, hwnd, ID_BTN_READ, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Run PHP Audit", btnStyle, 284, 78, 126, 34, hwnd, ID_BTN_PHP, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Clear List", btnStyle, 420, 78, 120, 34, hwnd, ID_BTN_CLEAR, hInst, 0)
+
+        let hListLog = CreateWindowExW(0, "LISTBOX", "", listStyle, 20, 124, 520, 210, hwnd, ID_LISTBOX, hInst, 0)
+
+        LogToList("[BOOT] AVIS Flash Loader + Tracker + File I/O Ready.")
+        SetFocus(hEditInput)
+        return 0
+    endif
+
+    if uMsg == WM_COMMAND
+        if wParam == ID_BTN_WRITE
+            WriteEntryToDisk(hwnd)
+            return 0
+        endif
+        if wParam == ID_BTN_READ
+            ReadEntryFromDisk(hwnd)
+            return 0
+        endif
+        if wParam == ID_BTN_PHP
+            RunPhpAudit(hwnd)
+            return 0
+        endif
+        if wParam == ID_BTN_CLEAR
+            SendMessageW(hListLog, 388, 0, 0)
+            LogToList("[CLEAR] Audit log view cleared.")
+            return 0
+        endif
+    endif
+
+    if uMsg == WM_DESTROY
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+; ----------------------------------------------------------------------------
+; 7. Register Window Class & Launch
+; ----------------------------------------------------------------------------
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = FioListWndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = CLASS_NAME
+
+RegisterClassExW(&wc)
+
+let winStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE
+let hMain    = CreateWindowExW(0, CLASS_NAME, APP_TITLE, winStyle, CW_USEDEFAULT, CW_USEDEFAULT, 575, 395, 0, 0, hInst, 0)
+
+ShowWindow(hMain, SW_SHOW)
+UpdateWindow(hMain)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

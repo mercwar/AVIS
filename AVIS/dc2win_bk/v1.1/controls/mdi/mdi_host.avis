@@ -1,0 +1,28 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\mdi\mdi_host.avis
+$v11Root = dirname(__DIR__, 2);
+$logFile = __DIR__ . '\\mdi_debug.log';
+@file_put_contents($logFile, "[1] Starting JSON MDI Host from: " . __DIR__ . "\n");
+
+$jsonPath = __DIR__ . '\\mdi_workspace.json';
+if (!file_exists($jsonPath)) {
+    @file_put_contents($logFile, "[ERR] Missing JSON config: $jsonPath\n", FILE_APPEND);
+    exit(1);
+}
+
+$config = json_decode((string)file_get_contents($jsonPath), true);
+if (!is_array($config) || !isset($config['children']) || !is_array($config['children'])) {
+    @file_put_contents($logFile, "[ERR] Invalid JSON format in: $jsonPath\n", FILE_APPEND);
+    exit(1);
+}
+
+$win = avis_load_bin(__DIR__ . '\\mdi_win32_ffi.bin');
+$ws  = avis_load_bin(__DIR__ . '\\mdi_workspace.bin');
+
+if (!is_object($win) || !is_object($ws)) {
+    @file_put_contents($logFile, "[ERR] Failed to load compiled MDI .bin modules\n", FILE_APPEND);
+    exit(1);
+}
+
+$win->init($logFile);
+$ws->run($win, $v11Root, $logFile, $config);

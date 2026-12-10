@@ -1,0 +1,153 @@
+; ============================================================================
+; avis_v2/mods/v2_browser.avis — Embedded WebView2 Browser & Winsock2 Fetch
+; ============================================================================
+
+_FG_LetEx(0, 2208, 32)
+let pV2WvRect = _FG_GetEx(0, 2208)
+
+proc V2Browser_CreateHost(hwnd)
+    let hostStyle = WS_CHILD | WS_CLIPCHILDREN
+    return CreateWindowExW(0, "STATIC", "", hostStyle, 250, 32, 600, 460, hwnd, IDC_V2_WVHOST, AVIS_HINST, 0)
+endproc
+
+proc V2Browser_SyncBounds(hwnd)
+    let hWvHost = GetDlgItem(hwnd, IDC_V2_WVHOST)
+    let hBr     = GetPropW(hwnd, "V2_HBR")
+    if hWvHost == 0
+        return 0
+    endif
+    if hBr == 0
+        return 0
+    endif
+
+    RtlZeroMemory(pV2WvRect, 32)
+    GetClientRect(hWvHost, pV2WvRect)
+
+    let cw = 0
+    let ch = 0
+    let pRight  = pV2WvRect + 8
+    let pBottom = pV2WvRect + 12
+    RtlMoveMemory(&cw, pRight, 4)
+    RtlMoveMemory(&ch, pBottom, 4)
+
+    if cw > 0
+        if ch > 0
+            AvisBrowser_Resize(hBr, 0, 0, cw, ch)
+            AvisBrowser_SetVisible(hBr, 1)
+        endif
+    endif
+    return 1
+endproc
+
+proc V2Browser_SetVisibleMode(hwnd, showWeb)
+    let hSci    = GetDlgItem(hwnd, IDC_V2_SCI)
+    let hWvHost = GetDlgItem(hwnd, IDC_V2_WVHOST)
+    let hBr     = GetPropW(hwnd, "V2_HBR")
+
+    if showWeb == 0
+        if hBr > 0
+            AvisBrowser_SetVisible(hBr, 0)
+        endif
+        ShowWindow(hWvHost, 0)
+        ShowWindow(hSci, 5)
+        SetFocus(hSci)
+        return 1
+    endif
+
+    ShowWindow(hSci, 0)
+    ShowWindow(hWvHost, 5)
+    UpdateWindow(hWvHost)
+
+    if hBr == 0
+        RtlZeroMemory(pV2CacheW, 1024)
+        AvisRoot_MakePathW(pV2RootW, "apps\\avis_v2\\workspace\\wv2_cache", pV2CacheW, 500)
+        AvisRoot_EnsureDirW(pV2CacheW)
+
+        RtlZeroMemory(pV2UrlBufW, 1024)
+        lstrcpyW(pV2UrlBufW, "https://mercwar.com")
+
+        let hBrNew = AvisBrowser_AttachW(hWvHost, pV2UrlBufW, pV2CacheW)
+        if hBrNew > 0
+            SetPropW(hwnd, "V2_HBR", hBrNew)
+            let hBr = hBrNew
+        endif
+    endif
+
+    if hBr > 0
+        V2Browser_SyncBounds(hwnd)
+        AvisBrowser_SetVisible(hBr, 1)
+    endif
+    return 1
+endproc
+
+proc V2Browser_Navigate(hwnd, urlW)
+    V2Browser_SetVisibleMode(hwnd, 1)
+    let hBr = GetPropW(hwnd, "V2_HBR")
+    if hBr > 0
+        AvisBrowser_NavigateW(hBr, urlW)
+        V2Browser_SyncBounds(hwnd)
+        SetWindowTextW(GetDlgItem(hwnd, IDC_V2_URL), urlW)
+        SetWindowTextW(GetDlgItem(hwnd, IDC_V2_OUT), urlW)
+    endif
+    return 1
+endproc
+
+proc V2Browser_GoFromUrlBar(hwnd)
+    RtlZeroMemory(pV2UrlBufW, 1024)
+    GetWindowTextW(GetDlgItem(hwnd, IDC_V2_URL), pV2UrlBufW, 500)
+    return V2Browser_Navigate(hwnd, pV2UrlBufW)
+endproc
+
+proc V2Browser_GoBack(hwnd)
+    let hBr = GetPropW(hwnd, "V2_HBR")
+    if hBr > 0
+        AvisBrowser_GoBack(hBr)
+    endif
+    return 1
+endproc
+
+proc V2Browser_GoForward(hwnd)
+    let hBr = GetPropW(hwnd, "V2_HBR")
+    if hBr > 0
+        AvisBrowser_GoForward(hBr)
+    endif
+    return 1
+endproc
+
+proc V2Browser_Reload(hwnd)
+    let hBr = GetPropW(hwnd, "V2_HBR")
+    if hBr > 0
+        AvisBrowser_Reload(hBr)
+    endif
+    return 1
+endproc
+
+proc V2Browser_PreviewActive(hwnd)
+    if lstrlenW(pV2OpenPathW) == 0
+        SetWindowTextW(GetDlgItem(hwnd, IDC_V2_OUT), "[Preview] Open an HTML file from the left tree first.")
+        return 0
+    endif
+    return V2Browser_Navigate(hwnd, pV2OpenPathW)
+endproc
+
+proc V2Browser_Ws2Fetch(hwnd)
+    let hOut = GetDlgItem(hwnd, IDC_V2_OUT)
+    SetWindowTextW(hOut, "Fetching https://httpbin.org via Winsock2...")
+
+    RtlZeroMemory(pV2Ws2WideW, 65536)
+    AvisWs2_FetchToWideW("https://httpbin.org", "AVIS-Studio-v2/1.0", pV2Ws2WideW, 32000)
+    if lstrlenW(pV2Ws2WideW) == 0
+        SetWindowTextW(hOut, "[WS2] Empty response.")
+        return 0
+    endif
+
+    RtlZeroMemory(pV2TextBufA, 65536)
+    WideCharToMultiByte(65001, 0, pV2Ws2WideW, -1, pV2TextBufA, 65000, 0, 0)
+
+    RtlZeroMemory(pV2OpenPathW, 1024)
+    AvisRoot_MakePathW(pV2ScanDirW, "workspace\\ws2_response.txt", pV2OpenPathW, 500)
+    AvisFio_WriteAllUtf8W(pV2OpenPathW, pV2TextBufA, lstrlenA(pV2TextBufA))
+
+    V2Tree_Refresh(hwnd)
+    return V2Editor_LoadFile(hwnd, pV2OpenPathW)
+endproc

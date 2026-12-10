@@ -1,0 +1,476 @@
+; ============================================================================
+; test_hydrate_tree.avis — Direct AvisRoot_ListFolderW Subfolder Hydration Test
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "ntdll.dll"
+include "ext\avis_root.dll"
+include "ext\avis_tree.dll"
+
+SetProcessDPIAware()
+
+let hInst          = GetModuleHandleW(0)
+let APP_CLASS      = "AvisHydrateTestWnd"
+let APP_TITLE      = "Simple Subfolder Hydration Test"
+
+let MSG_SIZE       = 5
+let MSG_NOTIFY     = 78
+let MSG_DESTROY    = 2
+let IDC_TREE       = 1401
+let TVM_DELETEITEM = 4353
+let TVM_GETNEXTITEM = 4362
+let TVGN_CHILD     = 4
+
+_FG_LetEx(0, 100, 1024)
+let pRootW         = _FG_GetEx(0, 100)
+
+_FG_LetEx(0, 101, 1024)
+let pBaseAppW      = _FG_GetEx(0, 101)
+
+_FG_LetEx(0, 102, 1024)
+let pScanDirW      = _FG_GetEx(0, 102)
+
+_FG_LetEx(0, 103, 65536)
+let pDirListW      = _FG_GetEx(0, 103)
+
+_FG_LetEx(0, 104, 16)
+let pTokCtx        = _FG_GetEx(0, 104)
+
+_FG_LetEx(0, 105, 512)
+let pFolderTagW    = _FG_GetEx(0, 105)
+
+_FG_LetEx(0, 106, 512)
+let pChildTagW     = _FG_GetEx(0, 106)
+
+_FG_LetEx(0, 107, 512)
+let pItemLabelW    = _FG_GetEx(0, 107)
+
+_FG_LetEx(0, 108, 512)
+let pItemTagW      = _FG_GetEx(0, 108)
+
+proc GetWidth(lParam)
+    let h    = MulDiv(lParam, 1, 65536)
+    let negH = MulDiv(h, -65536, 1)
+    return lParam + negH
+endproc
+
+proc GetHeight(lParam)
+    return MulDiv(lParam, 1, 65536)
+endproc
+
+proc HydrateFolderFromDir(hTree, hFolder)
+    if hTree == 0
+        return 0
+    endif
+    if hFolder == 0
+        return 0
+    endif
+
+    let isFolder = AvisTree_IsItemFolder(hTree, hFolder)
+    if isFolder == 0
+        return 0
+    endif
+
+    ; Check if first child is "__placeholder__"
+    let hFirstChild = SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_CHILD, hFolder)
+    if hFirstChild == 0
+        return 0
+    endif
+
+    RtlZeroMemory(pChildTagW, 512)
+    AvisTree_GetItemTagW(hTree, hFirstChild, pChildTagW, 250)
+    let cmpPh = lstrcmpW(pChildTagW, "__placeholder__")
+    let isPh  = 0
+    if cmpPh == 0
+        let isPh = 1
+    endif
+    if isPh == 0
+        return 0
+    endif
+
+    ; Read folder's relative path tag (e.g. "" for root, "mods", "php", "workspace")
+    RtlZeroMemory(pFolderTagW, 512)
+    AvisTree_GetItemTagW(hTree, hFolder, pFolderTagW, 250)
+
+    RtlZeroMemory(pScanDirW, 1024)
+    let tagLen = lstrlenW(pFolderTagW)
+    if tagLen == 0
+        lstrcpyW(pScanDirW, pBaseAppW)
+    endif
+    if tagLen > 0
+        AvisRoot_MakePathW(pBaseAppW, pFolderTagW, pScanDirW, 500)
+    endif
+
+    ; Call AvisRoot_ListFolderW directly for this folder
+    RtlZeroMemory(pDirListW, 65536)
+    let count = AvisRoot_ListFolderW(pScanDirW, "*.*", pDirListW, 32000)
+
+    ; Remove "Loading..." placeholder
+    SendMessageW(hTree, TVM_DELETEITEM, 0, hFirstChild)
+
+    if count == 0
+        return 0
+    endif
+
+    ; Split UTF-16LE listing using wcstok_s (ntdll.dll)
+    RtlZeroMemory(pTokCtx, 16)
+    let pTok = wcstok_s(pDirListW, "\r\n", pTokCtx)
+    while pTok > 0
+        let tokLen = lstrlenW(pTok)
+        if tokLen > 0
+            let prevIdx = tokLen + -1
+            let lastOff = MulDiv(prevIdx, 2, 1)
+            let pLast   = pTok + lastOff
+            let isSubDir = 0
+            if wcschr(pLast, 92) == pLast
+                let isSubDir = 1
+                RtlZeroMemory(pLast, 2)
+            endif
+
+            RtlZeroMemory(pItemLabelW, 512)
+            lstrcpyW(pItemLabelW, pTok)
+
+            RtlZeroMemory(pItemTagW, 512)
+            if tagLen == 0
+                lstrcpyW(pItemTagW, pItemLabelW)
+            endif
+            if tagLen > 0
+                lstrcpyW(pItemTagW, pFolderTagW)
+                lstrcatW(pItemTagW, "\\")
+                lstrcatW(pItemTagW, pItemLabelW)
+            endif
+
+            let hAdded = AvisTree_AddNodeW(hTree, hFolder, pItemLabelW, pItemTagW, isSubDir)
+            if isSubDir == 1
+                AvisTree_AddNodeW(hTree, hAdded, "Loading...", "__placeholder__", 0)
+            endif
+        endif
+        let pTok = wcstok_s(0, "\r\n", pTokCtx)
+    endwhile
+
+    AvisTree_Expand(hTree, hFolder, 1)
+    return count
+endproc
+
+wndproc MainWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        RtlZeroMemory(pRootW, 1024)
+        AvisRoot_GetRootDirW(pRootW, 500)
+
+        RtlZeroMemory(pBaseAppW, 1024)
+        AvisRoot_MakePathW(pRootW, "apps\\avis", pBaseAppW, 500)
+
+        let hTree = AvisTree_CreateW(hwnd, IDC_TREE, 0, 0, 400, 520, 1)
+        let hRoot = AvisTree_AddNodeW(hTree, 0, "apps\\avis", "", 1)
+        AvisTree_AddNodeW(hTree, hRoot, "Loading...", "__placeholder__", 0)
+        HydrateFolderFromDir(hTree, hRoot)
+        return 0
+    endif
+
+    if uMsg == MSG_NOTIFY
+        if wParam == IDC_TREE
+            let hTv    = GetDlgItem(hwnd, IDC_TREE)
+            let pCode  = lParam + 16
+            let nmCode = 0
+            RtlMoveMemory(&nmCode, pCode, 4)
+
+            ; TVN_ITEMEXPANDINGW = 4294966842 (itemNew.hItem at +96 on x64)
+            if nmCode == 4294966842
+                let pNewHItem  = lParam + 96
+                let hExpanding = 0
+                RtlMoveMemory(&hExpanding, pNewHItem, 8)
+                HydrateFolderFromDir(hTv, hExpanding)
+                return 0
+            endif
+
+            ; TVN_SELCHANGEDW = 4294966845 / NM_CLICK = 4294967294
+            if nmCode == 4294966845
+                let hSel = AvisTree_GetSelectedItem(hTv)
+                HydrateFolderFromDir(hTv, hSel)
+                return 0
+            endif
+            if nmCode == 4294967294
+                let hSel = AvisTree_GetSelectedItem(hTv)
+                HydrateFolderFromDir(h; ============================================================================
+; test_hydrate_tree.avis — Direct AvisRoot_ListFolderW Subfolder Hydration Test
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "ntdll.dll"
+include "ext\avis_root.dll"
+include "ext\avis_tree.dll"
+
+SetProcessDPIAware()
+
+let hInst           = GetModuleHandleW(0)
+let APP_CLASS       = "AvisHydrateTestWnd"
+let APP_TITLE       = "Simple Subfolder Hydration Test"
+
+let MSG_SIZE        = 5
+let MSG_NOTIFY      = 78
+let MSG_DESTROY     = 2
+let IDC_TREE        = 1401
+let TVM_DELETEITEM  = 4353
+let TVM_GETNEXTITEM = 4362
+let TVGN_CHILD      = 4
+
+_FG_LetEx(0, 100, 1024)
+let pRootW          = _FG_GetEx(0, 100)
+
+_FG_LetEx(0, 101, 1024)
+let pBaseAppW       = _FG_GetEx(0, 101)
+
+_FG_LetEx(0, 102, 1024)
+let pScanDirW       = _FG_GetEx(0, 102)
+
+_FG_LetEx(0, 103, 65536)
+let pDirListW       = _FG_GetEx(0, 103)
+
+_FG_LetEx(0, 104, 16)
+let pTokCtx         = _FG_GetEx(0, 104)
+
+_FG_LetEx(0, 105, 512)
+let pFolderTagW     = _FG_GetEx(0, 105)
+
+_FG_LetEx(0, 106, 512)
+let pChildTagW      = _FG_GetEx(0, 106)
+
+_FG_LetEx(0, 107, 512)
+let pItemLabelW     = _FG_GetEx(0, 107)
+
+_FG_LetEx(0, 108, 512)
+let pItemTagW       = _FG_GetEx(0, 108)
+
+proc GetWidth(lParam)
+    let h    = MulDiv(lParam, 1, 65536)
+    let negH = MulDiv(h, -65536, 1)
+    return lParam + negH
+endproc
+
+proc GetHeight(lParam)
+    return MulDiv(lParam, 1, 65536)
+endproc
+
+proc HydrateFolderFromDir(hTree, hFolder)
+    if hTree == 0
+        return 0
+    endif
+    if hFolder == 0
+        return 0
+    endif
+
+    let isFolder = AvisTree_IsItemFolder(hTree, hFolder)
+    if isFolder == 0
+        return 0
+    endif
+
+    ; Verify first child is "__placeholder__"
+    let hFirstChild = SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_CHILD, hFolder)
+    if hFirstChild == 0
+        return 0
+    endif
+
+    RtlZeroMemory(pChildTagW, 512)
+    AvisTree_GetItemTagW(hTree, hFirstChild, pChildTagW, 250)
+    let cmpPh = lstrcmpW(pChildTagW, "__placeholder__")
+    let isPh  = 0
+    if cmpPh == 0
+        let isPh = 1
+    endif
+    if isPh == 0
+        return 0
+    endif
+
+    ; Read folder tag ("." for root, or relative folder like "mods")
+    RtlZeroMemory(pFolderTagW, 512)
+    AvisTree_GetItemTagW(hTree, hFolder, pFolderTagW, 250)
+
+    let cmpDot = lstrcmpW(pFolderTagW, ".")
+    let isRoot = 0
+    if cmpDot == 0
+        let isRoot = 1
+    endif
+
+    RtlZeroMemory(pScanDirW, 1024)
+    if isRoot == 1
+        lstrcpyW(pScanDirW, pBaseAppW)
+    endif
+    if isRoot == 0
+        AvisRoot_MakePathW(pBaseAppW, pFolderTagW, pScanDirW, 500)
+    endif
+
+    RtlZeroMemory(pDirListW, 65536)
+    let count = AvisRoot_ListFolderW(pScanDirW, "*.*", pDirListW, 32000)
+
+    SendMessageW(hTree, TVM_DELETEITEM, 0, hFirstChild)
+
+    if count == 0
+        return 0
+    endif
+
+    RtlZeroMemory(pTokCtx, 16)
+    let pTok = wcstok_s(pDirListW, "\r\n", pTokCtx)
+    while pTok > 0
+        let tokLen = lstrlenW(pTok)
+        if tokLen > 0
+            let prevIdx  = tokLen + -1
+            let lastOff  = MulDiv(prevIdx, 2, 1)
+            let pLast    = pTok + lastOff
+            let isSubDir = 0
+            if wcschr(pLast, 92) == pLast
+                let isSubDir = 1
+                RtlZeroMemory(pLast, 2)
+            endif
+
+            RtlZeroMemory(pItemLabelW, 512)
+            lstrcpyW(pItemLabelW, pTok)
+
+            RtlZeroMemory(pItemTagW, 512)
+            if isRoot == 1
+                lstrcpyW(pItemTagW, pItemLabelW)
+            endif
+            if isRoot == 0
+                lstrcpyW(pItemTagW, pFolderTagW)
+                lstrcatW(pItemTagW, "\\")
+                lstrcatW(pItemTagW, pItemLabelW)
+            endif
+
+            let hAdded = AvisTree_AddNodeW(hTree, hFolder, pItemLabelW, pItemTagW, isSubDir)
+            if isSubDir == 1
+                AvisTree_AddNodeW(hTree, hAdded, "Loading...", "__placeholder__", 0)
+            endif
+        endif
+        let pTok = wcstok_s(0, "\r\n", pTokCtx)
+    endwhile
+
+    AvisTree_Expand(hTree, hFolder, 1)
+    return count
+endproc
+
+wndproc MainWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        RtlZeroMemory(pRootW, 1024)
+        AvisRoot_GetRootDirW(pRootW, 500)
+
+        RtlZeroMemory(pBaseAppW, 1024)
+        AvisRoot_MakePathW(pRootW, "apps\\avis", pBaseAppW, 500)
+
+        let hTree = AvisTree_CreateW(hwnd, IDC_TREE, 0, 0, 400, 520, 1)
+        let hRoot = AvisTree_AddNodeW(hTree, 0, "apps\\avis", ".", 1)
+        AvisTree_AddNodeW(hTree, hRoot, "Loading...", "__placeholder__", 0)
+        HydrateFolderFromDir(hTree, hRoot)
+        return 0
+    endif
+
+    if uMsg == MSG_NOTIFY
+        if wParam == IDC_TREE
+            let hTv    = GetDlgItem(hwnd, IDC_TREE)
+            let pCode  = lParam + 16
+            let nmCode = 0
+            RtlMoveMemory(&nmCode, pCode, 4)
+
+            if nmCode == 4294966842
+                let pNewHItem  = lParam + 96
+                let hExpanding = 0
+                RtlMoveMemory(&hExpanding, pNewHItem, 8)
+                HydrateFolderFromDir(hTv, hExpanding)
+                return 0
+            endif
+
+            if nmCode == 4294966845
+                let hSel = AvisTree_GetSelectedItem(hTv)
+                HydrateFolderFromDir(hTv, hSel)
+                return 0
+            endif
+            if nmCode == 4294967294
+                let hSel = AvisTree_GetSelectedItem(hTv)
+                HydrateFolderFromDir(hTv, hSel)
+                return 0
+            endif
+        endif
+        return 0
+    endif
+
+    if uMsg == MSG_SIZE
+        let hTv = GetDlgItem(hwnd, IDC_TREE)
+        let cw  = GetWidth(lParam)
+        let ch  = GetHeight(lParam)
+        MoveWindow(hTv, 0, 0, cw, ch, 1)
+        return 0
+    endif
+
+    if uMsg == MSG_DESTROY
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = MainWndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = APP_CLASS
+RegisterClassExW(&wc)
+
+let hwnd = CreateWindowExW(0, APP_CLASS, APP_TITLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 420, 560, 0, 0, hInst, 0)
+ShowWindow(hwnd, SW_SHOW)
+UpdateWindow(hwnd)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile
+Tv, hSel)
+                return 0
+            endif
+        endif
+        return 0
+    endif
+
+    if uMsg == MSG_SIZE
+        let hTv = GetDlgItem(hwnd, IDC_TREE)
+        let cw  = GetWidth(lParam)
+        let ch  = GetHeight(lParam)
+        MoveWindow(hTv, 0, 0, cw, ch, 1)
+        return 0
+    endif
+
+    if uMsg == MSG_DESTROY
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = MainWndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = APP_CLASS
+RegisterClassExW(&wc)
+
+let hwnd = CreateWindowExW(0, APP_CLASS, APP_TITLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 420, 560, 0, 0, hInst, 0)
+ShowWindow(hwnd, SW_SHOW)
+UpdateWindow(hwnd)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

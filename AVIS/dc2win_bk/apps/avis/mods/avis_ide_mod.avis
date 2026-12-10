@@ -1,0 +1,237 @@
+; ============================================================================
+; avis_ide_mod.avis — VB6 Menu Bar, Docks, Scintilla File I/O & Layout
+; ============================================================================
+
+let IDM_FILE_NEW_C       = 4001
+let IDM_FILE_NEW_RC      = 4002
+let IDM_FILE_SAVE        = 4003
+let IDM_FILE_EXIT        = 4004
+
+let IDM_BUILD_COMPILE    = 4101
+let IDM_BUILD_DLL        = 4102
+let IDM_BUILD_RUN        = 4103
+let IDM_BUILD_STOP       = 4104
+let IDM_BUILD_DBGLOG     = 4105
+
+let IDM_WIN_CASCADE      = 4201
+let IDM_WIN_TILE_H       = 4202
+let IDM_WIN_TILE_V       = 4203
+
+let IDM_NET_BROWSER      = 4301
+let IDM_NET_DOCS         = 4302
+let IDM_NET_PREVIEW_HTML = 4303
+let IDM_NET_WS2_FETCH    = 4304
+
+let AVIS_PROP_ID         = 1402
+let AVIS_OUT_ID          = 1403
+let AVIS_EDITOR_ID       = 2001
+
+let AVIS_RIGHT_WIDTH     = 260
+let AVIS_OUT_HEIGHT      = 135
+
+let MF_STRING            = 0
+let MF_POPUP             = 16
+let MF_SEPARATOR         = 2048
+let WM_MDICASCADE        = 551
+let WM_MDITILE           = 550
+let WM_MDIGETACTIVE      = 553
+let ES_MULTILINE         = 4
+let ES_AUTOVSCROLL       = 64
+let ES_READONLY          = 2048
+let WS_CLIPSIBLINGS     = 67108864
+
+let GENERIC_WRITE        = 1073741824
+let CREATE_ALWAYS        = 2
+let INVALID_HANDLE       = -1
+
+_FG_LetEx(0, 1430, 65536)
+let pIdeFileBuf          = _FG_GetEx(0, 1430)
+
+_FG_LetEx(0, 1431, 16)
+let pIdeBytesIO          = _FG_GetEx(0, 1431)
+
+_FG_LetEx(0, 1432, 512)
+let pIdeLabelW           = _FG_GetEx(0, 1432)
+
+_FG_LetEx(0, 1433, 1024)
+let pIdePathW            = _FG_GetEx(0, 1433)
+
+proc AvisIde_CreateMenuBar(hwndMain)
+    let hMenuBar  = CreateMenu()
+    let hFileMenu = CreatePopupMenu()
+    let hBldMenu  = CreatePopupMenu()
+    let hNetMenu  = CreatePopupMenu()
+    let hWinMenu  = CreatePopupMenu()
+
+    AppendMenuW(hFileMenu, MF_STRING, IDM_FILE_NEW_C,  "New Win32 Form (.c)")
+    AppendMenuW(hFileMenu, MF_STRING, IDM_FILE_NEW_RC, "New Resource (.rc)")
+    AppendMenuW(hFileMenu, MF_STRING, IDM_FILE_SAVE,   "Save Active File")
+    AppendMenuW(hFileMenu, MF_SEPARATOR, 0, 0)
+    AppendMenuW(hFileMenu, MF_STRING, IDM_FILE_EXIT,   "Exit")
+
+    AppendMenuW(hBldMenu, MF_STRING, IDM_BUILD_COMPILE, "Make Project1.exe (MSVC x64)")
+    AppendMenuW(hBldMenu, MF_STRING, IDM_BUILD_DLL,     "Make Project1.dll (MSVC x64)")
+    AppendMenuW(hBldMenu, MF_SEPARATOR, 0, 0)
+    AppendMenuW(hBldMenu, MF_STRING, IDM_BUILD_RUN,     "Start With Full Compile (Debug)")
+    AppendMenuW(hBldMenu, MF_STRING, IDM_BUILD_STOP,    "End / Stop Running Target")
+    AppendMenuW(hBldMenu, MF_STRING, IDM_BUILD_DBGLOG,  "Refresh Debug Output Log")
+
+    AppendMenuW(hNetMenu, MF_STRING, IDM_NET_BROWSER,      "Open AVIS WebView2 Browser (In-MDI)")
+    AppendMenuW(hNetMenu, MF_STRING, IDM_NET_DOCS,         "Win32 / C Reference (In-MDI)")
+    AppendMenuW(hNetMenu, MF_STRING, IDM_NET_PREVIEW_HTML, "Preview Active File in WebView2")
+    AppendMenuW(hNetMenu, MF_SEPARATOR, 0, 0)
+    AppendMenuW(hNetMenu, MF_STRING, IDM_NET_WS2_FETCH,    "WS2 HTTP Fetch -> MDI Editor Tab")
+
+    AppendMenuW(hWinMenu, MF_STRING, IDM_WIN_CASCADE, "Cascade")
+    AppendMenuW(hWinMenu, MF_STRING, IDM_WIN_TILE_H,  "Tile Horizontal")
+    AppendMenuW(hWinMenu, MF_STRING, IDM_WIN_TILE_V,  "Tile Vertical")
+
+    AppendMenuW(hMenuBar, MF_POPUP, hFileMenu, "File")
+    AppendMenuW(hMenuBar, MF_POPUP, hBldMenu,  "Build")
+    AppendMenuW(hMenuBar, MF_POPUP, hNetMenu,  "Internet")
+    AppendMenuW(hMenuBar, MF_POPUP, hWinMenu,  "Window")
+
+    SetMenu(hwndMain, hMenuBar)
+    DrawMenuBar(hwndMain)
+    return hMenuBar
+endproc
+
+proc AvisIde_CreateDocks(hwndMain)
+    ; TVS_HASBUTTONS (1) | TVS_HASLINES (2) | TVS_LINESATROOT (4) | TVS_SHOWSELALWAYS (32) = 39
+    let symTvStyle = WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_CLIPSIBLINGS | 39
+    let hSymTree = CreateWindowExW(EX_CLIENTEDGE, "SysTreeView32", 0, symTvStyle, 980, 320, AVIS_RIGHT_WIDTH, 260, hwndMain, AVIS_PROP_ID, AVIS_HINST, 0)
+
+    ; Dark theme colors matching Project Explorer
+    SendMessageW(hSymTree, 4381, 0, 1973790)
+    SendMessageW(hSymTree, 4382, 0, 14474460)
+    SendMessageW(hSymTree, 4392, 0, 5921370)
+
+    let outStyle = WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_CLIPSIBLINGS | ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY
+    let hOut = CreateWindowExW(EX_CLIENTEDGE, "EDIT", "AVIS Studio (VB6 + MSVC x64 + PCRE2 + In-MDI WV2 + WS2) Ready.", outStyle, 0, 580, 1260, AVIS_OUT_HEIGHT, hwndMain, AVIS_OUT_ID, AVIS_HINST, 0)
+    return hOut
+endproc
+
+proc AvisIde_ResizeLayout(hwndMain, hTree, hMdi, wParam, lParam)
+    if wParam == SIZE_MINIMIZED
+        return 0
+    endif
+
+    let totalW    = Avis_GetSizeWidth(lParam)
+    let totalH    = Avis_GetSizeHeight(lParam)
+
+    if totalW == 0
+        return 0
+    endif
+    if totalH == 0
+        return 0
+    endif
+
+    let negOutH   = MulDiv(AVIS_OUT_HEIGHT, -1, 1)
+    let workH     = totalH + negOutH
+
+    let negTbxW   = MulDiv(AVIS_TOOLBOX_WIDTH, -1, 1)
+    let negRightW = MulDiv(AVIS_RIGHT_WIDTH, -1, 1)
+
+    let tmpW      = totalW + negTbxW
+    let mdiW      = tmpW + negRightW
+    let rightX    = totalW + negRightW
+
+    let treeH     = MulDiv(workH, 1, 2)
+    let negTreeH  = MulDiv(treeH, -1, 1)
+    let propH     = workH + negTreeH
+
+    let hTbx      = GetDlgItem(hwndMain, AVIS_TOOLBOX_ID)
+    let hProp     = GetDlgItem(hwndMain, AVIS_PROP_ID)
+    let hOut      = GetDlgItem(hwndMain, AVIS_OUT_ID)
+
+    MoveWindow(hTbx,  0, 0, AVIS_TOOLBOX_WIDTH, workH, 1)
+    MoveWindow(hMdi,  AVIS_TOOLBOX_WIDTH, 0, mdiW, workH, 1)
+    SetWindowPos(hTree, 0, rightX, 0, AVIS_RIGHT_WIDTH, treeH, 64)
+    SetWindowPos(hProp, 0, rightX, treeH, AVIS_RIGHT_WIDTH, propH, 64)
+    MoveWindow(hOut,  0, workH, totalW, AVIS_OUT_HEIGHT, 1)
+    return 1
+endproc
+
+proc AvisIde_GetActiveScintilla(hMdi)
+    if hMdi == 0
+        return 0
+    endif
+    let hActiveChild = SendMessageW(hMdi, WM_MDIGETACTIVE, 0, 0)
+    if hActiveChild == 0
+        return 0
+    endif
+    return GetDlgItem(hActiveChild, AVIS_EDITOR_ID)
+endproc
+
+proc AvisIde_SaveActiveDocument(hMdi, hOut)
+    if hMdi == 0
+        return 0
+    endif
+    let hChild = SendMessageW(hMdi, WM_MDIGETACTIVE, 0, 0)
+    if hChild == 0
+        return 0
+    endif
+    let hSci = GetDlgItem(hChild, AVIS_EDITOR_ID)
+    if hSci == 0
+        return 0
+    endif
+
+    RtlZeroMemory(pIdeLabelW, 512)
+    GetWindowTextW(hChild, pIdeLabelW, 250)
+
+    RtlZeroMemory(pIdePathW, 1024)
+    lstrcpyW(pIdePathW, "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\apps\\avis\\")
+    lstrcatW(pIdePathW, pIdeLabelW)
+
+    let txtLen = SendMessageA(hSci, 2183, 0, 0)
+    let bufMax = txtLen + 1
+    RtlZeroMemory(pIdeFileBuf, 65536)
+    SendMessageA(hSci, 2182, bufMax, pIdeFileBuf)
+
+    AvisFio_WriteAllUtf8W(pIdePathW, pIdeFileBuf, txtLen)
+
+    let hParent = GetParent(hMdi)
+    AvisSymbols_LoadForFile(hParent, pIdePathW)
+
+    if hOut != 0
+        SetWindowTextW(hOut, pIdePathW)
+    endif
+    return 1
+endproc
+
+proc AvisIde_OpenTreeSelection(hTv, hMdi, childClass)
+    let hSel = AvisTreeMod_GetSelectedTextW(hTv, pIdeLabelW, 250)
+    if hSel == 0
+        return 0
+    endif
+
+    RtlZeroMemory(pIdePathW, 1024)
+    lstrcpyW(pIdePathW, "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\apps\\avis\\")
+    lstrcatW(pIdePathW, pIdeLabelW)
+
+    let hParent = GetParent(hMdi)
+    let hOut    = GetDlgItem(hParent, AVIS_OUT_ID)
+    if hOut != 0
+        SetWindowTextW(hOut, pIdePathW)
+    endif
+
+    let hChild = AvisMdi_LoadChild(hMdi, childClass, pIdeLabelW, 24, 24, 620, 420)
+    if hChild == 0
+        return 0
+    endif
+
+    let hSci = GetDlgItem(hChild, AVIS_EDITOR_ID)
+    if hSci == 0
+        return 0
+    endif
+
+    AvisCobj_LoadFileToScintillaW(hSci, pIdePathW)
+
+    SendMessageW(hMdi, 546, hChild, 0)
+    BringWindowToTop(hChild)
+    SetFocus(hSci)
+    SendMessageA(hSci, 2400, 0, 0)
+
+    AvisSymbols_LoadForFile(hParent, pIdePathW)
+    return 1
+endproc

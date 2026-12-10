@@ -1,0 +1,34 @@
+{
+    "control": {
+        "id": 2001,
+        "x": 8,
+        "y": 62,
+        "width": 280,
+        "height": 530,
+        "dark_theme": 1,
+        "max_depth": 2,
+        "default_name_control_id": 2006,
+        "path_display_control_id": 2005,
+        "fallback_name": "new_file"
+    },
+    "roots": [
+        {
+            "label": "projects",
+            "rel_to_v11": "dll\\projects",
+            "expanded": 1,
+            "scan": 1
+        }
+    ],
+    "drives": [
+        "C",
+        "D",
+        "E",
+        "F"
+    ],
+    "templates": {
+        "c": "// {name}.c\r\n",
+        "h": "#ifndef {NAME}_H\r\n#define {NAME}_H\r\n\r\n#endif\r\n",
+        "avis": "<?php\r\n// {name}.avis\r\n"
+    },
+    "context_menu": []
+}

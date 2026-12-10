@@ -1,0 +1,44 @@
+; ============================================================================
+; avis_scintilla_mod.avis — Scintilla Dark Theme & Line Number Configurator
+; ============================================================================
+
+let SCI_SETTEXT           = 2181
+let SCI_SETCODEPAGE       = 2037
+let SCI_SETTABWIDTH       = 2036
+let SCI_SETMARGINTYPEN   = 2240
+let SCI_SETMARGINWIDTHN   = 2242
+let SCI_STYLESETFORE      = 2051
+let SCI_STYLESETBACK      = 2052
+let SCI_STYLECLEARALL     = 2050
+let STYLE_DEFAULT         = 32
+let STYLE_LINENUMBER      = 33
+
+proc AvisSci_InitDarkC(hSci)
+    if hSci == 0
+        return 0
+    endif
+
+    ; UTF-8 codepage (65001) & 4-space tabs
+    SendMessageA(hSci, SCI_SETCODEPAGE, 65001, 0)
+    SendMessageA(hSci, SCI_SETTABWIDTH, 4, 0)
+
+    ; Dark background (#1E1E24 = 0x241E1E) & light text (#E6E6E6 = 0xE6E6E6)
+    SendMessageA(hSci, SCI_STYLESETBACK, STYLE_DEFAULT, 2366990)
+    SendMessageA(hSci, SCI_STYLESETFORE, STYLE_DEFAULT, 15132390)
+    SendMessageA(hSci, SCI_STYLECLEARALL, 0, 0)
+
+    ; Line number margin (Margin 0, width 44px)
+    SendMessageA(hSci, SCI_SETMARGINTYPEN, 0, 1)
+    SendMessageA(hSci, SCI_SETMARGINWIDTHN, 0, 44)
+    SendMessageA(hSci, SCI_STYLESETBACK, STYLE_LINENUMBER, 1579032)
+    SendMessageA(hSci, SCI_STYLESETFORE, STYLE_LINENUMBER, 8947848)
+    return 1
+endproc
+
+proc AvisSci_SetTextA(hSci, ansiText)
+    if hSci == 0
+        return 0
+    endif
+    SendMessageA(hSci, SCI_SETTEXT, 0, ansiText)
+    return 1
+endproc

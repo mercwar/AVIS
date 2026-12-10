@@ -1,0 +1,225 @@
+; ============================================================================
+; test_14_mdi_treeview.avis — Self-Contained SyncMdiLayout Proc + MDICLIENT + TreeView
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "gdi32.dll"
+include "ext\avis_tree.dll"
+include "avis_php.dll" "avis_php.def"
+
+SetProcessDPIAware()
+
+let APP_TITLE     = "AVIS MDI IDE — MDICLIENT + TreeView + PHP"
+let FRAME_CLASS   = "MainMDIFrame14"
+let CHILD_CLASS   = "MyMDIChild14"
+let PHP_SCRIPT    = "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\test\tree_loader.php"
+let SPEC_FILE     = "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\test\tree_spec.txt"
+
+let hInst         = GetModuleHandleW(0)
+let hTreeView     = 0
+let treeWidth     = 260
+
+_FG_LetEx(0, 1410, 512)
+let pSelLabel     = _FG_GetEx(0, 1410)
+
+_FG_LetEx(0, 1411, 512)
+let pChildTitle   = _FG_GetEx(0, 1411)
+
+_FG_LetEx(0, 1412, 8192)
+let pSpecBuf      = _FG_GetEx(0, 1412)
+
+; ----------------------------------------------------------------------------
+; 1. Dedicated Layout Proc Attached to WM_SIZE (Uses Only '+' and MulDiv)
+; ----------------------------------------------------------------------------
+proc SyncMdiLayout(hwnd, sizeLParam)
+    if sizeLParam == 0
+        return 0
+    endif
+
+    ; Unpack HIWORD (clientH) and LOWORD (clientW) safely without rounding up
+    let biasedLp = sizeLParam + -32768
+    let clientH  = MulDiv(biasedLp, 1, 65536)
+    let negHi    = MulDiv(clientH, -65536, 1)
+    let clientW  = sizeLParam + negHi
+
+    let hTv  = GetDlgItem(hwnd, 1401)
+    let hMdi = GetDlgItem(hwnd, 1)
+
+    ; Dock TreeView on Left Edge (x=0, y=0, w=260, h=clientH)
+    if hTv != 0
+        SetWindowPos(hTv, 0, 0, 0, treeWidth, clientH, 20)
+    endif
+
+    ; Stretch MDICLIENT Flush to Right & Bottom Edges (x=262, y=0, w=clientW-262, h=clientH)
+    if hMdi != 0
+        let mdiLeft = treeWidth + 2
+        let mdiW    = clientW + -262
+        SetWindowPos(hMdi, 0, mdiLeft, 0, mdiW, clientH, 20)
+    endif
+    return 1
+endproc
+
+; ----------------------------------------------------------------------------
+; 2. Load TreeView via test\tree_loader.php
+; ----------------------------------------------------------------------------
+proc LoadTreeFromPhp(hParentWnd)
+    let hTv = GetDlgItem(hParentWnd, 1401)
+    if hTv == 0
+        let hTv = hTreeView
+    endif
+    AvisTree_Clear(hTv)
+
+    AvisPhp_RunFileW(PHP_SCRIPT)
+
+    let hasSpec = AvisFio_FileExistsW(SPEC_FILE)
+    if hasSpec == 1
+        AvisFio_ReadAllWideW(SPEC_FILE, pSpecBuf, 4090)
+        AvisTree_LoadSpecW(hTv, pSpecBuf)
+        return 1
+    endif
+
+    let hRoot   = AvisTree_AddNodeW(hTv, 0, "AVIS_WORKSPACE", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS", 1)
+    let hExtDir = AvisTree_AddNodeW(hTv, hRoot, "ext", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\ext", 1)
+    let hTstDir = AvisTree_AddNodeW(hTv, hRoot, "test", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\test", 1)
+
+    AvisTree_AddNodeW(hTv, hExtDir, "avis_tree.dll", "ext\\avis_tree.dll", 0)
+    AvisTree_AddNodeW(hTv, hTstDir, "tree_loader.php", PHP_SCRIPT, 0)
+    AvisTree_AddNodeW(hTv, hTstDir, "test_14_mdi_treeview.avis", "test_14_mdi_treeview.avis", 0)
+
+    AvisTree_Expand(hTv, hRoot, 1)
+    AvisTree_Expand(hTv, hExtDir, 1)
+    AvisTree_Expand(hTv, hTstDir, 1)
+    return 0
+endproc
+
+; ----------------------------------------------------------------------------
+; 3. Spawn MDI Child Inside MDICLIENT
+; ----------------------------------------------------------------------------
+proc CreateChild(hMDI, wTitle)
+    if hMDI == 0
+        return 0
+    endif
+    return CreateMDIWindowW(CHILD_CLASS, wTitle, 0, 20, 20, 640, 420, hMDI, hInst, 0)
+endproc
+
+; ----------------------------------------------------------------------------
+; 4. ChildWndProc
+; ----------------------------------------------------------------------------
+wndproc ChildWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_PAINT
+        struct ps = PAINTSTRUCT
+        let hdc = BeginPaint(hwnd, &ps)
+
+        let hBrush = CreateSolidBrush(1579032)
+        let hOldBr = SelectObject(hdc, hBrush)
+        Rectangle(hdc, -2, -2, 4000, 3000)
+        SelectObject(hdc, hOldBr)
+        DeleteObject(hBrush)
+
+        SetBkMode(hdc, TRANSPARENT)
+        SetTextColor(hdc, 16776960)
+        TextOutW(hdc, 16, 16, "This is an MDI child window — Scrollbars & Frame Synced!", 56)
+
+        EndPaint(hwnd, &ps)
+        return 0
+    endif
+
+    return DefMDIChildProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+; ----------------------------------------------------------------------------
+; 5. MainWndProc — Calls SyncMdiLayout(hwnd, lParam) on WM_SIZE (5)
+; ----------------------------------------------------------------------------
+wndproc MainWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let hTreeView = AvisTree_CreateW(hwnd, 1401, 0, 0, treeWidth, 600, 1)
+        LoadTreeFromPhp(hwnd)
+
+        _FG_LetEx(0, 1425, 16)
+        let pCcs = _FG_GetEx(0, 1425)
+
+        let hClient = CreateWindowExW(0, "MDICLIENT", 0, WS_CHILD | WS_CLIPCHILDREN | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL, 262, 0, 800, 600, hwnd, 1, hInst, pCcs)
+        CreateChild(hClient, "Child Window — test\\tree_loader.php")
+        return 0
+    endif
+
+    ; WM_SIZE (5) — Run SyncMdiLayout and return 0 so DefFrameProcW does not reset it
+    if uMsg == 5
+        SyncMdiLayout(hwnd, lParam)
+        return 0
+    endif
+
+    if uMsg == WM_COMMAND
+        if wParam == 3101
+            let hTv  = GetDlgItem(hwnd, 1401)
+            let hMdi = GetDlgItem(hwnd, 1)
+            let hSel = AvisTree_GetSelectedItem(hTv)
+            if hSel != 0
+                AvisTree_GetItemTextW(hTv, hSel, pSelLabel, 250)
+                wsprintfW(pChildTitle, "AVIS Editor — %s", pSelLabel)
+                CreateChild(hMdi, pChildTitle)
+            endif
+            return 0
+        endif
+
+        if wParam == 3102
+            let hMdi = GetDlgItem(hwnd, 1)
+            CreateChild(hMdi, "AVIS Editor — new_script.avis")
+            return 0
+        endif
+
+        if wParam == 3107
+            LoadTreeFromPhp(hwnd)
+            return 0
+        endif
+    endif
+
+    if uMsg == WM_DESTROY
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    let hMdiDef = GetDlgItem(hwnd, 1)
+    return DefFrameProcW(hwnd, hMdiDef, uMsg, wParam, lParam)
+endwndproc
+
+; ----------------------------------------------------------------------------
+; 6. Register Classes & Run MDI Message Loop
+; ----------------------------------------------------------------------------
+struct wcFrame = WNDCLASSEXW
+wcFrame.cbSize        = sizeof(WNDCLASSEXW)
+wcFrame.style         = CS_HREDRAW | CS_VREDRAW
+wcFrame.lpfnWndProc   = MainWndProc
+wcFrame.hInstance     = hInst
+wcFrame.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wcFrame.hCursor       = LoadCursorW(0, IDC_ARROW)
+wcFrame.hbrBackground = COLOR_APPWORKSPACE + 1
+wcFrame.lpszClassName = FRAME_CLASS
+RegisterClassExW(&wcFrame)
+
+struct wcChild = WNDCLASSEXW
+wcChild.cbSize        = sizeof(WNDCLASSEXW)
+wcChild.style         = CS_HREDRAW | CS_VREDRAW
+wcChild.lpfnWndProc   = ChildWndProc
+wcChild.hInstance     = hInst
+wcChild.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wcChild.hCursor       = LoadCursorW(0, IDC_ARROW)
+wcChild.hbrBackground = COLOR_WINDOW + 1
+wcChild.lpszClassName = CHILD_CLASS
+RegisterClassExW(&wcChild)
+
+let hwnd = CreateWindowExW(0, FRAME_CLASS, APP_TITLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 1100, 720, 0, 0, hInst, 0)
+ShowWindow(hwnd, SW_SHOW)
+UpdateWindow(hwnd)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    let hMdiAcc  = GetDlgItem(hwnd, 1)
+    let isMdiMsg = TranslateMDISysAccel(hMdiAcc, &msg)
+    if isMdiMsg == 0
+        TranslateMessage(&msg)
+        DispatchMessageW(&msg)
+    endif
+endwhile

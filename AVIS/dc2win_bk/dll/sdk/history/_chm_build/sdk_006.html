@@ -1,0 +1,132 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><title>Module 6 - avis_ini.dll</title><style>body{background:#11161d;color:#e6edf3;font-family:Segoe UI,Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5;margin:0;padding:18px}h1{color:#58a6ff;font-size:20px;margin:0 0 6px 0;border-bottom:1px solid #30363d;padding-bottom:8px}h2{color:#79c0ff;font-size:17px;margin:22px 0 8px 0}h3{color:#8b949e;font-size:13px;text-transform:uppercase;margin:16px 0 6px 0}.badge{display:inline-block;background:#1f2937;color:#58a6ff;border:1px solid #388bfd;padding:2px 8px;font-family:Consolas,monospace;font-size:12px;margin-bottom:10px}.box{background:#161b22;border:1px solid #30363d;padding:12px 14px;margin-bottom:14px}.meta{font-family:Consolas,monospace;font-size:12px;color:#c9d1d9;margin:4px 0}.dep{display:inline-block;background:#1f242c;border:1px solid #30363d;color:#3fb950;font-family:Consolas,monospace;font-size:12px;padding:2px 7px;margin:2px 4px 2px 0}table{width:100%;border-collapse:collapse;margin:6px 0 12px 0;font-size:13px}th,td{border:1px solid #30363d;padding:7px 9px;text-align:left;vertical-align:top}th{background:#1f242c;color:#8b949e}.mono{font-family:Consolas,monospace;color:#ffa657}.type{font-family:Consolas,monospace;color:#58a6ff}.fn{background:#161b22;border:1px solid #30363d;padding:12px;margin-bottom:12px}.fn-title{font-family:Consolas,monospace;font-size:15px;font-weight:bold;color:#d2a8ff}.fn-cc{font-family:Consolas,monospace;font-size:11px;color:#8b949e;margin-left:8px}.sig{background:#0d1117;border:1px solid #30363d;color:#58a6ff;font-family:Consolas,monospace;font-size:13px;padding:7px 10px;margin:8px 0}.ret{background:#122117;border-left:3px solid #3fb950;padding:6px 10px;margin-top:8px;font-size:13px}pre{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;font-family:Consolas,monospace;font-size:12px;padding:12px;white-space:pre-wrap}</style></head><body>
+<div class="badge">Module 6 of 12 - sdk_006.xml</div>
+<h1>Module 6 - avis_ini.dll</h1>
+<div class="box" id="avis_ini_dll">
+  <h2 style="margin-top:0;">avis_ini.dll </h2>
+  <p>Native Windows 11 x64 INI profile reader, writer, and section/key enumerator backed by kernel32 Profile APIs and avis_root path resolution.</p>
+  <div class="meta"><b>DEF:</b> ext\avis_ini.def</div>
+  <div class="meta"><b>Header:</b> projects\ini\avis_ini.h</div>
+  <h3>Dependencies</h3><div>
+    <span class="dep">ext\windows_hdr.dll</span>
+    <span class="dep">ext\avis_root.dll</span>
+  </div>
+  <h3>Exported Functions</h3>
+<div class="fn" id="AvisIni_ReadStrW">
+  <div><span class="fn-title">AvisIni_ReadStrW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisIni_ReadStrW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wSection, const AVIS_WCHAR* wKey, const AVIS_WCHAR* wDefault, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Reads a string value from [wSection] under wKey inside wFilePath, falling back to wDefault if missing.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Relative or full path to the .ini file.</td></tr>
+    <tr><td class="mono">wSection</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>INI section header name (without brackets).</td></tr>
+    <tr><td class="mono">wKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Key name inside wSection.</td></tr>
+    <tr><td class="mono">wDefault</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Default string copied if the key or file does not exist.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the retrieved wide string.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Number of characters copied to outBuf (excluding null terminator).</div>
+</div>
+<div class="fn" id="AvisIni_ReadIntW">
+  <div><span class="fn-title">AvisIni_ReadIntW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int32_t AvisIni_ReadIntW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wSection, const AVIS_WCHAR* wKey, int32_t defaultVal)</div>
+  <div>Reads a 32-bit signed integer value from [wSection] under wKey, returning defaultVal if missing.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Relative or full path to the .ini file.</td></tr>
+    <tr><td class="mono">wSection</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>INI section header name.</td></tr>
+    <tr><td class="mono">wKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Key name inside wSection.</td></tr>
+    <tr><td class="mono">defaultVal</td><td class="type">int32_t</td><td class="mono">in</td><td>Fallback integer value.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int32_t)</span>: Parsed integer value or defaultVal.</div>
+</div>
+<div class="fn" id="AvisIni_WriteStrW">
+  <div><span class="fn-title">AvisIni_WriteStrW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisIni_WriteStrW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wSection, const AVIS_WCHAR* wKey, const AVIS_WCHAR* wValue)</div>
+  <div>Writes or updates a string key=value pair inside [wSection], creating the .ini file and section automatically if needed.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target .ini file path.</td></tr>
+    <tr><td class="mono">wSection</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>INI section header name.</td></tr>
+    <tr><td class="mono">wKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Key name to set.</td></tr>
+    <tr><td class="mono">wValue</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wide string value to write.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisIni_WriteIntW">
+  <div><span class="fn-title">AvisIni_WriteIntW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisIni_WriteIntW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wSection, const AVIS_WCHAR* wKey, int32_t value)</div>
+  <div>Formats a 32-bit signed integer as decimal text and writes it under [wSection] wKey.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target .ini file path.</td></tr>
+    <tr><td class="mono">wSection</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>INI section header name.</td></tr>
+    <tr><td class="mono">wKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Key name to set.</td></tr>
+    <tr><td class="mono">value</td><td class="type">int32_t</td><td class="mono">in</td><td>Integer value to store.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisIni_DeleteKeyW">
+  <div><span class="fn-title">AvisIni_DeleteKeyW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisIni_DeleteKeyW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wSection, const AVIS_WCHAR* wKey)</div>
+  <div>Removes a single key entry from [wSection] inside wFilePath.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target .ini file path.</td></tr>
+    <tr><td class="mono">wSection</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>INI section header name.</td></tr>
+    <tr><td class="mono">wKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Key name to delete.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisIni_DeleteSectionW">
+  <div><span class="fn-title">AvisIni_DeleteSectionW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisIni_DeleteSectionW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wSection)</div>
+  <div>Deletes an entire [wSection] block and all of its keys from wFilePath.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target .ini file path.</td></tr>
+    <tr><td class="mono">wSection</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>INI section header name to delete.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisIni_ListSectionsW">
+  <div><span class="fn-title">AvisIni_ListSectionsW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisIni_ListSectionsW(const AVIS_WCHAR* wFilePath, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Enumerates all section names in wFilePath as a newline-delimited (&quot;\n&quot;) wide string.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target .ini file path.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving newline-separated section names.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Total number of sections found.</div>
+</div>
+<div class="fn" id="AvisIni_ListSectionKeysW">
+  <div><span class="fn-title">AvisIni_ListSectionKeysW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisIni_ListSectionKeysW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wSection, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Enumerates all &quot;key=value&quot; lines inside [wSection] as a newline-delimited (&quot;\n&quot;) wide string.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target .ini file path.</td></tr>
+    <tr><td class="mono">wSection</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>INI section header name.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving newline-separated key=value pairs.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Total number of key=value entries returned.</div>
+</div>
+</div>
+<div class="box"><h2 style="margin-top:0; color:#3fb950;">.avis Script Example</h2>
+<p>Complete .avis script writing configuration keys, reading typed values, and listing INI sections.</p>
+<pre>use_header &quot;ext\windows_hdr.dll&quot;
+load_dll &quot;ext\avis_root.dll&quot;
+load_dll &quot;ext\avis_ini.dll&quot;
+
+AvisRoot_EnsureDirW(&quot;config&quot;)
+
+// 1. Write string and integer values into config\runtime.ini
+AvisIni_WriteStrW(&quot;config\runtime.ini&quot;, &quot;Engine&quot;, &quot;HostMode&quot;, &quot;Win64&quot;)
+AvisIni_WriteIntW(&quot;config\runtime.ini&quot;, &quot;Engine&quot;, &quot;MaxWorkers&quot;, 4)
+AvisIni_WriteStrW(&quot;config\runtime.ini&quot;, &quot;Paths&quot;, &quot;Datalake&quot;, &quot;E:\dl&quot;)
+
+// 2. Read values back with defaults
+modeBuf = alloc(256)
+AvisIni_ReadStrW(&quot;config\runtime.ini&quot;, &quot;Engine&quot;, &quot;HostMode&quot;, &quot;Default&quot;, modeBuf, 128)
+workers = AvisIni_ReadIntW(&quot;config\runtime.ini&quot;, &quot;Engine&quot;, &quot;MaxWorkers&quot;, 1)
+
+// 3. List all sections and remove obsolete keys
+secList = alloc(2048)
+secCount = AvisIni_ListSectionsW(&quot;config\runtime.ini&quot;, secList, 1024)</pre>
+</div>
+</body></html>

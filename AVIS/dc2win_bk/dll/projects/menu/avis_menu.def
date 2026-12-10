@@ -1,0 +1,13 @@
+LIBRARY avis_menu
+EXPORTS
+    Menu_Create        @1
+    Menu_AddItem       @2
+    Menu_BindCallback  @3
+    Menu_Poll          @4
+    Menu_GetHover      @5
+    Menu_GetClicked    @6
+    Menu_DrawOverlay   @7
+    Stub_LaunchApp     @8
+    Stub_ToggleFx      @9
+    Stub_OpenSettings  @10
+    Stub_ExitApp       @11

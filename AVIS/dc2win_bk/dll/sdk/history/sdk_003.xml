@@ -1,0 +1,188 @@
+
+<?xml version="1.0" encoding="UTF-8"?>
+<AvisDllReference module="3" totalModules="12">
+  <Library>
+    <Name>avis_fio.dll</Name>
+    <DefFile>ext\avis_fio.def</DefFile>
+    <HeaderFile>projects\fio\avis_fio.h</HeaderFile>
+    <Role>Tracked Win32 file I/O engine that registers active file handles in avis_tracker (FG_NS_KERNEL) and provides whole-file UTF-8/UTF-16 read and write utilities.</Role>
+    <Dependencies>
+      <Dependency>ext\windows_hdr.dll</Dependency>
+      <Dependency>ext\avis_root.dll</Dependency>
+      <Dependency>ext\avis_tracker.dll</Dependency>
+    </Dependencies>
+    <Structures>
+      <Struct name="AVIS_FIO_RECORD" sizeBytes="544">
+        <Field name="hWin32File" type="uint64_t" offset="0">Underlying Win32 HANDLE value.</Field>
+        <Field name="fileSize" type="uint64_t" offset="8">Current file size in bytes.</Field>
+        <Field name="accessMode" type="uint32_t" offset="16">1 = Read, 2 = Write, 3 = ReadWrite.</Field>
+        <Field name="isOpen" type="uint32_t" offset="20">1 while open; 0 after close.</Field>
+        <Field name="filePath" type="AVIS_WCHAR[260]" offset="24">Wide-character path of the open file.</Field>
+      </Struct>
+    </Structures>
+  </Library>
+
+  <Exports>
+    <Function name="AvisFio_OpenReadW" callingConvention="__stdcall">
+      <Signature>AVIS_FILE_HANDLE AvisFio_OpenReadW(const AVIS_WCHAR* wFilePath)</Signature>
+      <Description>Opens an existing file for reading and registers an AVIS_FIO_RECORD in avis_tracker (FG_NS_KERNEL).</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">Wide-character path to the target file.</Param>
+      </Parameters>
+      <Returns type="uint64_t">Tracked file handle, or 0 if the file could not be opened.</Returns>
+    </Function>
+
+    <Function name="AvisFio_OpenWriteW" callingConvention="__stdcall">
+      <Signature>AVIS_FILE_HANDLE AvisFio_OpenWriteW(const AVIS_WCHAR* wFilePath, int appendMode)</Signature>
+      <Description>Creates or opens a file for writing (truncating when appendMode is 0, or seeking to EOF when appendMode is 1) and tracks it in FG_NS_KERNEL.</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">Wide-character destination file path.</Param>
+        <Param name="appendMode" type="int" direction="in">0 = overwrite/create new; 1 = open existing and append.</Param>
+      </Parameters>
+      <Returns type="uint64_t">Tracked file handle, or 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisFio_GetSize" callingConvention="__stdcall">
+      <Signature>uint64_t AvisFio_GetSize(AVIS_FILE_HANDLE hFile)</Signature>
+      <Description>Returns the current size in bytes of an open tracked file handle.</Description>
+      <Parameters>
+        <Param name="hFile" type="uint64_t" direction="in">Handle returned by AvisFio_OpenReadW or AvisFio_OpenWriteW.</Param>
+      </Parameters>
+      <Returns type="uint64_t">File size in bytes, or 0 if invalid.</Returns>
+    </Function>
+
+    <Function name="AvisFio_ReadBytes" callingConvention="__stdcall">
+      <Signature>uint32_t AvisFio_ReadBytes(AVIS_FILE_HANDLE hFile, void* outBuf, uint32_t bytesToRead)</Signature>
+      <Description>Reads up to bytesToRead raw bytes from an open file handle into outBuf.</Description>
+      <Parameters>
+        <Param name="hFile" type="uint64_t" direction="in">Open read file handle.</Param>
+        <Param name="outBuf" type="void*" direction="out">Destination memory buffer.</Param>
+        <Param name="bytesToRead" type="uint32_t" direction="in">Number of bytes to read.</Param>
+      </Parameters>
+      <Returns type="uint32_t">Actual number of bytes read.</Returns>
+    </Function>
+
+    <Function name="AvisFio_WriteBytes" callingConvention="__stdcall">
+      <Signature>uint32_t AvisFio_WriteBytes(AVIS_FILE_HANDLE hFile, const void* inBuf, uint32_t bytesToWrite)</Signature>
+      <Description>Writes bytesToWrite raw bytes from inBuf to an open write handle and updates its tracked fileSize record.</Description>
+      <Parameters>
+        <Param name="hFile" type="uint64_t" direction="in">Open write file handle.</Param>
+        <Param name="inBuf" type="const void*" direction="in">Source byte buffer.</Param>
+        <Param name="bytesToWrite" type="uint32_t" direction="in">Number of bytes to write.</Param>
+      </Parameters>
+      <Returns type="uint32_t">Actual number of bytes written.</Returns>
+    </Function>
+
+    <Function name="AvisFio_Close" callingConvention="__stdcall">
+      <Signature>int AvisFio_Close(AVIS_FILE_HANDLE hFile)</Signature>
+      <Description>Removes the file handle from avis_tracker (FG_NS_KERNEL) and closes the underlying OS file handle.</Description>
+      <Parameters>
+        <Param name="hFile" type="uint64_t" direction="in">Open tracked file handle.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisFio_ReadAllUtf8W" callingConvention="__stdcall">
+      <Signature>char* AvisFio_ReadAllUtf8W(const AVIS_WCHAR* wFilePath, uint32_t* outBytes)</Signature>
+      <Description>Allocates a null-terminated heap buffer containing the entire UTF-8 contents of wFilePath. Caller must free with AvisFio_FreeBuffer.</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">Wide-character source file path.</Param>
+        <Param name="outBytes" type="uint32_t*" direction="out">Optional pointer receiving total byte length read (excluding null terminator).</Param>
+      </Parameters>
+      <Returns type="char*">Pointer to heap-allocated UTF-8 buffer, or NULL on error.</Returns>
+    </Function>
+
+    <Function name="AvisFio_FreeBuffer" callingConvention="__stdcall">
+      <Signature>void AvisFio_FreeBuffer(void* ptr)</Signature>
+      <Description>Releases a heap buffer allocated by AvisFio_ReadAllUtf8W.</Description>
+      <Parameters>
+        <Param name="ptr" type="void*" direction="in">Buffer pointer returned by AvisFio_ReadAllUtf8W.</Param>
+      </Parameters>
+      <Returns type="void">None.</Returns>
+    </Function>
+
+    <Function name="AvisFio_ReadAllWideW" callingConvention="__stdcall">
+      <Signature>int AvisFio_ReadAllWideW(const AVIS_WCHAR* wFilePath, AVIS_WCHAR* outWideBuf, int maxChars)</Signature>
+      <Description>Reads a UTF-8 file and converts its full contents directly into a wide-character buffer.</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">Source file path.</Param>
+        <Param name="outWideBuf" type="AVIS_WCHAR*" direction="out">Destination UTF-16 buffer.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum wide character capacity of outWideBuf.</Param>
+      </Parameters>
+      <Returns type="int">Number of wide characters written (excluding null terminator), or 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisFio_WriteAllUtf8W" callingConvention="__stdcall">
+      <Signature>int AvisFio_WriteAllUtf8W(const AVIS_WCHAR* wFilePath, const char* utf8Data, uint32_t byteLen)</Signature>
+      <Description>Writes a UTF-8 byte buffer to wFilePath in a single call (pass byteLen = 0 to auto-measure a null-terminated string).</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">Destination file path.</Param>
+        <Param name="utf8Data" type="const char*" direction="in">UTF-8 byte buffer to write.</Param>
+        <Param name="byteLen" type="uint32_t" direction="in">Exact byte count, or 0 for null-terminated length.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisFio_WriteAllWideW" callingConvention="__stdcall">
+      <Signature>int AvisFio_WriteAllWideW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wText)</Signature>
+      <Description>Converts a wide-character string to UTF-8 and writes it to wFilePath.</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">Destination file path.</Param>
+        <Param name="wText" type="const AVIS_WCHAR*" direction="in">Null-terminated wide string to save.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisFio_FileExistsW" callingConvention="__stdcall">
+      <Signature>int AvisFio_FileExistsW(const AVIS_WCHAR* wFilePath)</Signature>
+      <Description>Checks whether wFilePath exists on disk and is a regular file (not a directory).</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">File path to check.</Param>
+      </Parameters>
+      <Returns type="int">1 if the file exists; 0 otherwise.</Returns>
+    </Function>
+
+    <Function name="AvisFio_DeleteFileW" callingConvention="__stdcall">
+      <Signature>int AvisFio_DeleteFileW(const AVIS_WCHAR* wFilePath)</Signature>
+      <Description>Deletes a file from disk.</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">File path to remove.</Param>
+      </Parameters>
+      <Returns type="int">1 if deleted; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisFio_GetTrackedRecord" callingConvention="__stdcall">
+      <Signature>int AvisFio_GetTrackedRecord(AVIS_FILE_HANDLE hFile, AVIS_FIO_RECORD* outRec)</Signature>
+      <Description>Copies the active AVIS_FIO_RECORD metadata for hFile out of avis_tracker (FG_NS_KERNEL).</Description>
+      <Parameters>
+        <Param name="hFile" type="uint64_t" direction="in">Open tracked file handle.</Param>
+        <Param name="outRec" type="AVIS_FIO_RECORD*" direction="out">544-byte buffer receiving the file metadata record.</Param>
+      </Parameters>
+      <Returns type="int">1 if the record exists; 0 otherwise.</Returns>
+    </Function>
+  </Exports>
+
+  <AvisScriptExample>
+    <Description>Complete .avis script writing, reading, checking, and appending files via avis_fio.dll.</Description>
+    <Code><![CDATA[
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_root.dll"
+load_dll "ext\avis_tracker.dll"
+load_dll "ext\avis_fio.dll"
+
+// 1. Write a UTF-16 string directly to a UTF-8 file
+AvisFio_WriteAllWideW("logs\session.txt", "AVIS Runtime Initialized")
+
+// 2. Append additional lines using a tracked write handle
+hLog = AvisFio_OpenWriteW("logs\session.txt", 1)
+AvisFio_WriteBytes(hLog, "\r\nModule Chain Verified\r\n", 25)
+AvisFio_Close(hLog)
+
+// 3. Verify existence and read full contents back into a wide buffer
+if (AvisFio_FileExistsW("logs\session.txt")) {
+    textBuf = alloc(8192)
+    charsRead = AvisFio_ReadAllWideW("logs\session.txt", textBuf, 4096)
+}
+    ]]></Code>
+  </AvisScriptExample>
+</AvisDllReference>

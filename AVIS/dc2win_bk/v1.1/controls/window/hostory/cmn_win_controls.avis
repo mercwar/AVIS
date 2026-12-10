@@ -1,0 +1,9 @@
+<?php
+// controls\window\cmn_win_controls.avis
+return new class {
+    public function createControl($u32, $k32, callable $toWide, int $parentHwnd, int $hInst, int $hFont, string $v11Root, array $spec, string $defaultMode = 'ocx') {
+        $ctrl = require __DIR__ . '\\..\\ocx\\win_control.avis';
+        $ctrl->create($u32, $k32, $toWide, $parentHwnd, $hInst, $hFont, $spec);
+        return $ctrl;
+    }
+};

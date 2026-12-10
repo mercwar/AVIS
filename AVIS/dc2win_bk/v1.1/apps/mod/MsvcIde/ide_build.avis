@@ -1,0 +1,175 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\apps\mod\MsvcIde\ide_build.avis
+if (!class_exists('AvisIdeBuild', false)) {
+    class AvisIdeBuild {
+        private $ffi;
+
+        public function __construct($ffi) {
+            $this->ffi = $ffi;
+        }
+
+        public function execCmd(string $cmd): string {
+            if ($this->ffi->dos !== null) {
+                $buf = $this->ffi->dos->new("uint16_t[16384]");
+                $this->ffi->dos->AvisDos_ExecCmdW($this->ffi->wide($this->ffi->dos, $cmd), $buf, 16384);
+                return $this->ffi->utf8($buf);
+            }
+            return (string)shell_exec($cmd);
+        }
+
+        public function execBatch(string $batPath, string $args = ''): string {
+            if ($this->ffi->dos !== null) {
+                $buf = $this->ffi->dos->new("uint16_t[16384]");
+                $this->ffi->dos->AvisDos_ExecBatchFileW(
+                    $this->ffi->wide($this->ffi->dos, $batPath),
+                    $this->ffi->wide($this->ffi->dos, $args),
+                    $buf,
+                    16384
+                );
+                return $this->ffi->utf8($buf);
+            }
+            return (string)shell_exec("\"{$batPath}\" {$args} 2>&1");
+        }
+
+        public function findVcVars64(): string {
+            foreach (['2022', '2019'] as $yr) {
+                foreach (['Community', 'Professional', 'Enterprise', 'BuildTools'] as $ed) {
+                    foreach (['Program Files', 'Program Files (x86)'] as $pf) {
+                        $p = "C:\\{$pf}\\Microsoft Visual Studio\\{$yr}\\{$ed}\\VC\\Auxiliary\\Build\\vcvars64.bat";
+                        if (file_exists($p)) return $p;
+                    }
+                }
+            }
+            return '';
+        }
+
+        public function buildTarget(string $targetPath, int $modeIdx, string $v11Root, string $outDir): array {
+            $srcDir = dirname($targetPath);
+            $base   = pathinfo($targetPath, PATHINFO_FILENAME);
+            $ext    = strtolower(pathinfo($targetPath, PATHINFO_EXTENSION));
+
+            if ($modeIdx === 3 || $ext === 'bat') {
+                return ['mode' => 'BATCH', 'out' => $targetPath, 'ok' => true, 'log' => $this->execBatch($targetPath)];
+            }
+
+            if ($modeIdx === 2 || ($ext === 'avis' && $modeIdx !== 4)) {
+                $outBin = $srcDir . '\\' . $base . '.bin';
+                @unlink($outBin);
+                $cmd = "rundll32.exe \"{$v11Root}\\ext\\avis.dll\",Avis_Entry -c \"{$targetPath}\" -o \"{$outBin}\" nopause";
+                $log = $this->execCmd($cmd);
+                $ok  = file_exists($outBin);
+                return ['mode' => 'AVIS_BIN', 'out' => $outBin, 'ok' => $ok, 'log' => $log !== '' ? $log : ($ok ? "[OK] Built {$outBin}" : "[ERR] Failed {$outBin}")];
+            }
+
+            if ($modeIdx === 4 && $this->ffi->dos !== null) {
+                $outExe = $outDir . '\\' . $base . '.exe';
+                $rc     = (int)$this->ffi->dos->AvisDos_CompileScriptToExeW(
+                    $this->ffi->wide($this->ffi->dos, $targetPath),
+                    $this->ffi->wide($this->ffi->dos, $outExe),
+                    $this->ffi->wide($this->ffi->dos, '')
+                );
+                $ok = file_exists($outExe);
+                return ['mode' => 'PACK_EXE', 'out' => $outExe, 'ok' => $ok, 'log' => $ok ? "[OK] Packaged {$outExe}" : "[WARN] rc={$rc}"];
+            }
+
+            $vcvars = $this->findVcVars64();
+            if ($vcvars === '') {
+                return ['mode' => 'MSVC', 'out' => '', 'ok' => false, 'log' => '[ERR] vcvars64.bat not found.'];
+            }
+
+            $macro   = '/D' . strtoupper($base) . '_EXPORTS';
+            $defFile = $srcDir . '\\' . $base . '.def';
+            $defFlag = file_exists($defFile) ? "/DEF:\"{$defFile}\"" : '';
+            $libs    = 'kernel32.lib user32.lib gdi32.lib advapi32.lib shell32.lib ole32.lib winhttp.lib ws2_32.lib xmllite.lib';
+
+            if ($modeIdx === 1) {
+                $outFile = $outDir . '\\' . $base . '.exe';
+                $modeTag = 'MSVC_EXE';
+                $clCmd   = "cl.exe /nologo /O2 /W3 /UTF-8 /I\"{$srcDir}\" /I\"{$outDir}\" \"{$targetPath}\" /Fe:\"{$outFile}\" /Fo:\"{$srcDir}\\{$base}.obj\" /link {$libs}";
+            } else {
+                $outFile = $outDir . '\\' . $base . '.dll';
+                $modeTag = 'MSVC_DLL';
+                $clCmd   = "cl.exe /nologo /LD /O2 /W3 /UTF-8 {$macro} /I\"{$srcDir}\" /I\"{$outDir}\" \"{$targetPath}\" /Fe:\"{$outFile}\" /Fo:\"{$srcDir}\\{$base}.obj\" /link {$defFlag} {$libs}";
+            }
+
+            $log = $this->execCmd("call \"{$vcvars}\" >nul && {$clCmd} 2>&1");
+            return ['mode' => $modeTag, 'out' => $outFile, 'ok' => file_exists($outFile), 'log' => $log];
+        }
+
+        public function runTarget(string $targetPath, string $v11Root): string {
+            $ext = strtolower(pathinfo($targetPath, PATHINFO_EXTENSION));
+            if ($ext === 'bat') {
+                return $this->execBatch($targetPath);
+            }
+            if ($ext === 'avis') {
+                if ($this->ffi->con !== null) {
+                    $rc = (int)$this->ffi->con->DC_Execute('run', dirname($targetPath), pathinfo($targetPath, PATHINFO_FILENAME), 'avis');
+                    return "DC_Execute(run, {$targetPath}) -> rc={$rc}";
+                }
+                pclose(popen("start \"\" rundll32.exe \"{$v11Root}\\ext\\avis.dll\",Avis_Entry \"{$targetPath}\"", "r"));
+                return "Launched {$targetPath}";
+            }
+            $exe = ($ext === 'exe') ? $targetPath : ($v11Root . '\\ext\\' . pathinfo($targetPath, PATHINFO_FILENAME) . '.exe');
+            if (file_exists($exe)) {
+                pclose(popen("start \"\" \"{$exe}\"", "r"));
+                return "Started {$exe}";
+            }
+            return "Target is a DLL or not built yet ({$exe}).";
+        }
+
+        public function registerExplorerMenus(string $v11Root): array {
+            if ($this->ffi->dos === null) return ['[ERR] avis_dos.dll not loaded.'];
+            $avisDll = $v11Root . '\\ext\\avis.dll';
+            $ideApp  = $v11Root . '\\apps\\MsvcIde.avis';
+            $cmdRun  = "rundll32.exe \"{$avisDll}\",Avis_Entry \"%1\"";
+            $cmdEdit = "rundll32.exe \"{$avisDll}\",Avis_Entry \"{$ideApp}\" \"%1\"";
+
+            $r1 = (int)$this->ffi->dos->AvisDos_RegisterFileAssocW(
+                $this->ffi->wide($this->ffi->dos, '.avis'),
+                $this->ffi->wide($this->ffi->dos, 'AVIS.Script.1'),
+                $this->ffi->wide($this->ffi->dos, 'AVIS v1.1 Executable Script'),
+                $this->ffi->wide($this->ffi->dos, $cmdRun),
+                $this->ffi->wide($this->ffi->dos, $avisDll . ',0')
+            );
+            $r2 = (int)$this->ffi->dos->AvisDos_RegWriteStrW(
+                0x80000001,
+                $this->ffi->wide($this->ffi->dos, 'Software\\Classes\\*\\shell\\OpenWithAvisIde'),
+                $this->ffi->wide($this->ffi->dos, ''),
+                $this->ffi->wide($this->ffi->dos, 'Open in AVIS Code Studio')
+            );
+            $r3 = (int)$this->ffi->dos->AvisDos_RegWriteStrW(
+                0x80000001,
+                $this->ffi->wide($this->ffi->dos, 'Software\\Classes\\*\\shell\\OpenWithAvisIde\\command'),
+                $this->ffi->wide($this->ffi->dos, ''),
+                $this->ffi->wide($this->ffi->dos, $cmdEdit)
+            );
+            $r4 = (int)$this->ffi->dos->AvisDos_RegisterUriProtocolW(
+                $this->ffi->wide($this->ffi->dos, 'avis'),
+                $this->ffi->wide($this->ffi->dos, 'AVIS v1.1 Desktop Protocol'),
+                $this->ffi->wide($this->ffi->dos, $cmdRun)
+            );
+            return [
+                "File Assoc (.avis) -> rc={$r1}",
+                "Explorer Context Menu (*\\shell\\OpenWithAvisIde) -> rc={$r2}/{$r3}",
+                "URI Protocol (avis://) -> rc={$r4}",
+            ];
+        }
+
+        public function fetchUrl(string $url): array {
+            if ($this->ffi->ws2 === null) return ['rc' => -1, 'body' => ''];
+            $wOut = $this->ffi->ws2->new("uint16_t[32768]");
+            $rc   = (int)$this->ffi->ws2->AvisWs2_FetchToWideW(
+                $this->ffi->wide($this->ffi->ws2, $url),
+                $this->ffi->wide($this->ffi->ws2, 'AVIS-Code-Studio/1.1'),
+                $wOut,
+                32768
+            );
+            return ['rc' => $rc, 'body' => $this->ffi->utf8($wOut)];
+        }
+    }
+}
+return new class {
+    public function create($ffi) {
+        return new AvisIdeBuild($ffi);
+    }
+};

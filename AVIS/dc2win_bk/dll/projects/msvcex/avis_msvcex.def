@@ -1,0 +1,10 @@
+LIBRARY avis_msvcex
+EXPORTS
+    AvisMsvcEx_IsReady
+    AvisMsvcEx_LaunchTargetW
+    AvisMsvcEx_AttachPid
+    AvisMsvcEx_StopTarget
+    AvisMsvcEx_IsRunning
+    AvisMsvcEx_GetLastExitCode
+    AvisMsvcEx_ReadDebugLogW
+    AvisMsvcEx_ClearDebugLog

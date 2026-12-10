@@ -1,0 +1,25 @@
+LIBRARY avis_tracker
+EXPORTS
+    MW_WINS DATA
+    MW_GDI  DATA
+    MW_KERN DATA
+    MW_MODS DATA
+    MW_REG  DATA
+    MW_IDS  DATA
+    InitTrackerEngine
+    ShutdownTrackerEngine
+    AvisTrack_IsRootLinked
+    _FG_LetEx
+    _FG_GetEx
+    _FG_SetEx
+    _FG_DelEx
+    _FG_Let
+    _FG_Get
+    _FG_Set
+    AvisTrack_RegisterTab
+    AvisTrack_FindOpenFileW
+    AvisTrack_GetTabByIndex
+    AvisTrack_GetTabEditorHwnd
+    AvisTrack_SetTabDirty
+    AvisTrack_CloseTab
+    AvisTrack_GetTabCount

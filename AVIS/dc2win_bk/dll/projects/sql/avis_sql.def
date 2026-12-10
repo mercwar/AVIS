@@ -1,0 +1,20 @@
+LIBRARY avis_sql
+EXPORTS
+    AvisSql_OpenW
+    AvisSql_CreateDbW
+    AvisSql_ExecW
+    AvisSql_QueryWideW
+    AvisSql_QueryJsonW
+    AvisSql_LastErrorW
+    AvisSql_Close
+    AvisSql_OpenWorkspaceW
+    AvisSql_SwitchWorkspaceW
+    AvisSql_CloseWorkspaceW
+    AvisSql_ListWorkspacesW
+    AvisSql_BeginTrans
+    AvisSql_CommitTrans
+    AvisSql_RollbackTrans
+    AvisSql_TableExistsW
+    AvisSql_ListTablesW
+    AvisSql_RowCountW
+    AvisSql_CompactDbW

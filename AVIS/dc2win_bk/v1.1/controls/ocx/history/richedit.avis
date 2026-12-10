@@ -1,0 +1,140 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\ocx\richedit.avis
+return new class {
+    public int $hwnd = 0;
+    public int $id   = 0;
+    public array $spec = [];
+
+    private $rich   = null;
+    private $u32    = null;
+    private $toWide = null;
+
+    private function bootFfi(): void {
+        $extDir = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\ext';
+        if (!isset($GLOBALS['__avis_rich_dll']) && file_exists($extDir . '\\avis_rich.dll')) {
+            $GLOBALS['__avis_rich_dll'] = FFI::cdef("
+                int       AvisRich_IsReady(void);
+                uintptr_t AvisRich_CreateW(uintptr_t parentHwnd, int controlId, int x, int y, int width, int height, const uint16_t* wLexerName);
+                int       AvisRich_SetLexerW(uintptr_t hSci, const uint16_t* wLexerName);
+                int       AvisRich_ApplyDarkTheme(uintptr_t hSci, int fontSizePt, int showLineNumbers);
+                int       AvisRich_SetTextW(uintptr_t hSci, const uint16_t* wText);
+                int       AvisRich_AppendTextW(uintptr_t hSci, const uint16_t* wText);
+                int       AvisRich_GetTextW(uintptr_t hSci, uint16_t* outBuf, int maxChars);
+                int       AvisRich_Clear(uintptr_t hSci);
+                int       AvisRich_SetReadOnly(uintptr_t hSci, int readOnly);
+                int       AvisRich_Resize(uintptr_t hSci, int x, int y, int width, int height);
+            ", $extDir . '\\avis_rich.dll');
+        }
+        if (!isset($GLOBALS['__avis_rich_u32'])) {
+            $GLOBALS['__avis_rich_u32'] = FFI::cdef("
+                int WideCharToMultiByte(uint32_t CodePage, uint32_t dwFlags, const uint16_t* lpWideCharStr, int cchWideChar, char* lpMultiByteStr, int cbMultiByte, const char* lpDefaultChar, int* lpUsedDefaultChar);
+            ", "kernel32.dll");
+        }
+        $this->rich = $GLOBALS['__avis_rich_dll'] ?? null;
+        $this->u32  = $GLOBALS['__avis_rich_u32'] ?? null;
+    }
+
+    private function wideRich(string $utf8): FFI\CData {
+        $wSrc = ($this->toWide)($utf8);
+        $len  = strlen($utf8) + 2;
+        $buf  = $this->rich->new("uint16_t[$len]");
+        FFI::memcpy($buf, $wSrc, min($len * 2, FFI::sizeof($wSrc)));
+        return $buf;
+    }
+
+    private function readWide(FFI\CData $wBuf): string {
+        $bytes = (int)$this->u32->WideCharToMultiByte(65001, 0, $wBuf, -1, null, 0, null, null);
+        if ($bytes <= 1) return '';
+        $cBuf = $this->u32->new("char[$bytes]");
+        $this->u32->WideCharToMultiByte(65001, 0, $wBuf, -1, $cBuf, $bytes, null, null);
+        return FFI::string($cBuf, $bytes - 1);
+    }
+
+    public function create($u32, $k32, callable $toWide, int $parentHwnd, int $hInst, int $hFont, array $spec): int {
+        $this->bootFfi();
+        $this->toWide = $toWide;
+        $this->spec   = $spec;
+        $this->id     = (int)($spec['id'] ?? 2002);
+
+        if ($this->rich === null || (int)$this->rich->AvisRich_IsReady() === 0) {
+            return 0;
+        }
+
+        $x     = (int)($spec['x'] ?? 0);
+        $y     = (int)($spec['y'] ?? 0);
+        $w     = (int)($spec['w'] ?? 600);
+        $h     = (int)($spec['h'] ?? 400);
+        $lexer = (string)($spec['lexer'] ?? 'cpp');
+
+        $this->hwnd = (int)$this->rich->AvisRich_CreateW($parentHwnd, $this->id, $x, $y, $w, $h, $this->wideRich($lexer));
+        if ($this->hwnd === 0) return 0;
+
+        $fontPt   = (int)($spec['font_size'] ?? 10);
+        $lineNums = array_key_exists('line_numbers', $spec) ? (int)!empty($spec['line_numbers']) : 1;
+        $this->rich->AvisRich_ApplyDarkTheme($this->hwnd, $fontPt, $lineNums);
+
+        if (!empty($spec['readonly'])) {
+            $this->rich->AvisRich_SetReadOnly($this->hwnd, 1);
+        }
+        if (isset($spec['text']) && $spec['text'] !== '') {
+            $this->setValue((string)$spec['text']);
+        }
+        return $this->hwnd;
+    }
+
+    public function setValue(string $text): void {
+        if ($this->hwnd === 0 || $this->rich === null) return;
+        $ro = !empty($this->spec['readonly']);
+        if ($ro) $this->rich->AvisRich_SetReadOnly($this->hwnd, 0);
+        $this->rich->AvisRich_SetTextW($this->hwnd, $this->wideRich($text));
+        if ($ro) $this->rich->AvisRich_SetReadOnly($this->hwnd, 1);
+    }
+
+    public function appendText(string $text): void {
+        if ($this->hwnd === 0 || $this->rich === null) return;
+        $ro = !empty($this->spec['readonly']);
+        if ($ro) $this->rich->AvisRich_SetReadOnly($this->hwnd, 0);
+        $this->rich->AvisRich_AppendTextW($this->hwnd, $this->wideRich($text));
+        if ($ro) $this->rich->AvisRich_SetReadOnly($this->hwnd, 1);
+    }
+
+    public function getValue(): string {
+        if ($this->hwnd === 0 || $this->rich === null) return '';
+        $buf = $this->rich->new("uint16_t[65536]");
+        $rc  = (int)$this->rich->AvisRich_GetTextW($this->hwnd, $buf, 65536);
+        return $rc > 0 ? $this->readWide($buf) : '';
+    }
+
+    public function invoke(string $method, array $args = []) {
+        if ($this->hwnd === 0 || $this->rich === null) return null;
+        $m = strtolower(trim($method));
+        if ($m === 'set_lexer' && !empty($args['lexer'])) {
+            return (int)$this->rich->AvisRich_SetLexerW($this->hwnd, $this->wideRich((string)$args['lexer']));
+        }
+        if ($m === 'append' && isset($args['text'])) {
+            $this->appendText((string)$args['text']);
+            return true;
+        }
+        if ($m === 'clear') {
+            $ro = !empty($this->spec['readonly']);
+            if ($ro) $this->rich->AvisRich_SetReadOnly($this->hwnd, 0);
+            $this->rich->AvisRich_Clear($this->hwnd);
+            if ($ro) $this->rich->AvisRich_SetReadOnly($this->hwnd, 1);
+            return true;
+        }
+        return null;
+    }
+
+    public function resize($u32, int $x, int $y, int $w, int $h): void {
+        if ($this->hwnd !== 0 && $this->rich !== null) {
+            $this->rich->AvisRich_Resize($this->hwnd, $x, $y, $w, $h);
+        }
+    }
+
+    public function destroy($u32, $k32): void {
+        if ($this->hwnd !== 0) {
+            $u32->DestroyWindow($this->hwnd);
+            $this->hwnd = 0;
+        }
+    }
+};

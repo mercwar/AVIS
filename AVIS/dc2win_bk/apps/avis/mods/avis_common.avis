@@ -1,0 +1,41 @@
+; ============================================================================
+; avis_common.avis — Base Win32 Includes, Constants & Window Helpers
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "gdi32.dll"
+
+SetProcessDPIAware()
+
+let AVIS_HINST      = GetModuleHandleW(0)
+
+let MSG_SIZE        = 5
+let MSG_COMMAND     = 273
+let MSG_DESTROY     = 2
+let SIZE_MINIMIZED  = 1
+let EX_CLIENTEDGE   = 512
+
+proc Avis_RegisterClass(className, wndProcFn, bgBrushVal)
+    struct wc = WNDCLASSEXW
+    wc.cbSize        = sizeof(WNDCLASSEXW)
+    wc.style         = CS_HREDRAW | CS_VREDRAW
+    wc.lpfnWndProc   = wndProcFn
+    wc.hInstance     = AVIS_HINST
+    wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+    wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+    wc.hbrBackground = bgBrushVal
+    wc.lpszClassName = className
+    return RegisterClassExW(&wc)
+endproc
+
+proc Avis_GetSizeWidth(sizeLParam)
+    let h = MulDiv(sizeLParam, 1, 65536)
+    let negH = MulDiv(h, -65536, 1)
+    return sizeLParam + negH
+endproc
+
+proc Avis_GetSizeHeight(sizeLParam)
+    return MulDiv(sizeLParam, 1, 65536)
+endproc

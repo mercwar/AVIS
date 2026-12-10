@@ -1,0 +1,83 @@
+#include <windows.h>
+
+#define IDR_VB_STUDIO_MENU 101
+
+IDR_VB_STUDIO_MENU MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&New RAD Project (Form + C)...\tCtrl+Shift+N", 1001
+        MENUITEM "New &DLL Project...",                          1002
+        MENUITEM "&Open File...\tCtrl+O",                        1003
+        MENUITEM "&Save Active\tCtrl+S",                         1004
+        MENUITEM "&Close Active Window\tCtrl+F4",                1005
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit\tAlt+F4",                                1006
+    END
+    POPUP "&Edit"
+    BEGIN
+        MENUITEM "&Undo\tCtrl+Z",                                2001
+        MENUITEM "&Redo\tCtrl+Y",                                2002
+        MENUITEM SEPARATOR
+        MENUITEM "Cu&t\tCtrl+X",                                 2003
+        MENUITEM "&Copy\tCtrl+C",                                2004
+        MENUITEM "&Paste\tCtrl+V",                               2005
+        MENUITEM "Select &All\tCtrl+A",                          2006
+    END
+    POPUP "&View"
+    BEGIN
+        MENUITEM "&Project Explorer",                            3001
+        MENUITEM "&VB Toolbox",                                  3002
+        MENUITEM "&Properties && Toolchain",                     3003
+        MENUITEM "&Output && Diagnostics",                       3004
+        MENUITEM SEPARATOR
+        MENUITEM "&Float / Dock Workspace Panels",               3006
+    END
+    POPUP "F&orm"
+    BEGIN
+        MENUITEM "Add &CommandButton",                           3501
+        MENUITEM "Add &TextBox",                                 3502
+        MENUITEM "Add &Label",                                   3503
+        MENUITEM "Add &ListBox",                                 3504
+        MENUITEM "Add &CheckBox",                                3505
+        MENUITEM SEPARATOR
+        MENUITEM "&Generate C Code from form.json",              3510
+    END
+    POPUP "&Project"
+    BEGIN
+        MENUITEM "Edit &form.json",                              4001
+        MENUITEM "Edit &events.c",                               4002
+        MENUITEM "Edit .&avisproj Manifest",                     4003
+        MENUITEM "Edit studio.&ini",                             4004
+        MENUITEM "Edit toolbox.&csv",                            4005
+        MENUITEM "&Refresh Project Explorer",                    4006
+    END
+    POPUP "&Build"
+    BEGIN
+        MENUITEM "Compile .&rc Resource",                        5001
+        MENUITEM "&Build Project (Incremental)\tF7",             5003
+        MENUITEM "&Rebuild All",                                 5004
+        MENUITEM "C&lean Build Folder",                          5005
+    END
+    POPUP "&Debug"
+    BEGIN
+        MENUITEM "&Start Debugging\tF5",                         6001
+        MENUITEM "Start &Without Debugging\tCtrl+F5",            6002
+        MENUITEM "S&top Target\tShift+F5",                       6004
+    END
+    POPUP "&Tools"
+    BEGIN
+        MENUITEM "&Init MSVC x64 Environment",                   7001
+        MENUITEM "&Sign Binary (Cyborg)",                        7002
+        MENUITEM "Save &Registry Session Cookie",                7003
+        MENUITEM "Edit &rad_engine.php",                         7004
+    END
+    POPUP "&Window"
+    BEGIN
+        MENUITEM "&Cascade",                                     8001
+        MENUITEM "Tile &Horizontal",                             8002
+        MENUITEM "Tile &Vertical",                               8003
+        MENUITEM "&Arrange Icons",                               8004
+        MENUITEM "Close &All Windows",                           8005
+    END
+END

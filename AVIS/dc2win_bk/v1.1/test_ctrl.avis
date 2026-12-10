@@ -1,0 +1,41 @@
+<?php
+// Reusable OCX-style control module (compile via: -c "test_ctrl.avis" -o "test_ctrl.bin")
+return new class {
+    public int $hwnd = 0;
+    public int $id   = 0;
+    private int $clicks = 0;
+
+    public function mount($u32, $k32, $toWide, int $parentHwnd, int $x, int $y, int $w, int $h, int $id, string $label = 'AVIS .bin Control'): int {
+        $this->id = $id;
+        $hInst = $k32->GetModuleHandleW(null);
+
+        // WS_CHILD (0x40000000) | WS_VISIBLE (0x10000000) | BS_PUSHBUTTON (0x0) = 0x50000000
+        $this->hwnd = (int)$u32->CreateWindowExW(
+            0,
+            $toWide('BUTTON'),
+            $toWide($label),
+            0x50000000,
+            $x, $y, $w, $h,
+            $parentHwnd,
+            $id,
+            $hInst,
+            null
+        );
+
+        return $this->hwnd;
+    }
+
+    public function onCommand($u32, $toWide, int $notifyCode): void {
+        if ($notifyCode === 0 && $this->hwnd !== 0) { // BN_CLICKED = 0
+            $this->clicks++;
+            $newText = "Clicked {$this->clicks}x (.bin OCX Active)";
+            $u32->SetWindowTextW($this->hwnd, $toWide($newText));
+            $u32->MessageBoxW(
+                0,
+                $toWide("Mounted .bin control (ID {$this->id}) handled click #{$this->clicks}!"),
+                $toWide("AVIS .bin Control Event"),
+                64
+            );
+        }
+    }
+};

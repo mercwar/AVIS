@@ -1,0 +1,118 @@
+; ============================================================================
+; test_tree_dir.avis — In-Process avis_php.dll -> AvisTree_LoadSpecW Test
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "ext\avis_root.dll"
+include "ext\avis_tracker.dll"
+include "ext\avis_php.dll"
+include "ext\avis_tree.dll"
+
+SetProcessDPIAware()
+
+let hInst       = GetModuleHandleW(0)
+let APP_CLASS   = "AvisTreeDirTestWnd"
+let APP_TITLE   = "AvisPhp -> AvisTree_LoadSpecW Test"
+
+let MSG_SIZE    = 5
+let MSG_DESTROY = 2
+let IDC_TREE    = 1401
+
+_FG_LetEx(0, 100, 1024)
+let pRootW      = _FG_GetEx(0, 100)
+
+_FG_LetEx(0, 101, 1024)
+let pPhpScriptW = _FG_GetEx(0, 101)
+
+_FG_LetEx(0, 102, 1024)
+let pIniPathW   = _FG_GetEx(0, 102)
+
+_FG_LetEx(0, 103, 1024)
+let pSessPathW  = _FG_GetEx(0, 103)
+
+_FG_LetEx(0, 105, 65536)
+let pSpecW      = _FG_GetEx(0, 105)
+
+proc GetWidth(lParam)
+    let h    = MulDiv(lParam, 1, 65536)
+    let negH = MulDiv(h, -65536, 1)
+    return lParam + negH
+endproc
+
+proc GetHeight(lParam)
+    return MulDiv(lParam, 1, 65536)
+endproc
+
+proc LoadPhpTreeSpec(hwndMain, hTree)
+    RtlZeroMemory(pRootW, 1024)
+    AvisRoot_GetRootDirW(pRootW, 500)
+
+    RtlZeroMemory(pIniPathW, 1024)
+    AvisRoot_MakePathW(pRootW, "apps\\avis\\avis.ini", pIniPathW, 500)
+
+    RtlZeroMemory(pSessPathW, 1024)
+    AvisRoot_MakePathW(pRootW, "apps\\avis\\workspace\\.php_session.dat", pSessPathW, 500)
+
+    RtlZeroMemory(pPhpScriptW, 1024)
+    AvisRoot_MakePathW(pRootW, "apps\\avis\\php\\msvc_tree.php", pPhpScriptW, 500)
+
+    AvisPhp_InitAppW(pIniPathW, pSessPathW)
+    AvisPhp_StreamClear()
+    AvisPhp_RunFileW(pPhpScriptW)
+
+    RtlZeroMemory(pSpecW, 65536)
+    AvisPhp_StreamReadW(pSpecW, 32000)
+
+    MessageBoxW(hwndMain, pSpecW, "PHP Stream Output", 0)
+
+    AvisTree_Clear(hTree)
+    AvisTree_LoadSpecW(hTree, pSpecW)
+    return 1
+endproc
+
+wndproc MainWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let hTree = AvisTree_CreateW(hwnd, IDC_TREE, 0, 0, 400, 520, 1)
+        LoadPhpTreeSpec(hwnd, hTree)
+        return 0
+    endif
+
+    if uMsg == MSG_SIZE
+        let hTv = GetDlgItem(hwnd, IDC_TREE)
+        let cw  = GetWidth(lParam)
+        let ch  = GetHeight(lParam)
+        MoveWindow(hTv, 0, 0, cw, ch, 1)
+        return 0
+    endif
+
+    if uMsg == MSG_DESTROY
+        AvisPhp_ShutdownApp()
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = MainWndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = APP_CLASS
+RegisterClassExW(&wc)
+
+let hwnd = CreateWindowExW(0, APP_CLASS, APP_TITLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 420, 560, 0, 0, hInst, 0)
+ShowWindow(hwnd, SW_SHOW)
+UpdateWindow(hwnd)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

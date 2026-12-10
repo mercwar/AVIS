@@ -1,0 +1,262 @@
+; ============================================================================
+; avis_net_mod.avis — Strict In-MDI WebView2 Toolbar Browser & Winsock2 Module
+; ============================================================================
+
+let IDM_NET_BROWSER      = 4301
+let IDM_NET_DOCS         = 4302
+let IDM_NET_PREVIEW_HTML = 4303
+let IDM_NET_WS2_FETCH    = 4304
+
+let WEBVIEW_CLASS        = "AvisWebViewMdiChild"
+let IDC_WV_BACK          = 2101
+let IDC_WV_FWD           = 2102
+let IDC_WV_RELOAD        = 2103
+let IDC_WV_URL           = 2104
+let IDC_WV_GO            = 2105
+let WV_BAR_HEIGHT        = 30
+
+_FG_LetEx(0, 1710, 1024)
+let pNetRootW            = _FG_GetEx(0, 1710)
+
+_FG_LetEx(0, 1711, 1024)
+let pNetCacheDirW        = _FG_GetEx(0, 1711)
+
+_FG_LetEx(0, 1712, 1024)
+let pNetUrlW             = _FG_GetEx(0, 1712)
+
+_FG_LetEx(0, 1713, 65536)
+let pNetBodyW            = _FG_GetEx(0, 1713)
+
+_FG_LetEx(0, 1714, 65536)
+let pNetBodyA            = _FG_GetEx(0, 1714)
+
+_FG_LetEx(0, 1715, 256)
+let pNetTabTitleW        = _FG_GetEx(0, 1715)
+
+_FG_LetEx(0, 1716, 1024)
+let pNetNavInputW        = _FG_GetEx(0, 1716)
+
+_FG_LetEx(0, 1717, 32)
+let pNetRect             = _FG_GetEx(0, 1717)
+
+proc AvisNet_Boot(hOut)
+    AvisWs2_Init()
+
+    RtlZeroMemory(pNetRootW, 1024)
+    AvisRoot_GetRootDirW(pNetRootW, 500)
+
+    RtlZeroMemory(pNetCacheDirW, 1024)
+    AvisRoot_MakePathW(pNetRootW, "apps\\avis\\workspace\\wv2_cache", pNetCacheDirW, 500)
+    AvisRoot_EnsureDirW(pNetCacheDirW)
+
+    if hOut != 0
+        SetWindowTextW(hOut, "Internet Ready: In-MDI WebView2 + Winsock2 online.")
+    endif
+    return 1
+endproc
+
+proc AvisNet_Shutdown()
+    AvisWs2_Cleanup()
+    return 1
+endproc
+
+proc AvisNet_CreateChildToolbar(hwndChild)
+    let btnStyle = WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS
+    let urlStyle = WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | 128
+
+    CreateWindowExW(0, "BUTTON", "<",      btnStyle, 2,   2, 28,  26, hwndChild, IDC_WV_BACK,   AVIS_HINST, 0)
+    CreateWindowExW(0, "BUTTON", ">",      btnStyle, 32,  2, 28,  26, hwndChild, IDC_WV_FWD,    AVIS_HINST, 0)
+    CreateWindowExW(0, "BUTTON", "Reload", btnStyle, 62,  2, 56,  26, hwndChild, IDC_WV_RELOAD, AVIS_HINST, 0)
+    CreateWindowExW(EX_CLIENTEDGE, "EDIT", "https://mercwar.com", urlStyle, 122, 2, 480, 26, hwndChild, IDC_WV_URL, AVIS_HINST, 0)
+    CreateWindowExW(0, "BUTTON", "Go",     btnStyle, 606, 2, 44,  26, hwndChild, IDC_WV_GO,     AVIS_HINST, 0)
+    return 1
+endproc
+
+proc AvisNet_LayoutChild(hwndChild, cw, ch)
+    let realW = cw
+    let realH = ch
+    if realW <= 0
+        RtlZeroMemory(pNetRect, 32)
+        GetClientRect(hwndChild, pNetRect)
+        let pRight  = pNetRect + 8
+        let pBottom = pNetRect + 12
+        RtlMoveMemory(&realW, pRight, 4)
+        RtlMoveMemory(&realH, pBottom, 4)
+    endif
+    if realW <= 0
+        return 0
+    endif
+    if realH <= 0
+        return 0
+    endif
+
+    let hUrl = GetDlgItem(hwndChild, IDC_WV_URL)
+    let hGo  = GetDlgItem(hwndChild, IDC_WV_GO)
+
+    let urlW = realW + -172
+    if urlW < 80
+        let urlW = 80
+    endif
+    let goX  = realW + -48
+
+    if hUrl > 0
+        MoveWindow(hUrl, 122, 2, urlW, 26, 1)
+    endif
+    if hGo > 0
+        MoveWindow(hGo,  goX, 2, 44,   26, 1)
+    endif
+
+    let hBr = GetPropW(hwndChild, "AVIS_HBR")
+    if hBr > 0
+        let viewH = realH + -30
+        if viewH < 20
+            let viewH = 20
+        endif
+        AvisBrowser_Resize(hBr, 0, WV_BAR_HEIGHT, realW, viewH)
+        AvisBrowser_SetVisible(hBr, 1)
+    endif
+    return 1
+endproc
+
+proc AvisNet_OpenWebViewFromBuf(hMdi, hOut)
+    if hMdi == 0
+        return 0
+    endif
+
+    let hWv = GetPropW(hMdi, "AVIS_WV_CHILD")
+    if hWv > 0
+        if IsWindow(hWv) == 0
+            RemovePropW(hMdi, "AVIS_WV_CHILD")
+            let hWv = 0
+        endif
+    endif
+
+    if hWv == 0
+        let hWv = AvisMdi_LoadChild(hMdi, WEBVIEW_CLASS, "AVIS WebView2 Browser", 8, 8, 760, 500)
+        if hWv == 0
+            let fallbackStyle = WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME
+            let hWv = CreateWindowExW(0, WEBVIEW_CLASS, "AVIS WebView2 Browser", fallbackStyle, 8, 8, 760, 500, hMdi, 50002, AVIS_HINST, 0)
+        endif
+        if hWv == 0
+            if hOut != 0
+                SetWindowTextW(hOut, "[WebView2] ERROR: Failed to create WEBVIEW_CLASS window.")
+            endif
+            return 0
+        endif
+        SetPropW(hMdi, "AVIS_WV_CHILD", hWv)
+
+        ShowWindow(hWv, SW_SHOW)
+        UpdateWindow(hWv)
+
+        ; Exact signature from avis_wv2_ui.h:
+        ; AVIS_BROWSER_HANDLE AvisBrowser_AttachW(AVIS_HANDLE parentHwnd, const AVIS_WCHAR* wInitialUrl, const AVIS_WCHAR* wUserDataDir);
+        let hBr = AvisBrowser_AttachW(hWv, pNetUrlW, pNetCacheDirW)
+        if hBr == 0
+            if hOut != 0
+                SetWindowTextW(hOut, "[WebView2] ERROR: AvisBrowser_AttachW returned 0.")
+            endif
+            return 0
+        endif
+        SetPropW(hWv, "AVIS_HBR", hBr)
+        AvisBrowser_SetVisible(hBr, 1)
+    endif
+
+    let hBrActive = GetPropW(hWv, "AVIS_HBR")
+    if hBrActive > 0
+        AvisBrowser_NavigateW(hBrActive, pNetUrlW)
+        AvisBrowser_SetVisible(hBrActive, 1)
+    endif
+
+    let hUrlBox = GetDlgItem(hWv, IDC_WV_URL)
+    if hUrlBox > 0
+        SetWindowTextW(hUrlBox, pNetUrlW)
+    endif
+
+    ShowWindow(hWv, SW_SHOW)
+    SendMessageW(hMdi, 546, hWv, 0)
+    BringWindowToTop(hWv)
+    AvisNet_LayoutChild(hWv, 0, 0)
+    UpdateWindow(hWv)
+
+    if hOut != 0
+        SetWindowTextW(hOut, pNetUrlW)
+    endif
+    return 1
+endproc
+
+proc AvisNet_OpenHome(hMdi, hOut)
+    RtlZeroMemory(pNetUrlW, 1024)
+    lstrcpyW(pNetUrlW, "https://mercwar.com")
+    return AvisNet_OpenWebViewFromBuf(hMdi, hOut)
+endproc
+
+proc AvisNet_OpenDocs(hMdi, hOut)
+    RtlZeroMemory(pNetUrlW, 1024)
+    lstrcpyW(pNetUrlW, "https://microsoft.com")
+    return AvisNet_OpenWebViewFromBuf(hMdi, hOut)
+endproc
+
+proc AvisNet_PreviewActiveInWebView(hMdi, hOut)
+    if hMdi == 0
+        return 0
+    endif
+    let hChild = SendMessageW(hMdi, WM_MDIGETACTIVE, 0, 0)
+    if hChild == 0
+        if hOut != 0
+            SetWindowTextW(hOut, "[WebView2] Open a file in the MDI editor first to preview.")
+        endif
+        return 0
+    endif
+
+    RtlZeroMemory(pIdeLabelW, 512)
+    GetWindowTextW(hChild, pIdeLabelW, 250)
+
+    RtlZeroMemory(pNetUrlW, 1024)
+    lstrcpyW(pNetUrlW, "file:///C:/Mercwar-AI/dc2win/dc2win_bk/AVIS/apps/avis/")
+    lstrcatW(pNetUrlW, pIdeLabelW)
+
+    return AvisNet_OpenWebViewFromBuf(hMdi, hOut)
+endproc
+
+proc AvisNet_Ws2FetchToNewTab(hMdi, childClass, hOut)
+    if hOut != 0
+        SetWindowTextW(hOut, "Fetching https://httpbin.org via Winsock2...")
+    endif
+
+    RtlZeroMemory(pNetUrlW, 1024)
+    lstrcpyW(pNetUrlW, "https://httpbin.org")
+
+    RtlZeroMemory(pNetBodyW, 65536)
+    let rc = AvisWs2_FetchToWideW(pNetUrlW, "AVIS-Studio-WS2/1.0", pNetBodyW, 32000)
+
+    let bodyLen = lstrlenW(pNetBodyW)
+    if bodyLen == 0
+        if hOut != 0
+            SetWindowTextW(hOut, "[WS2] Empty response or connection failed.")
+        endif
+        return 0
+    endif
+
+    RtlZeroMemory(pNetBodyA, 65536)
+    WideCharToMultiByte(65001, 0, pNetBodyW, -1, pNetBodyA, 65000, 0, 0)
+
+    RtlZeroMemory(pNetTabTitleW, 256)
+    lstrcpyW(pNetTabTitleW, "workspace\\ws2_response.txt")
+
+    let hChild = AvisMdi_LoadChild(hMdi, childClass, pNetTabTitleW, 36, 36, 640, 440)
+    if hChild == 0
+        return 0
+    endif
+
+    let hSci = GetDlgItem(hChild, AVIS_EDITOR_ID)
+    if hSci != 0
+        SendMessageA(hSci, 2181, 0, pNetBodyA)
+        SendMessageW(hMdi, 546, hChild, 0)
+        SetFocus(hSci)
+    endif
+
+    if hOut != 0
+        SetWindowTextW(hOut, "[WS2] Loaded HTTP response into MDI tab workspace\\ws2_response.txt")
+    endif
+    return rc
+endproc

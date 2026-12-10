@@ -1,0 +1,71 @@
+; ============================================================================
+; avis_v2/mods/v2_globals.avis — Control IDs, Menu IDs & Shared Buffers
+; ============================================================================
+
+let V2_CLASS       = "AvisStudioV2Frame"
+let V2_TITLE       = "AVIS Studio v2 — Modular Win32 / MSVC x64 / WebView2 IDE"
+let V2_SCAN_DIR    = "apps\\avis_v2"
+let V2_WORK_DIR    = "apps\\avis_v2\\workspace"
+let V2_TARGET_EXE  = "apps\\avis_v2\\workspace\\app.exe"
+
+; Child Control IDs
+let IDC_V2_TREE    = 1401
+let IDC_V2_SYMS    = 1402
+let IDC_V2_OUT     = 1403
+let IDC_V2_SCI     = 2001
+let IDC_V2_WVHOST  = 2002
+let IDC_V2_BACK    = 2101
+let IDC_V2_RELOAD  = 2103
+let IDC_V2_URL     = 2104
+let IDC_V2_GO      = 2105
+
+; Tree Context Commands (from avis_tree.dll)
+let CMD_TREE_OPEN  = 3101
+let CMD_TREE_NEWF  = 3102
+let CMD_TREE_NEWD  = 3103
+let CMD_TREE_REN   = 3104
+let CMD_TREE_DEL   = 3105
+let CMD_TREE_COPY  = 3106
+let CMD_TREE_REFR  = 3107
+
+; Menu Command IDs
+let IDM_V2_NEW_C   = 4001
+let IDM_V2_SAVE    = 4003
+let IDM_V2_EXIT    = 4004
+let IDM_V2_BLD_EXE = 4101
+let IDM_V2_BLD_DLL = 4102
+let IDM_V2_RUN     = 4103
+let IDM_V2_STOP    = 4104
+let IDM_V2_CODE    = 4300
+let IDM_V2_WEB     = 4301
+let IDM_V2_DOCS    = 4302
+let IDM_V2_PREVIEW = 4303
+let IDM_V2_WS2     = 4304
+
+; Shared Buffers
+_FG_LetEx(0, 2200, 1024)
+let pV2RootW       = _FG_GetEx(0, 2200)
+
+_FG_LetEx(0, 2201, 1024)
+let pV2ScanDirW    = _FG_GetEx(0, 2201)
+
+_FG_LetEx(0, 2202, 512)
+let pV2RelTagW     = _FG_GetEx(0, 2202)
+
+_FG_LetEx(0, 2203, 1024)
+let pV2OpenPathW   = _FG_GetEx(0, 2203)
+
+_FG_LetEx(0, 2204, 1024)
+let pV2CacheW      = _FG_GetEx(0, 2204)
+
+_FG_LetEx(0, 2205, 1024)
+let pV2UrlBufW     = _FG_GetEx(0, 2205)
+
+_FG_LetEx(0, 2206, 65536)
+let pV2TextBufA    = _FG_GetEx(0, 2206)
+
+_FG_LetEx(0, 2207, 65536)
+let pV2Ws2WideW    = _FG_GetEx(0, 2207)
+
+let g_hSciLib      = LoadLibraryW("C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\ext\\Scintilla.dll")
+let g_hLexLib      = LoadLibraryW("C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\ext\\Lexilla.dll")

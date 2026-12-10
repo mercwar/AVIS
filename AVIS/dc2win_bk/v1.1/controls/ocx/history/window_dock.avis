@@ -1,0 +1,53 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\ocx\window_dock.avis
+class AvisOcxWindowDock {
+    public function apply($u32, int $cw, int $ch, array $defs, array $mounted): void {
+        foreach ($defs as $cid => $cDef) {
+            $dock = strtolower(trim((string)($cDef['dock'] ?? '')));
+            if ($dock === '' || !isset($mounted[$cid])) {
+                continue;
+            }
+
+            $cx   = (int)($cDef['x'] ?? 0);
+            $cy   = (int)($cDef['y'] ?? 0);
+            $cwid = (int)($cDef['w'] ?? 100);
+            $chgt = (int)($cDef['h'] ?? 32);
+            $item = $mounted[$cid];
+
+            $newX = $cx;
+            $newY = $cy;
+            $newW = $cwid;
+            $newH = $chgt;
+
+            if ($dock === 'fill-width') {
+                $rMargin = (int)($cDef['right_margin'] ?? 16);
+                $newW    = max(60, $cw - $cx - $rMargin);
+            } elseif ($dock === 'fill-height') {
+                $bMargin = (int)($cDef['bottom_margin'] ?? 16);
+                $newH    = max(60, $ch - $cy - $bMargin);
+            } elseif ($dock === 'anchor-right' || $dock === 'anchor-top-right') {
+                $rOffset = (int)($cDef['right_offset'] ?? 16);
+                $newX    = max($cx, $cw - $cwid - $rOffset);
+            } elseif ($dock === 'anchor-bottom') {
+                $bOffset = (int)($cDef['bottom_offset'] ?? 16);
+                $newY    = max($cy, $ch - $chgt - $bOffset);
+            } elseif ($dock === 'anchor-bottom-right') {
+                $rOffset = (int)($cDef['right_offset'] ?? 16);
+                $bOffset = (int)($cDef['bottom_offset'] ?? 16);
+                $newX    = max($cx, $cw - $cwid - $rOffset);
+                $newY    = max($cy, $ch - $chgt - $bOffset);
+            } elseif ($dock === 'fill-client') {
+                $rMargin = (int)($cDef['right_margin'] ?? 16);
+                $bMargin = (int)($cDef['bottom_margin'] ?? 16);
+                $newW    = max(100, $cw - $cx - $rMargin);
+                $newH    = max(80, $ch - $cy - $bMargin);
+            }
+
+            if (is_object($item) && method_exists($item, 'resize')) {
+                $item->resize($u32, $newX, $newY, $newW, $newH);
+            } elseif (is_int($item) && $item !== 0) {
+                $u32->SetWindowPos($item, 0, $newX, $newY, $newW, $newH, 0x0004);
+            }
+        }
+    }
+}

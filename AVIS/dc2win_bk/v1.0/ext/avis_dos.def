@@ -1,0 +1,14 @@
+LIBRARY avis_dos
+EXPORTS
+    AvisDos_RegWriteStrW
+    AvisDos_RegWriteDwordW
+    AvisDos_RegReadStrW
+    AvisDos_RegDeleteKeyW
+    AvisDos_RegisterFileAssocW
+    AvisDos_RegisterUriProtocolW
+    AvisDos_RegisterStartupAppW
+    AvisDos_ExecCmdW
+    AvisDos_ExecBatchFileW
+    AvisDos_SetEnvW
+    AvisDos_GetEnvW
+    AvisDos_CompileScriptToExeW

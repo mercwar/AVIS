@@ -1,0 +1,165 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><title>Module 10 - avis_console.dll</title><style>body{background:#11161d;color:#e6edf3;font-family:Segoe UI,Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5;margin:0;padding:18px}h1{color:#58a6ff;font-size:20px;margin:0 0 6px 0;border-bottom:1px solid #30363d;padding-bottom:8px}h2{color:#79c0ff;font-size:17px;margin:22px 0 8px 0}h3{color:#8b949e;font-size:13px;text-transform:uppercase;margin:16px 0 6px 0}.badge{display:inline-block;background:#1f2937;color:#58a6ff;border:1px solid #388bfd;padding:2px 8px;font-family:Consolas,monospace;font-size:12px;margin-bottom:10px}.box{background:#161b22;border:1px solid #30363d;padding:12px 14px;margin-bottom:14px}.meta{font-family:Consolas,monospace;font-size:12px;color:#c9d1d9;margin:4px 0}.dep{display:inline-block;background:#1f242c;border:1px solid #30363d;color:#3fb950;font-family:Consolas,monospace;font-size:12px;padding:2px 7px;margin:2px 4px 2px 0}table{width:100%;border-collapse:collapse;margin:6px 0 12px 0;font-size:13px}th,td{border:1px solid #30363d;padding:7px 9px;text-align:left;vertical-align:top}th{background:#1f242c;color:#8b949e}.mono{font-family:Consolas,monospace;color:#ffa657}.type{font-family:Consolas,monospace;color:#58a6ff}.fn{background:#161b22;border:1px solid #30363d;padding:12px;margin-bottom:12px}.fn-title{font-family:Consolas,monospace;font-size:15px;font-weight:bold;color:#d2a8ff}.fn-cc{font-family:Consolas,monospace;font-size:11px;color:#8b949e;margin-left:8px}.sig{background:#0d1117;border:1px solid #30363d;color:#58a6ff;font-family:Consolas,monospace;font-size:13px;padding:7px 10px;margin:8px 0}.ret{background:#122117;border-left:3px solid #3fb950;padding:6px 10px;margin-top:8px;font-size:13px}pre{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;font-family:Consolas,monospace;font-size:12px;padding:12px;white-space:pre-wrap}</style></head><body>
+<div class="badge">Module 10 of 12 - sdk_010.xml</div>
+<h1>Module 10 - avis_console.dll</h1>
+<div class="box" id="avis_console_dll">
+  <h2 style="margin-top:0;">avis_console.dll </h2>
+  <p>Thread-marshaled runtime command dispatcher, tracked DLL/window slot manager, JSON UI window spawner, and DOS/batch execution router for AVIS host applications.</p>
+  <div class="meta"><b>DEF:</b> ext\avis_console.def</div>
+  <div class="meta"><b>Header:</b> projects\console\avis_console.h</div>
+  <h3>Dependencies</h3><div>
+    <span class="dep">ext\windows_hdr.dll</span>
+    <span class="dep">ext\avis_root.dll</span>
+    <span class="dep">ext\avis_tracker.dll</span>
+    <span class="dep">ext\avis_fio.dll</span>
+    <span class="dep">ext\avis_json.dll</span>
+    <span class="dep">ext\avis_dos.dll</span>
+  </div>
+  <h3>Constants</h3><table><tr><th>Name</th><th>Value</th><th>Description</th></tr>
+    <tr><td class="mono">WM_DC_EXECUTE</td><td class="mono">0x0464</td><td>WM_USER + 100 message posted to the main UI thread for cross-thread DC_Execute marshaling.</td></tr>
+    <tr><td class="mono">WM_APP_UNLOAD_SELF</td><td class="mono">0x80C9</td><td>WM_APP + 201 message identifier for self-unload signaling.</td></tr>
+    <tr><td class="mono">AVIS_MAX_MODULES</td><td class="mono">64</td><td>Maximum tracked module and window slot capacity (indices 0..63).</td></tr>
+    <tr><td class="mono">HANDLE_MODULE_BASE</td><td class="mono">0x2000</td><td>Base avis_tracker handle offset for AVIS_TRACKED_MODULE slots.</td></tr>
+    <tr><td class="mono">HANDLE_BLUEPRINT_BASE</td><td class="mono">0x3000</td><td>Base avis_tracker handle offset for AVIS_WINDOW_BLUEPRINT slots.</td></tr>
+    <tr><td class="mono">HANDLE_INSTANCE_BASE</td><td class="mono">0x4000</td><td>Base avis_tracker handle offset for AVIS_RUNTIME_INSTANCE HWND slots.</td></tr>
+  </table>
+  <h3>Structures</h3>
+  <div class="meta"><b>struct DC_CommandPacket</b> (552 bytes)</div>
+  <table><tr><th>Field</th><th>Type</th><th>Offset</th><th>Description</th></tr>
+    <tr><td class="mono">mode</td><td class="type">char[16]</td><td class="mono">0</td><td>Action verb (&quot;load&quot;, &quot;unload&quot;, &quot;reload&quot;, &quot;dos&quot;, &quot;cmd&quot;, &quot;bat&quot;, &quot;batch&quot;, &quot;compile_exe&quot;).</td></tr>
+    <tr><td class="mono">path</td><td class="type">char[260]</td><td class="mono">16</td><td>Base asset folder or script path.</td></tr>
+    <tr><td class="mono">name</td><td class="type">char[260]</td><td class="mono">276</td><td>Target module name, JSON blueprint name, DOS command, or output EXE path.</td></tr>
+    <tr><td class="mono">extension</td><td class="type">char[16]</td><td class="mono">536</td><td>Asset target type (&quot;dll&quot;, &quot;json&quot;, or &quot;both&quot;).</td></tr>
+  </table>
+  <div class="meta"><b>struct AVIS_TRACKED_MODULE</b> (664 bytes)</div>
+  <table><tr><th>Field</th><th>Type</th><th>Offset</th><th>Description</th></tr>
+    <tr><td class="mono">slot</td><td class="type">int32_t</td><td class="mono">0</td><td>Assigned slot index (1..63).</td></tr>
+    <tr><td class="mono">isLoaded</td><td class="type">int32_t</td><td class="mono">4</td><td>1 when HMODULE is active; 0 when unloaded.</td></tr>
+    <tr><td class="mono">hModule</td><td class="type">AVIS_HANDLE</td><td class="mono">8</td><td>Win32 HMODULE handle.</td></tr>
+    <tr><td class="mono">baseName</td><td class="type">AVIS_WCHAR[64]</td><td class="mono">16</td><td>Extension-stripped module base name.</td></tr>
+    <tr><td class="mono">fullPath</td><td class="type">AVIS_WCHAR[260]</td><td class="mono">144</td><td>Resolved wide-character file path.</td></tr>
+  </table>
+  <div class="meta"><b>struct AVIS_WINDOW_BLUEPRINT</b> (408 bytes)</div>
+  <table><tr><th>Field</th><th>Type</th><th>Offset</th><th>Description</th></tr>
+    <tr><td class="mono">slot</td><td class="type">int32_t</td><td class="mono">0</td><td>Assigned window slot index.</td></tr>
+    <tr><td class="mono">dwExStyle</td><td class="type">uint32_t</td><td class="mono">4</td><td>Win32 extended window style.</td></tr>
+    <tr><td class="mono">dwStyle</td><td class="type">uint32_t</td><td class="mono">8</td><td>Win32 window style (defaults to WS_OVERLAPPEDWINDOW = 0x00CF0000).</td></tr>
+    <tr><td class="mono">x</td><td class="type">int32_t</td><td class="mono">12</td><td>Initial X position.</td></tr>
+    <tr><td class="mono">y</td><td class="type">int32_t</td><td class="mono">16</td><td>Initial Y position.</td></tr>
+    <tr><td class="mono">width</td><td class="type">int32_t</td><td class="mono">20</td><td>Initial window width.</td></tr>
+    <tr><td class="mono">height</td><td class="type">int32_t</td><td class="mono">24</td><td>Initial window height.</td></tr>
+    <tr><td class="mono">className</td><td class="type">AVIS_WCHAR[64]</td><td class="mono">28</td><td>Win32 window class name (defaults to L&quot;STATIC&quot;).</td></tr>
+    <tr><td class="mono">windowName</td><td class="type">AVIS_WCHAR[128]</td><td class="mono">156</td><td>Window title text.</td></tr>
+  </table>
+  <div class="meta"><b>struct AVIS_RUNTIME_INSTANCE</b> (16 bytes)</div>
+  <table><tr><th>Field</th><th>Type</th><th>Offset</th><th>Description</th></tr>
+    <tr><td class="mono">slot</td><td class="type">int32_t</td><td class="mono">0</td><td>Assigned window slot index.</td></tr>
+    <tr><td class="mono">hWindowInstance</td><td class="type">AVIS_HANDLE</td><td class="mono">8</td><td>Created Win32 HWND handle.</td></tr>
+  </table>
+  <h3>Exported Functions</h3>
+<div class="fn" id="DC_InitHostInterface">
+  <div><span class="fn-title">DC_InitHostInterface</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void DC_InitHostInterface(void)</div>
+  <div>Captures the calling thread ID as the primary UI thread so worker threads can safely marshal DC_Execute commands via PostThreadMessageW.</div>
+  <div class="ret"><b>Returns</b> <span class="type">(void)</span>: None.</div>
+</div>
+<div class="fn" id="DC_GetMainThreadId">
+  <div><span class="fn-title">DC_GetMainThreadId</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_DWORD DC_GetMainThreadId(void)</div>
+  <div>Returns the Win32 thread ID recorded during DllMain or DC_InitHostInterface.</div>
+  <div class="ret"><b>Returns</b> <span class="type">(uint32_t)</span>: Primary host thread ID.</div>
+</div>
+<div class="fn" id="DC_ProcessHostMessage">
+  <div><span class="fn-title">DC_ProcessHostMessage</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int DC_ProcessHostMessage(const void* pMsg)</div>
+  <div>Inspects a Win32 MSG struct inside the host message loop; if message equals WM_DC_EXECUTE (0x0464), dispatches the attached DC_CommandPacket on the main thread and frees it.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">pMsg</td><td class="type">const void*</td><td class="mono">in</td><td>Pointer to a Win32 MSG structure.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if a WM_DC_EXECUTE packet was handled; 0 for all other messages.</div>
+</div>
+<div class="fn" id="DC_DispatchSync">
+  <div><span class="fn-title">DC_DispatchSync</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int DC_DispatchSync(const char* mode, const char* path, const char* name, const char* extension)</div>
+  <div>Converts UTF-8 command parameters to UTF-16 and executes AvisCon_ExecuteW synchronously on the calling thread.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">mode</td><td class="type">const char*</td><td class="mono">in</td><td>Command mode (&quot;load&quot;, &quot;unload&quot;, &quot;reload&quot;, &quot;dos&quot;, &quot;cmd&quot;, &quot;bat&quot;, &quot;batch&quot;, &quot;compile_exe&quot;).</td></tr>
+    <tr><td class="mono">path</td><td class="type">const char*</td><td class="mono">in</td><td>Base directory or script path (may be NULL or &quot;&quot;).</td></tr>
+    <tr><td class="mono">name</td><td class="type">const char*</td><td class="mono">in</td><td>Target module name, JSON blueprint, command string, or output EXE path.</td></tr>
+    <tr><td class="mono">extension</td><td class="type">const char*</td><td class="mono">in</td><td>Asset filter (&quot;dll&quot;, &quot;json&quot;, or &quot;both&quot;; defaults to &quot;both&quot; if empty).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 (or command exit code) on success; 0 on failure.</div>
+</div>
+<div class="fn" id="DC_Execute">
+  <div><span class="fn-title">DC_Execute</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int DC_Execute(const char* mode, const char* path, const char* name, const char* extension)</div>
+  <div>Primary thread-safe command entry point: executes synchronously if called on the main thread, or allocates a DC_CommandPacket and posts WM_DC_EXECUTE to g_MainThreadId if called from a background thread.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">mode</td><td class="type">const char*</td><td class="mono">in</td><td>Command verb (&quot;load&quot;, &quot;unload&quot;, &quot;reload&quot;, &quot;dos&quot;, &quot;cmd&quot;, &quot;bat&quot;, &quot;batch&quot;, &quot;compile_exe&quot;).</td></tr>
+    <tr><td class="mono">path</td><td class="type">const char*</td><td class="mono">in</td><td>Base folder or input script path.</td></tr>
+    <tr><td class="mono">name</td><td class="type">const char*</td><td class="mono">in</td><td>Target module, JSON blueprint, command, or output EXE path.</td></tr>
+    <tr><td class="mono">extension</td><td class="type">const char*</td><td class="mono">in</td><td>Target type (&quot;dll&quot;, &quot;json&quot;, or &quot;both&quot;).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if dispatched or executed successfully; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisCon_ExecuteW">
+  <div><span class="fn-title">AvisCon_ExecuteW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisCon_ExecuteW(const AVIS_WCHAR* wMode, const AVIS_WCHAR* wPath, const AVIS_WCHAR* wName, const AVIS_WCHAR* wExt)</div>
+  <div>Wide-character command router supporting module/JSON window loading (&quot;load&quot;, &quot;unload&quot;, &quot;reload&quot;) and direct DOS/batch/EXE generation (&quot;dos&quot;, &quot;cmd&quot;, &quot;bat&quot;, &quot;batch&quot;, &quot;compile_exe&quot;).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wMode</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wide-character command verb.</td></tr>
+    <tr><td class="mono">wPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Base directory path (expects \dll and \json subfolders when loading assets) or input script path.</td></tr>
+    <tr><td class="mono">wName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Asset base name, DOS command, batch file path, or output EXE path.</td></tr>
+    <tr><td class="mono">wExt</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wide asset type (&quot;dll&quot;, &quot;json&quot;, or &quot;both&quot;).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 (or process exit code) on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisCon_FindTrackedModuleSlotW">
+  <div><span class="fn-title">AvisCon_FindTrackedModuleSlotW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisCon_FindTrackedModuleSlotW(const AVIS_WCHAR* wBaseName)</div>
+  <div>Searches active AVIS_TRACKED_MODULE entries in avis_tracker and returns the matching slot index (0..63).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wBaseName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Module filename with or without .dll extension.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Slot index (0..63) if loaded; -1 if not found.</div>
+</div>
+<div class="fn" id="AvisCon_GetSlotHwnd">
+  <div><span class="fn-title">AvisCon_GetSlotHwnd</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_HANDLE AvisCon_GetSlotHwnd(int slot)</div>
+  <div>Returns the Win32 HWND spawned for a tracked JSON blueprint slot.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">slot</td><td class="type">int</td><td class="mono">in</td><td>Slot index (0..63).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void*)</span>: Active HWND handle, or NULL (0) if no window is bound to that slot.</div>
+</div>
+<div class="fn" id="AvisCon_UnloadAllTrackedAssets">
+  <div><span class="fn-title">AvisCon_UnloadAllTrackedAssets</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void AvisCon_UnloadAllTrackedAssets(void)</div>
+  <div>Destroys all tracked JSON-spawned HWNDs, unloads all tracked HMODULEs, and clears all module, blueprint, and instance slots in avis_tracker.</div>
+  <div class="ret"><b>Returns</b> <span class="type">(void)</span>: None.</div>
+</div>
+</div>
+<div class="box"><h2 style="margin-top:0; color:#3fb950;">.avis Script Example</h2>
+<p>Complete .avis script loading a DLL + JSON window pair into a tracked slot, querying its HWND, running a DOS command, and unloading all assets.</p>
+<pre>use_header &quot;ext\windows_hdr.dll&quot;
+load_dll &quot;ext\avis_root.dll&quot;
+load_dll &quot;ext\avis_tracker.dll&quot;
+load_dll &quot;ext\avis_fio.dll&quot;
+load_dll &quot;ext\avis_json.dll&quot;
+load_dll &quot;ext\avis_dos.dll&quot;
+load_dll &quot;ext\avis_console.dll&quot;
+
+// 1. Load a plugin pair (plugins\dll\hud.dll + plugins\json\hud.json) into a tracked slot
+AvisCon_ExecuteW(&quot;load&quot;, &quot;plugins&quot;, &quot;hud&quot;, &quot;both&quot;)
+
+// 2. Look up the assigned slot and retrieve its spawned Win32 HWND
+slot = AvisCon_FindTrackedModuleSlotW(&quot;hud&quot;)
+hWnd = AvisCon_GetSlotHwnd(slot)
+
+// 3. Execute a silent DOS command through the console router
+AvisCon_ExecuteW(&quot;dos&quot;, 0, &quot;echo Console Command Executed &gt; logs\console_out.txt&quot;, 0)
+
+// 4. Unload all tracked windows and modules cleanly
+AvisCon_UnloadAllTrackedAssets()</pre>
+</div>
+</body></html>

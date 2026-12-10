@@ -1,0 +1,189 @@
+; ============================================================================
+; test_03_validation.avis — User-Level Input, Length & Role Validation
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+
+let APP_TITLE   = "AVIS Test #3 — User-Level Access Validation"
+let CLASS_NAME  = "AvisUserValidation03"
+
+let ID_USER     = 3001
+let ID_PIN      = 3002
+let ID_BTN_VAL  = 3003
+let ID_BTN_CLR  = 3004
+let ID_STATUS   = 3005
+
+let hInst       = GetModuleHandleW(0)
+let hEditUser   = 0
+let hEditPin    = 0
+let hLblStatus  = 0
+let attempts    = 0
+
+; ----------------------------------------------------------------------------
+; Helper: Update Status Banner & Show Validation Result
+; ----------------------------------------------------------------------------
+proc SetStatus(text)
+    SetWindowTextW(hLblStatus, text)
+endproc
+
+proc ShowValidationAlert(hwnd, msgText, iconType)
+    let flags = MB_OK | iconType
+    MessageBoxW(hwnd, msgText, APP_TITLE, flags)
+endproc
+
+; ----------------------------------------------------------------------------
+; Core User-Level Validation Procedure
+; Checks:
+;   1. Username presence (GetWindowTextLengthW)
+;   2. PIN presence & minimum length (must be >= 4 characters)
+;   3. Failed attempt lockout counter (locks after 3 invalid tries)
+; ----------------------------------------------------------------------------
+proc ValidateUserInput(hwnd)
+    if attempts == 3
+        SetStatus("LOCKED: Maximum validation attempts (3) reached.")
+        ShowValidationAlert(hwnd, "ACCESS LOCKED: Too many failed validation attempts. Click Clear to reset.", MB_ICONERROR)
+        return 0
+    endif
+
+    let userLen = GetWindowTextLengthW(hEditUser)
+    let pinLen  = GetWindowTextLengthW(hEditPin)
+
+    ; Rule 1: Username cannot be empty
+    if userLen == 0
+        let attempts = attempts + 1
+        SetStatus("FAIL: Username is required.")
+        ShowValidationAlert(hwnd, "Validation Error: Please enter a Username.", MB_ICONWARNING)
+        SetFocus(hEditUser)
+        return 0
+    endif
+
+    ; Rule 2: Username must be at least 3 characters
+    if userLen == 1
+        let attempts = attempts + 1
+        SetStatus("FAIL: Username too short (min 3 chars).")
+        ShowValidationAlert(hwnd, "Validation Error: Username must be at least 3 characters long.", MB_ICONWARNING)
+        SetFocus(hEditUser)
+        return 0
+    endif
+    if userLen == 2
+        let attempts = attempts + 1
+        SetStatus("FAIL: Username too short (min 3 chars).")
+        ShowValidationAlert(hwnd, "Validation Error: Username must be at least 3 characters long.", MB_ICONWARNING)
+        SetFocus(hEditUser)
+        return 0
+    endif
+
+    ; Rule 3: PIN cannot be empty or under 4 digits
+    if pinLen == 0
+        let attempts = attempts + 1
+        SetStatus("FAIL: Security PIN is required.")
+        ShowValidationAlert(hwnd, "Validation Error: Please enter your Security PIN.", MB_ICONWARNING)
+        SetFocus(hEditPin)
+        return 0
+    endif
+    if pinLen == 1
+        let attempts = attempts + 1
+        SetStatus("FAIL: PIN too short (min 4 digits).")
+        ShowValidationAlert(hwnd, "Validation Error: Security PIN must be at least 4 characters.", MB_ICONWARNING)
+        SetFocus(hEditPin)
+        return 0
+    endif
+    if pinLen == 2
+        let attempts = attempts + 1
+        SetStatus("FAIL: PIN too short (min 4 digits).")
+        ShowValidationAlert(hwnd, "Validation Error: Security PIN must be at least 4 characters.", MB_ICONWARNING)
+        SetFocus(hEditPin)
+        return 0
+    endif
+    if pinLen == 3
+        let attempts = attempts + 1
+        SetStatus("FAIL: PIN too short (min 4 digits).")
+        ShowValidationAlert(hwnd, "Validation Error: Security PIN must be at least 4 characters.", MB_ICONWARNING)
+        SetFocus(hEditPin)
+        return 0
+    endif
+
+    ; Passed all user-level rules!
+    let attempts = 0
+    SetStatus("VERIFIED: User credentials passed AVIS validation!")
+    ShowValidationAlert(hwnd, "PASS: User-level validation succeeded! Access granted.", MB_ICONINFORMATION)
+    return 1
+endproc
+
+; ----------------------------------------------------------------------------
+; Main Window Procedure
+; ----------------------------------------------------------------------------
+wndproc ValidationWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let lblStyle  = WS_CHILD | WS_VISIBLE
+        let editStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL
+        let passStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL | ES_PASSWORD
+        let btnStyle  = WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON
+
+        CreateWindowExW(0, "STATIC", "Username (min 3 chars):", lblStyle, 24, 20, 200, 20, hwnd, 0, hInst, 0)
+        let hEditUser = CreateWindowExW(0, "EDIT", "", editStyle, 24, 44, 410, 28, hwnd, ID_USER, hInst, 0)
+
+        CreateWindowExW(0, "STATIC", "Security PIN (min 4 chars):", lblStyle, 24, 84, 200, 20, hwnd, 0, hInst, 0)
+        let hEditPin  = CreateWindowExW(0, "EDIT", "", passStyle, 24, 108, 410, 28, hwnd, ID_PIN, hInst, 0)
+
+        CreateWindowExW(0, "BUTTON", "Validate Access", btnStyle, 24, 152, 195, 36, hwnd, ID_BTN_VAL, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Clear / Reset", btnStyle, 239, 152, 195, 36, hwnd, ID_BTN_CLR, hInst, 0)
+
+        let hLblStatus = CreateWindowExW(0, "STATIC", "Status: Awaiting user input...", lblStyle, 24, 204, 410, 24, hwnd, ID_STATUS, hInst, 0)
+
+        SetFocus(hEditUser)
+        return 0
+    endif
+
+    if uMsg == WM_COMMAND
+        if wParam == ID_BTN_VAL
+            ValidateUserInput(hwnd)
+            return 0
+        endif
+
+        if wParam == ID_BTN_CLR
+            SetWindowTextW(hEditUser, "")
+            SetWindowTextW(hEditPin, "")
+            let attempts = 0
+            SetStatus("Status: Form cleared and attempt counter reset.")
+            SetFocus(hEditUser)
+            return 0
+        endif
+    endif
+
+    if uMsg == WM_DESTROY
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+; ----------------------------------------------------------------------------
+; Register Window Class & Launch
+; ----------------------------------------------------------------------------
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = ValidationWndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = CLASS_NAME
+
+RegisterClassExW(&wc)
+
+let winStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE
+let hMain    = CreateWindowExW(0, CLASS_NAME, APP_TITLE, winStyle, CW_USEDEFAULT, CW_USEDEFAULT, 475, 285, 0, 0, hInst, 0)
+
+ShowWindow(hMain, SW_SHOW)
+UpdateWindow(hMain)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

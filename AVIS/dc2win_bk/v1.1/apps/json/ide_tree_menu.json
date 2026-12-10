@@ -1,0 +1,20 @@
+{
+  "menu": [
+    {
+      "caption": "File",
+      "items": [
+        { "caption": "Create File Here (.c)", "action": "ctx_create_file", "ext": "c" },
+        { "caption": "Create Header Here (.h)", "action": "ctx_create_file", "ext": "h" },
+        { "caption": "Create AVIS Script Here (.avis)", "action": "ctx_create_file", "ext": "avis" },
+        { "caption": "Create Folder Here", "action": "ctx_create_folder" },
+        { "type": "separator" },
+        { "caption": "New DLL Module (.c/.h/.def)", "action": "ctx_new_dll" },
+        { "type": "separator" },
+        { "caption": "Delete Selected File", "action": "ctx_delete" }
+      ]
+    },
+    { "type": "separator" },
+    { "caption": "Build Selected DLL", "action": "ctx_build_dll" },
+    { "caption": "Refresh Drives & Projects", "action": "ctx_refresh" }
+  ]
+}

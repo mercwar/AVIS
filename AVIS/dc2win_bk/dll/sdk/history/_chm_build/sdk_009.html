@@ -1,0 +1,181 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><title>Module 9 - avis_dos.dll</title><style>body{background:#11161d;color:#e6edf3;font-family:Segoe UI,Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5;margin:0;padding:18px}h1{color:#58a6ff;font-size:20px;margin:0 0 6px 0;border-bottom:1px solid #30363d;padding-bottom:8px}h2{color:#79c0ff;font-size:17px;margin:22px 0 8px 0}h3{color:#8b949e;font-size:13px;text-transform:uppercase;margin:16px 0 6px 0}.badge{display:inline-block;background:#1f2937;color:#58a6ff;border:1px solid #388bfd;padding:2px 8px;font-family:Consolas,monospace;font-size:12px;margin-bottom:10px}.box{background:#161b22;border:1px solid #30363d;padding:12px 14px;margin-bottom:14px}.meta{font-family:Consolas,monospace;font-size:12px;color:#c9d1d9;margin:4px 0}.dep{display:inline-block;background:#1f242c;border:1px solid #30363d;color:#3fb950;font-family:Consolas,monospace;font-size:12px;padding:2px 7px;margin:2px 4px 2px 0}table{width:100%;border-collapse:collapse;margin:6px 0 12px 0;font-size:13px}th,td{border:1px solid #30363d;padding:7px 9px;text-align:left;vertical-align:top}th{background:#1f242c;color:#8b949e}.mono{font-family:Consolas,monospace;color:#ffa657}.type{font-family:Consolas,monospace;color:#58a6ff}.fn{background:#161b22;border:1px solid #30363d;padding:12px;margin-bottom:12px}.fn-title{font-family:Consolas,monospace;font-size:15px;font-weight:bold;color:#d2a8ff}.fn-cc{font-family:Consolas,monospace;font-size:11px;color:#8b949e;margin-left:8px}.sig{background:#0d1117;border:1px solid #30363d;color:#58a6ff;font-family:Consolas,monospace;font-size:13px;padding:7px 10px;margin:8px 0}.ret{background:#122117;border-left:3px solid #3fb950;padding:6px 10px;margin-top:8px;font-size:13px}pre{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;font-family:Consolas,monospace;font-size:12px;padding:12px;white-space:pre-wrap}</style></head><body>
+<div class="badge">Module 9 of 12 - sdk_009.xml</div>
+<h1>Module 9 - avis_dos.dll</h1>
+<div class="box" id="avis_dos_dll">
+  <h2 style="margin-top:0;">avis_dos.dll </h2>
+  <p>Native Windows Registry reader/writer, HKCU file-association and URI-protocol registrar, silent DOS command and batch runner, environment manager, and standalone C-to-EXE script compiler.</p>
+  <div class="meta"><b>DEF:</b> ext\avis_dos.def</div>
+  <div class="meta"><b>Header:</b> projects\dos\avis_dos.h</div>
+  <h3>Dependencies</h3><div>
+    <span class="dep">ext\windows_hdr.dll</span>
+    <span class="dep">ext\avis_root.dll</span>
+    <span class="dep">ext\avis_tracker.dll</span>
+    <span class="dep">ext\avis_fio.dll</span>
+  </div>
+  <h3>Constants</h3><table><tr><th>Name</th><th>Value</th><th>Description</th></tr>
+    <tr><td class="mono">AVIS_HKEY_CLASSES_ROOT</td><td class="mono">0x80000000</td><td>HKEY_CLASSES_ROOT hive handle.</td></tr>
+    <tr><td class="mono">AVIS_HKEY_CURRENT_USER</td><td class="mono">0x80000001</td><td>HKEY_CURRENT_USER hive handle (recommended for UAC-free user registrations).</td></tr>
+    <tr><td class="mono">AVIS_HKEY_LOCAL_MACHINE</td><td class="mono">0x80000002</td><td>HKEY_LOCAL_MACHINE hive handle (requires administrator elevation).</td></tr>
+  </table>
+  <h3>Exported Functions</h3>
+<div class="fn" id="AvisDos_RegWriteStrW">
+  <div><span class="fn-title">AvisDos_RegWriteStrW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDos_RegWriteStrW(uint64_t hRootKey, const AVIS_WCHAR* wSubKey, const AVIS_WCHAR* wValueName, const AVIS_WCHAR* wData)</div>
+  <div>Creates or opens wSubKey under hRootKey and writes a REG_SZ string value (pass L&quot;&quot; for the key&apos;s default value).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hRootKey</td><td class="type">uint64_t</td><td class="mono">in</td><td>Registry root hive constant (e.g., 0x80000001 for HKCU).</td></tr>
+    <tr><td class="mono">wSubKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Registry subkey path.</td></tr>
+    <tr><td class="mono">wValueName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Value name, or empty string L&quot;&quot; for (Default).</td></tr>
+    <tr><td class="mono">wData</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wide string value to store.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisDos_RegWriteDwordW">
+  <div><span class="fn-title">AvisDos_RegWriteDwordW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDos_RegWriteDwordW(uint64_t hRootKey, const AVIS_WCHAR* wSubKey, const AVIS_WCHAR* wValueName, uint32_t dwData)</div>
+  <div>Creates or opens wSubKey under hRootKey and writes a 32-bit REG_DWORD integer value.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hRootKey</td><td class="type">uint64_t</td><td class="mono">in</td><td>Registry root hive constant.</td></tr>
+    <tr><td class="mono">wSubKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Registry subkey path.</td></tr>
+    <tr><td class="mono">wValueName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Value name.</td></tr>
+    <tr><td class="mono">dwData</td><td class="type">uint32_t</td><td class="mono">in</td><td>32-bit unsigned integer value.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisDos_RegReadStrW">
+  <div><span class="fn-title">AvisDos_RegReadStrW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDos_RegReadStrW(uint64_t hRootKey, const AVIS_WCHAR* wSubKey, const AVIS_WCHAR* wValueName, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Reads a REG_SZ string value from wSubKey into outBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hRootKey</td><td class="type">uint64_t</td><td class="mono">in</td><td>Registry root hive constant.</td></tr>
+    <tr><td class="mono">wSubKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Registry subkey path.</td></tr>
+    <tr><td class="mono">wValueName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Value name, or empty string L&quot;&quot; for (Default).</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the wide string data.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length read into outBuf, or 0 if not found.</div>
+</div>
+<div class="fn" id="AvisDos_RegDeleteKeyW">
+  <div><span class="fn-title">AvisDos_RegDeleteKeyW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDos_RegDeleteKeyW(uint64_t hRootKey, const AVIS_WCHAR* wSubKey)</div>
+  <div>Recursively deletes wSubKey and all of its subkeys and values via RegDeleteTreeW.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hRootKey</td><td class="type">uint64_t</td><td class="mono">in</td><td>Registry root hive constant.</td></tr>
+    <tr><td class="mono">wSubKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Registry subkey path to remove.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisDos_RegisterFileAssocW">
+  <div><span class="fn-title">AvisDos_RegisterFileAssocW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDos_RegisterFileAssocW(const AVIS_WCHAR* wExt, const AVIS_WCHAR* wProgId, const AVIS_WCHAR* wDescription, const AVIS_WCHAR* wExePath, const AVIS_WCHAR* wIconPath)</div>
+  <div>Registers a user-level file extension association under HKCU\Software\Classes (no UAC elevation required) with optional DefaultIcon and shell\open\command.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wExt</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>File extension with or without leading dot (e.g., L&quot;.avis&quot;).</td></tr>
+    <tr><td class="mono">wProgId</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Programmatic identifier (e.g., L&quot;Mercwar.AvisScript&quot;).</td></tr>
+    <tr><td class="mono">wDescription</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Friendly file type description displayed in Explorer.</td></tr>
+    <tr><td class="mono">wExePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Full path to the executable launched when double-clicking the file.</td></tr>
+    <tr><td class="mono">wIconPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Optional path to .ico or .exe,index icon resource (pass NULL or 0 to omit).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisDos_RegisterUriProtocolW">
+  <div><span class="fn-title">AvisDos_RegisterUriProtocolW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDos_RegisterUriProtocolW(const AVIS_WCHAR* wScheme, const AVIS_WCHAR* wDescription, const AVIS_WCHAR* wExePath)</div>
+  <div>Registers a custom Windows URI protocol handler (e.g., avis://) under HKCU\Software\Classes without requiring administrator privileges.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wScheme</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>URI scheme name without colon (e.g., L&quot;avis&quot;).</td></tr>
+    <tr><td class="mono">wDescription</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Protocol display description.</td></tr>
+    <tr><td class="mono">wExePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Full path to the handler executable.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisDos_RegisterStartupAppW">
+  <div><span class="fn-title">AvisDos_RegisterStartupAppW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDos_RegisterStartupAppW(const AVIS_WCHAR* wAppName, const AVIS_WCHAR* wCmdLine, int enable)</div>
+  <div>Adds or removes a Windows login startup entry under HKCU\Software\Microsoft\Windows\CurrentVersion\Run.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wAppName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Registry value name identifying the startup entry.</td></tr>
+    <tr><td class="mono">wCmdLine</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Command line to execute on user sign-in (ignored when enable is 0).</td></tr>
+    <tr><td class="mono">enable</td><td class="type">int</td><td class="mono">in</td><td>1 to register startup entry; 0 to remove it.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisDos_ExecCmdW">
+  <div><span class="fn-title">AvisDos_ExecCmdW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDos_ExecCmdW(const AVIS_WCHAR* wDosCmd, AVIS_WCHAR* outCaptureBuf, int maxChars)</div>
+  <div>Executes a single DOS command silently via cmd.exe /c without flashing a console window and captures stdout/stderr into outCaptureBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wDosCmd</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>DOS command string to execute.</td></tr>
+    <tr><td class="mono">outCaptureBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Optional wide buffer receiving captured output (pass NULL or 0 to discard).</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outCaptureBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Process exit code, or -1 if execution failed.</div>
+</div>
+<div class="fn" id="AvisDos_ExecBatchFileW">
+  <div><span class="fn-title">AvisDos_ExecBatchFileW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDos_ExecBatchFileW(const AVIS_WCHAR* wBatPath, const AVIS_WCHAR* wArgs, AVIS_WCHAR* outCaptureBuf, int maxChars)</div>
+  <div>Executes a .bat or .cmd script silently with optional command-line arguments and captures its output.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wBatPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Path to the batch script.</td></tr>
+    <tr><td class="mono">wArgs</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Optional argument string (pass NULL or 0 if none).</td></tr>
+    <tr><td class="mono">outCaptureBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Optional wide buffer receiving captured output.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outCaptureBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Batch exit code, or -1 on failure.</div>
+</div>
+<div class="fn" id="AvisDos_SetEnvW">
+  <div><span class="fn-title">AvisDos_SetEnvW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDos_SetEnvW(const AVIS_WCHAR* wVarName, const AVIS_WCHAR* wValue, int persistUser)</div>
+  <div>Sets a process environment variable and optionally persists it under HKCU\Environment for future sessions.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wVarName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Environment variable name.</td></tr>
+    <tr><td class="mono">wValue</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Value to assign.</td></tr>
+    <tr><td class="mono">persistUser</td><td class="type">int</td><td class="mono">in</td><td>1 to also save in HKCU\Environment; 0 for current process only.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisDos_GetEnvW">
+  <div><span class="fn-title">AvisDos_GetEnvW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDos_GetEnvW(const AVIS_WCHAR* wVarName, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Retrieves the value of an environment variable into outBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wVarName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Environment variable name.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the variable value.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length retrieved, or 0 if undefined.</div>
+</div>
+<div class="fn" id="AvisDos_CompileScriptToExeW">
+  <div><span class="fn-title">AvisDos_CompileScriptToExeW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisDos_CompileScriptToExeW(const AVIS_WCHAR* wScriptPath, const AVIS_WCHAR* wOutExePath, const AVIS_WCHAR* wIconPath)</div>
+  <div>Reads a DOS/Registry command script, emits a standalone WinMain C program that executes each line silently via CreateProcessA, and compiles it to wOutExePath using MSVC x64.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wScriptPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Path to the input script containing DOS or reg.exe commands.</td></tr>
+    <tr><td class="mono">wOutExePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Output path for the compiled standalone .exe.</td></tr>
+    <tr><td class="mono">wIconPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Reserved optional icon path (pass 0 or NULL).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if wOutExePath was compiled and exists on disk; 0 on failure.</div>
+</div>
+</div>
+<div class="box"><h2 style="margin-top:0; color:#3fb950;">.avis Script Example</h2>
+<p>Complete .avis script registering .avis file associations, a custom avis:// URI protocol, running a silent DOS command, and compiling a standalone .exe installer.</p>
+<pre>use_header &quot;ext\windows_hdr.dll&quot;
+load_dll &quot;ext\avis_root.dll&quot;
+load_dll &quot;ext\avis_tracker.dll&quot;
+load_dll &quot;ext\avis_fio.dll&quot;
+load_dll &quot;ext\avis_dos.dll&quot;
+
+// 1. Register .avis file extension and avis:// URI protocol under HKCU (no UAC needed)
+AvisDos_RegisterFileAssocW(&quot;.avis&quot;, &quot;Mercwar.AvisScript&quot;, &quot;AVIS Runtime Script&quot;, &quot;C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\avis.exe&quot;, 0)
+AvisDos_RegisterUriProtocolW(&quot;avis&quot;, &quot;AVIS Protocol Handler&quot;, &quot;C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\avis.exe&quot;)
+
+// 2. Write a custom registry key and persist an environment variable
+AvisDos_RegWriteStrW(0x80000001, &quot;Software\MercwarAI\AVIS&quot;, &quot;Version&quot;, &quot;1.0.0&quot;)
+AvisDos_SetEnvW(&quot;AVIS_HOME&quot;, &quot;C:\Mercwar-AI\dc2win\dc2win_bk\AVIS&quot;, 1)
+
+// 3. Compile a DOS/Registry recipe file into a standalone Windows .exe
+AvisFio_WriteAllWideW(&quot;scripts\setup_keys.dos&quot;, &quot;reg add HKCU\Software\MercwarAI\Setup /v Installed /t REG_DWORD /d 1 /f&quot;)
+AvisDos_CompileScriptToExeW(&quot;scripts\setup_keys.dos&quot;, &quot;dist\AvisSetup.exe&quot;, 0)</pre>
+</div>
+</body></html>

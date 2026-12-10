@@ -1,0 +1,16 @@
+LIBRARY avis_fio
+EXPORTS
+    AvisFio_OpenReadW
+    AvisFio_OpenWriteW
+    AvisFio_GetSize
+    AvisFio_ReadBytes
+    AvisFio_WriteBytes
+    AvisFio_Close
+    AvisFio_ReadAllUtf8W
+    AvisFio_FreeBuffer
+    AvisFio_ReadAllWideW
+    AvisFio_WriteAllUtf8W
+    AvisFio_WriteAllWideW
+    AvisFio_FileExistsW
+    AvisFio_DeleteFileW
+    AvisFio_GetTrackedRecord

@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AvisDllReference module="7" totalModules="12">
+  <Library>
+    <Name>avis_xml.dll</Name>
+    <DefFile>ext\avis_xml.def</DefFile>
+    <HeaderFile>projects\xml\avis_xml.h</HeaderFile>
+    <Role>Native Windows 11 x64 XmlLite stream parser and indented UTF-8 XML document builder backed by xmllite.dll, shlwapi.dll, and avis_root path resolution.</Role>
+    <Dependencies>
+      <Dependency>ext\windows_hdr.dll</Dependency>
+      <Dependency>ext\avis_root.dll</Dependency>
+    </Dependencies>
+  </Library>
+
+  <Exports>
+    <Function name="AvisXml_ReadTagTextW" callingConvention="__stdcall">
+      <Signature>int AvisXml_ReadTagTextW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wTagName, AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Parses an XML file on disk and copies the inner text or CDATA content of the first matching wTagName element into outBuf.</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">Relative or full path to the .xml file.</Param>
+        <Param name="wTagName" type="const AVIS_WCHAR*" direction="in">Case-insensitive XML element name to query.</Param>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving the wide-character element text.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length copied to outBuf, or 0 if the tag is missing or empty.</Returns>
+    </Function>
+
+    <Function name="AvisXml_ReadTagAttrW" callingConvention="__stdcall">
+      <Signature>int AvisXml_ReadTagAttrW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wTagName, const AVIS_WCHAR* wAttrName, AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Finds the first wTagName element in wFilePath and reads the value of attribute wAttrName into outBuf.</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">Relative or full path to the .xml file.</Param>
+        <Param name="wTagName" type="const AVIS_WCHAR*" direction="in">Target XML element name.</Param>
+        <Param name="wAttrName" type="const AVIS_WCHAR*" direction="in">Attribute name on wTagName.</Param>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving the attribute value.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length copied to outBuf, or 0 if the tag or attribute is not found.</Returns>
+    </Function>
+
+    <Function name="AvisXml_ReadMemTagTextW" callingConvention="__stdcall">
+      <Signature>int AvisXml_ReadMemTagTextW(const AVIS_WCHAR* wXmlContent, const AVIS_WCHAR* wTagName, AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Parses an in-memory wide XML string via SHCreateMemStream and copies the inner text of wTagName into outBuf.</Description>
+      <Parameters>
+        <Param name="wXmlContent" type="const AVIS_WCHAR*" direction="in">Null-terminated wide XML string.</Param>
+        <Param name="wTagName" type="const AVIS_WCHAR*" direction="in">XML element name to extract.</Param>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving the extracted text.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length copied to outBuf, or 0 if not found.</Returns>
+    </Function>
+
+    <Function name="AvisXml_ListElementsW" callingConvention="__stdcall">
+      <Signature>int AvisXml_ListElementsW(const AVIS_WCHAR* wFilePath, AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Scans an XML file in document order and writes all element local names separated by newlines ("\n") into outBuf.</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">Relative or full path to the .xml file.</Param>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving newline-delimited element names.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Total number of element tags enumerated.</Returns>
+    </Function>
+
+    <Function name="AvisXml_CreateFileW" callingConvention="__stdcall">
+      <Signature>AVIS_XML_WRITER AvisXml_CreateFileW(const AVIS_WCHAR* wOutFilePath, const AVIS_WCHAR* wRootElement)</Signature>
+      <Description>Creates or overwrites wOutFilePath on disk, enables indented UTF-8 formatting, writes the XML declaration, and opens wRootElement.</Description>
+      <Parameters>
+        <Param name="wOutFilePath" type="const AVIS_WCHAR*" direction="in">Destination .xml file path.</Param>
+        <Param name="wRootElement" type="const AVIS_WCHAR*" direction="in">Name of the top-level root XML element.</Param>
+      </Parameters>
+      <Returns type="uint64_t">Active AVIS_XML_WRITER handle, or 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisXml_BeginElementW" callingConvention="__stdcall">
+      <Signature>int AvisXml_BeginElementW(AVIS_XML_WRITER hWriter, const AVIS_WCHAR* wTagName)</Signature>
+      <Description>Opens a new child XML element tag under the current open element.</Description>
+      <Parameters>
+        <Param name="hWriter" type="uint64_t" direction="in">Writer handle returned by AvisXml_CreateFileW.</Param>
+        <Param name="wTagName" type="const AVIS_WCHAR*" direction="in">Child element tag name.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisXml_WriteAttrW" callingConvention="__stdcall">
+      <Signature>int AvisXml_WriteAttrW(AVIS_XML_WRITER hWriter, const AVIS_WCHAR* wAttrName, const AVIS_WCHAR* wValue)</Signature>
+      <Description>Writes an attribute (wAttrName="wValue") onto the most recently opened element before writing child elements or text.</Description>
+      <Parameters>
+        <Param name="hWriter" type="uint64_t" direction="in">Active writer handle.</Param>
+        <Param name="wAttrName" type="const AVIS_WCHAR*" direction="in">Attribute name.</Param>
+        <Param name="wValue" type="const AVIS_WCHAR*" direction="in">Attribute string value.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisXml_WriteTextW" callingConvention="__stdcall">
+      <Signature>int AvisXml_WriteTextW(AVIS_XML_WRITER hWriter, const AVIS_WCHAR* wText)</Signature>
+      <Description>Writes escaped character text content inside the currently open XML element.</Description>
+      <Parameters>
+        <Param name="hWriter" type="uint64_t" direction="in">Active writer handle.</Param>
+        <Param name="wText" type="const AVIS_WCHAR*" direction="in">Text content to write.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisXml_WriteTagValueW" callingConvention="__stdcall">
+      <Signature>int AvisXml_WriteTagValueW(AVIS_XML_WRITER hWriter, const AVIS_WCHAR* wTagName, const AVIS_WCHAR* wText)</Signature>
+      <Description>Writes a complete self-contained element (&lt;wTagName&gt;wText&lt;/wTagName&gt;) inside the current parent element.</Description>
+      <Parameters>
+        <Param name="hWriter" type="uint64_t" direction="in">Active writer handle.</Param>
+        <Param name="wTagName" type="const AVIS_WCHAR*" direction="in">Leaf element tag name.</Param>
+        <Param name="wText" type="const AVIS_WCHAR*" direction="in">Inner text value.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisXml_EndElement" callingConvention="__stdcall">
+      <Signature>int AvisXml_EndElement(AVIS_XML_WRITER hWriter)</Signature>
+      <Description>Closes the innermost open element tag opened by AvisXml_BeginElementW.</Description>
+      <Parameters>
+        <Param name="hWriter" type="uint64_t" direction="in">Active writer handle.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisXml_CloseFile" callingConvention="__stdcall">
+      <Signature>int AvisXml_CloseFile(AVIS_XML_WRITER hWriter)</Signature>
+      <Description>Closes all remaining open elements including the root element, flushes UTF-8 output to disk, and releases the writer and stream handles.</Description>
+      <Parameters>
+        <Param name="hWriter" type="uint64_t" direction="in">Writer handle returned by AvisXml_CreateFileW.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+  </Exports>
+
+  <AvisScriptExample>
+    <Description>Complete .avis script generating an indented XML manifest with attributes and querying tags and attributes back.</Description>
+    <Code><![CDATA[
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_root.dll"
+load_dll "ext\avis_xml.dll"
+
+AvisRoot_EnsureDirW("config")
+
+// 1. Create an indented UTF-8 XML manifest file
+hXml = AvisXml_CreateFileW("config\manifest.xml", "AvisProject")
+AvisXml_WriteAttrW(hXml, "version", "1.0")
+
+AvisXml_BeginElementW(hXml, "Repository")
+AvisXml_WriteAttrW(hXml, "owner", "mercwar")
+AvisXml_WriteTagValueW(hXml, "Name", "AVIS")
+AvisXml_WriteTagValueW(hXml, "Platform", "Win64")
+AvisXml_EndElement(hXml)
+
+AvisXml_CloseFile(hXml)
+
+// 2. Read back tag text and attribute values
+repoName = alloc(256)
+repoOwner = alloc(256)
+AvisXml_ReadTagTextW("config\manifest.xml", "Name", repoName, 128)
+AvisXml_ReadTagAttrW("config\manifest.xml", "Repository", "owner", repoOwner, 128)
+    ]]></Code>
+  </AvisScriptExample>
+</AvisDllReference>

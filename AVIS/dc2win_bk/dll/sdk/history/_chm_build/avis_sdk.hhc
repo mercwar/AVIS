@@ -1,0 +1,57 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<HTML><HEAD></HEAD><BODY>
+<OBJECT type="text/site properties">
+  <param name="ImageType" value="Folder">
+</OBJECT>
+<UL>
+  <LI><OBJECT type="text/sitemap"><param name="Name" value="Module 1 - avis_root.dll"><param name="Local" value="sdk_001.html"></OBJECT>
+  <UL>
+    <LI><OBJECT type="text/sitemap"><param name="Name" value="avis_root.dll"><param name="Local" value="sdk_001.html#avis_root_dll"></OBJECT>
+  </UL>
+  <LI><OBJECT type="text/sitemap"><param name="Name" value="Module 2 - avis_tracker.dll"><param name="Local" value="sdk_002.html"></OBJECT>
+  <UL>
+    <LI><OBJECT type="text/sitemap"><param name="Name" value="avis_tracker.dll"><param name="Local" value="sdk_002.html#avis_tracker_dll"></OBJECT>
+  </UL>
+  <LI><OBJECT type="text/sitemap"><param name="Name" value="Module 3 - avis_fio.dll"><param name="Local" value="sdk_003.html"></OBJECT>
+  <UL>
+    <LI><OBJECT type="text/sitemap"><param name="Name" value="avis_fio.dll"><param name="Local" value="sdk_003.html#avis_fio_dll"></OBJECT>
+  </UL>
+  <LI><OBJECT type="text/sitemap"><param name="Name" value="Module 4 - avis_dll.dll"><param name="Local" value="sdk_004.html"></OBJECT>
+  <UL>
+    <LI><OBJECT type="text/sitemap"><param name="Name" value="avis_dll.dll"><param name="Local" value="sdk_004.html#avis_dll_dll"></OBJECT>
+  </UL>
+  <LI><OBJECT type="text/sitemap"><param name="Name" value="Module 5 - avis_json.dll"><param name="Local" value="sdk_005.html"></OBJECT>
+  <UL>
+    <LI><OBJECT type="text/sitemap"><param name="Name" value="avis_json.dll"><param name="Local" value="sdk_005.html#avis_json_dll"></OBJECT>
+  </UL>
+  <LI><OBJECT type="text/sitemap"><param name="Name" value="Module 6 - avis_ini.dll"><param name="Local" value="sdk_006.html"></OBJECT>
+  <UL>
+    <LI><OBJECT type="text/sitemap"><param name="Name" value="avis_ini.dll"><param name="Local" value="sdk_006.html#avis_ini_dll"></OBJECT>
+  </UL>
+  <LI><OBJECT type="text/sitemap"><param name="Name" value="Module 7 - avis_xml.dll"><param name="Local" value="sdk_007.html"></OBJECT>
+  <UL>
+    <LI><OBJECT type="text/sitemap"><param name="Name" value="avis_xml.dll"><param name="Local" value="sdk_007.html#avis_xml_dll"></OBJECT>
+  </UL>
+  <LI><OBJECT type="text/sitemap"><param name="Name" value="Module 8 - avis_csv.dll"><param name="Local" value="sdk_008.html"></OBJECT>
+  <UL>
+    <LI><OBJECT type="text/sitemap"><param name="Name" value="avis_csv.dll"><param name="Local" value="sdk_008.html#avis_csv_dll"></OBJECT>
+  </UL>
+  <LI><OBJECT type="text/sitemap"><param name="Name" value="Module 9 - avis_dos.dll"><param name="Local" value="sdk_009.html"></OBJECT>
+  <UL>
+    <LI><OBJECT type="text/sitemap"><param name="Name" value="avis_dos.dll"><param name="Local" value="sdk_009.html#avis_dos_dll"></OBJECT>
+  </UL>
+  <LI><OBJECT type="text/sitemap"><param name="Name" value="Module 10 - avis_console.dll"><param name="Local" value="sdk_010.html"></OBJECT>
+  <UL>
+    <LI><OBJECT type="text/sitemap"><param name="Name" value="avis_console.dll"><param name="Local" value="sdk_010.html#avis_console_dll"></OBJECT>
+  </UL>
+  <LI><OBJECT type="text/sitemap"><param name="Name" value="Module 11 - avis_php.dll"><param name="Local" value="sdk_011.html"></OBJECT>
+  <UL>
+    <LI><OBJECT type="text/sitemap"><param name="Name" value="avis_php.dll"><param name="Local" value="sdk_011.html#avis_php_dll"></OBJECT>
+  </UL>
+  <LI><OBJECT type="text/sitemap"><param name="Name" value="Module 12 - avis_wv2.dll, avis_ws2.dll"><param name="Local" value="sdk_012.html"></OBJECT>
+  <UL>
+    <LI><OBJECT type="text/sitemap"><param name="Name" value="avis_wv2.dll"><param name="Local" value="sdk_012.html#avis_wv2_dll"></OBJECT>
+    <LI><OBJECT type="text/sitemap"><param name="Name" value="avis_ws2.dll"><param name="Local" value="sdk_012.html#avis_ws2_dll"></OBJECT>
+  </UL>
+</UL>
+</BODY></HTML>

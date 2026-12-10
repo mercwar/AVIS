@@ -1,0 +1,109 @@
+; ============================================================================
+; avis_v2/mods/v2_layout.avis — Menu Bar, 4-Pane Docks & Dynamic Resize
+; ============================================================================
+
+proc V2Layout_CreateMenu(hwnd)
+    let hBar  = CreateMenu()
+    let hFile = CreatePopupMenu()
+    let hBld  = CreatePopupMenu()
+    let hView = CreatePopupMenu()
+
+    AppendMenuW(hFile, 0, IDM_V2_NEW_C, "New C Source File")
+    AppendMenuW(hFile, 0, IDM_V2_SAVE,  "Save Active File")
+    AppendMenuW(hFile, 2048, 0, 0)
+    AppendMenuW(hFile, 0, IDM_V2_EXIT,  "Exit")
+
+    AppendMenuW(hBld, 0, IDM_V2_BLD_EXE, "Compile EXE (MSVC x64)")
+    AppendMenuW(hBld, 0, IDM_V2_BLD_DLL, "Compile DLL (MSVC x64)")
+    AppendMenuW(hBld, 2048, 0, 0)
+    AppendMenuW(hBld, 0, IDM_V2_RUN,     "Build & Run Target")
+    AppendMenuW(hBld, 0, IDM_V2_STOP,    "Stop Target")
+
+    AppendMenuW(hView, 0, IDM_V2_CODE,    "Code Editor")
+    AppendMenuW(hView, 0, IDM_V2_WEB,     "WebView2 Browser")
+    AppendMenuW(hView, 0, IDM_V2_DOCS,    "Win32 / Microsoft Docs")
+    AppendMenuW(hView, 0, IDM_V2_PREVIEW, "Preview Active File in WebView2")
+    AppendMenuW(hView, 2048, 0, 0)
+    AppendMenuW(hView, 0, IDM_V2_WS2,     "WS2 Fetch -> Editor")
+
+    AppendMenuW(hBar, 16, hFile, "File")
+    AppendMenuW(hBar, 16, hBld,  "Build")
+    AppendMenuW(hBar, 16, hView, "Internet & View")
+
+    SetMenu(hwnd, hBar)
+    DrawMenuBar(hwnd)
+    return hBar
+endproc
+
+proc V2Layout_CreateControls(hwnd)
+    let btnStyle = WS_CHILD | WS_VISIBLE
+    let urlStyle = WS_CHILD | WS_VISIBLE | 128
+    CreateWindowExW(0, "BUTTON", "<",      btnStyle, 254, 3, 30,  26, hwnd, IDC_V2_BACK,   AVIS_HINST, 0)
+    CreateWindowExW(0, "BUTTON", "Reload", btnStyle, 288, 3, 56,  26, hwnd, IDC_V2_RELOAD, AVIS_HINST, 0)
+    CreateWindowExW(EX_CLIENTEDGE, "EDIT", "https://mercwar.com", urlStyle, 348, 3, 360, 26, hwnd, IDC_V2_URL, AVIS_HINST, 0)
+    CreateWindowExW(0, "BUTTON", "Go",     btnStyle, 712, 3, 44,  26, hwnd, IDC_V2_GO,     AVIS_HINST, 0)
+
+    let symStyle = WS_CHILD | WS_VISIBLE | WS_VSCROLL | 39
+    let hSyms = CreateWindowExW(EX_CLIENTEDGE, "SysTreeView32", 0, symStyle, 900, 0, 230, 500, hwnd, IDC_V2_SYMS, AVIS_HINST, 0)
+    SendMessageW(hSyms, 4381, 0, 1973790)
+    SendMessageW(hSyms, 4382, 0, 14474460)
+    SendMessageW(hSyms, 4392, 0, 5921370)
+
+    let outStyle = WS_CHILD | WS_VISIBLE | WS_VSCROLL | 4 | 64 | 2048
+    let hOut = CreateWindowExW(EX_CLIENTEDGE, "EDIT", "AVIS Studio v2 Ready — Double-click a file on the left to edit.", outStyle, 0, 500, 1130, 130, hwnd, IDC_V2_OUT, AVIS_HINST, 0)
+    return hOut
+endproc
+
+proc V2Layout_Resize(hwnd, wParam, lParam)
+    if wParam == SIZE_MINIMIZED
+        return 0
+    endif
+
+    let totalW = Avis_GetSizeWidth(lParam)
+    let totalH = Avis_GetSizeHeight(lParam)
+    if totalW <= 0
+        return 0
+    endif
+    if totalH <= 0
+        return 0
+    endif
+
+    let workH   = totalH + -130
+    if workH < 100
+        let workH = 100
+    endif
+
+    let centerW = totalW + -480
+    if centerW < 120
+        let centerW = 120
+    endif
+
+    let rightX  = totalW + -230
+    let bodyH   = workH + -32
+    if bodyH < 60
+        let bodyH = 60
+    endif
+
+    let urlW    = centerW + -150
+    if urlW < 60
+        let urlW = 60
+    endif
+    let goX     = 250 + centerW + -48
+
+    MoveWindow(GetDlgItem(hwnd, IDC_V2_BACK),   254, 3, 30, 26, 1)
+    MoveWindow(GetDlgItem(hwnd, IDC_V2_RELOAD), 288, 3, 56, 26, 1)
+    MoveWindow(GetDlgItem(hwnd, IDC_V2_URL),    348, 3, urlW, 26, 1)
+    MoveWindow(GetDlgItem(hwnd, IDC_V2_GO),     goX, 3, 44, 26, 1)
+
+    MoveWindow(GetDlgItem(hwnd, IDC_V2_TREE),   0, 0, 250, workH, 1)
+    MoveWindow(GetDlgItem(hwnd, IDC_V2_SCI),    250, 32, centerW, bodyH, 1)
+    MoveWindow(GetDlgItem(hwnd, IDC_V2_WVHOST), 250, 32, centerW, bodyH, 1)
+    MoveWindow(GetDlgItem(hwnd, IDC_V2_SYMS),   rightX, 0, 230, workH, 1)
+    MoveWindow(GetDlgItem(hwnd, IDC_V2_OUT),    0, workH, totalW, 130, 1)
+
+    let hBr = GetPropW(hwnd, "V2_HBR")
+    if hBr > 0
+        AvisBrowser_Resize(hBr, 0, 0, centerW, bodyH)
+    endif
+    return 1
+endproc

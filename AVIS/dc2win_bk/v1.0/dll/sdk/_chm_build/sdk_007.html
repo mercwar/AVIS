@@ -1,0 +1,160 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><title>Module 7 - avis_xml.dll</title><style>body{background:#11161d;color:#e6edf3;font-family:Segoe UI,Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5;margin:0;padding:18px}h1{color:#58a6ff;font-size:20px;margin:0 0 6px 0;border-bottom:1px solid #30363d;padding-bottom:8px}h2{color:#79c0ff;font-size:17px;margin:22px 0 8px 0}h3{color:#8b949e;font-size:13px;text-transform:uppercase;margin:16px 0 6px 0}.badge{display:inline-block;background:#1f2937;color:#58a6ff;border:1px solid #388bfd;padding:2px 8px;font-family:Consolas,monospace;font-size:12px;margin-bottom:10px}.box{background:#161b22;border:1px solid #30363d;padding:12px 14px;margin-bottom:14px}.meta{font-family:Consolas,monospace;font-size:12px;color:#c9d1d9;margin:4px 0}.dep{display:inline-block;background:#1f242c;border:1px solid #30363d;color:#3fb950;font-family:Consolas,monospace;font-size:12px;padding:2px 7px;margin:2px 4px 2px 0}table{width:100%;border-collapse:collapse;margin:6px 0 12px 0;font-size:13px}th,td{border:1px solid #30363d;padding:7px 9px;text-align:left;vertical-align:top}th{background:#1f242c;color:#8b949e}.mono{font-family:Consolas,monospace;color:#ffa657}.type{font-family:Consolas,monospace;color:#58a6ff}.fn{background:#161b22;border:1px solid #30363d;padding:12px;margin-bottom:12px}.fn-title{font-family:Consolas,monospace;font-size:15px;font-weight:bold;color:#d2a8ff}.fn-cc{font-family:Consolas,monospace;font-size:11px;color:#8b949e;margin-left:8px}.sig{background:#0d1117;border:1px solid #30363d;color:#58a6ff;font-family:Consolas,monospace;font-size:13px;padding:7px 10px;margin:8px 0}.ret{background:#122117;border-left:3px solid #3fb950;padding:6px 10px;margin-top:8px;font-size:13px}pre{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;font-family:Consolas,monospace;font-size:12px;padding:12px;white-space:pre-wrap}</style></head><body>
+<div class="badge">Module 7 of 12 - sdk_007.xml</div>
+<h1>Module 7 - avis_xml.dll</h1>
+<div class="box" id="avis_xml_dll">
+  <h2 style="margin-top:0;">avis_xml.dll </h2>
+  <p>Native Windows 11 x64 XmlLite stream parser and indented UTF-8 XML document builder backed by xmllite.dll, shlwapi.dll, and avis_root path resolution.</p>
+  <div class="meta"><b>DEF:</b> ext\avis_xml.def</div>
+  <div class="meta"><b>Header:</b> projects\xml\avis_xml.h</div>
+  <h3>Dependencies</h3><div>
+    <span class="dep">ext\windows_hdr.dll</span>
+    <span class="dep">ext\avis_root.dll</span>
+  </div>
+  <h3>Exported Functions</h3>
+<div class="fn" id="AvisXml_ReadTagTextW">
+  <div><span class="fn-title">AvisXml_ReadTagTextW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisXml_ReadTagTextW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wTagName, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Parses an XML file on disk and copies the inner text or CDATA content of the first matching wTagName element into outBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Relative or full path to the .xml file.</td></tr>
+    <tr><td class="mono">wTagName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Case-insensitive XML element name to query.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the wide-character element text.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length copied to outBuf, or 0 if the tag is missing or empty.</div>
+</div>
+<div class="fn" id="AvisXml_ReadTagAttrW">
+  <div><span class="fn-title">AvisXml_ReadTagAttrW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisXml_ReadTagAttrW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wTagName, const AVIS_WCHAR* wAttrName, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Finds the first wTagName element in wFilePath and reads the value of attribute wAttrName into outBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Relative or full path to the .xml file.</td></tr>
+    <tr><td class="mono">wTagName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target XML element name.</td></tr>
+    <tr><td class="mono">wAttrName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Attribute name on wTagName.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the attribute value.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length copied to outBuf, or 0 if the tag or attribute is not found.</div>
+</div>
+<div class="fn" id="AvisXml_ReadMemTagTextW">
+  <div><span class="fn-title">AvisXml_ReadMemTagTextW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisXml_ReadMemTagTextW(const AVIS_WCHAR* wXmlContent, const AVIS_WCHAR* wTagName, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Parses an in-memory wide XML string via SHCreateMemStream and copies the inner text of wTagName into outBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wXmlContent</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Null-terminated wide XML string.</td></tr>
+    <tr><td class="mono">wTagName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>XML element name to extract.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the extracted text.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length copied to outBuf, or 0 if not found.</div>
+</div>
+<div class="fn" id="AvisXml_ListElementsW">
+  <div><span class="fn-title">AvisXml_ListElementsW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisXml_ListElementsW(const AVIS_WCHAR* wFilePath, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Scans an XML file in document order and writes all element local names separated by newlines (&quot;\n&quot;) into outBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Relative or full path to the .xml file.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving newline-delimited element names.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Total number of element tags enumerated.</div>
+</div>
+<div class="fn" id="AvisXml_CreateFileW">
+  <div><span class="fn-title">AvisXml_CreateFileW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_XML_WRITER AvisXml_CreateFileW(const AVIS_WCHAR* wOutFilePath, const AVIS_WCHAR* wRootElement)</div>
+  <div>Creates or overwrites wOutFilePath on disk, enables indented UTF-8 formatting, writes the XML declaration, and opens wRootElement.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wOutFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Destination .xml file path.</td></tr>
+    <tr><td class="mono">wRootElement</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Name of the top-level root XML element.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Active AVIS_XML_WRITER handle, or 0 on failure.</div>
+</div>
+<div class="fn" id="AvisXml_BeginElementW">
+  <div><span class="fn-title">AvisXml_BeginElementW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisXml_BeginElementW(AVIS_XML_WRITER hWriter, const AVIS_WCHAR* wTagName)</div>
+  <div>Opens a new child XML element tag under the current open element.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hWriter</td><td class="type">uint64_t</td><td class="mono">in</td><td>Writer handle returned by AvisXml_CreateFileW.</td></tr>
+    <tr><td class="mono">wTagName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Child element tag name.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisXml_WriteAttrW">
+  <div><span class="fn-title">AvisXml_WriteAttrW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisXml_WriteAttrW(AVIS_XML_WRITER hWriter, const AVIS_WCHAR* wAttrName, const AVIS_WCHAR* wValue)</div>
+  <div>Writes an attribute (wAttrName=&quot;wValue&quot;) onto the most recently opened element before writing child elements or text.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hWriter</td><td class="type">uint64_t</td><td class="mono">in</td><td>Active writer handle.</td></tr>
+    <tr><td class="mono">wAttrName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Attribute name.</td></tr>
+    <tr><td class="mono">wValue</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Attribute string value.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisXml_WriteTextW">
+  <div><span class="fn-title">AvisXml_WriteTextW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisXml_WriteTextW(AVIS_XML_WRITER hWriter, const AVIS_WCHAR* wText)</div>
+  <div>Writes escaped character text content inside the currently open XML element.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hWriter</td><td class="type">uint64_t</td><td class="mono">in</td><td>Active writer handle.</td></tr>
+    <tr><td class="mono">wText</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Text content to write.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisXml_WriteTagValueW">
+  <div><span class="fn-title">AvisXml_WriteTagValueW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisXml_WriteTagValueW(AVIS_XML_WRITER hWriter, const AVIS_WCHAR* wTagName, const AVIS_WCHAR* wText)</div>
+  <div>Writes a complete self-contained element (&lt;wTagName&gt;wText&lt;/wTagName&gt;) inside the current parent element.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hWriter</td><td class="type">uint64_t</td><td class="mono">in</td><td>Active writer handle.</td></tr>
+    <tr><td class="mono">wTagName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Leaf element tag name.</td></tr>
+    <tr><td class="mono">wText</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Inner text value.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisXml_EndElement">
+  <div><span class="fn-title">AvisXml_EndElement</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisXml_EndElement(AVIS_XML_WRITER hWriter)</div>
+  <div>Closes the innermost open element tag opened by AvisXml_BeginElementW.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hWriter</td><td class="type">uint64_t</td><td class="mono">in</td><td>Active writer handle.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisXml_CloseFile">
+  <div><span class="fn-title">AvisXml_CloseFile</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisXml_CloseFile(AVIS_XML_WRITER hWriter)</div>
+  <div>Closes all remaining open elements including the root element, flushes UTF-8 output to disk, and releases the writer and stream handles.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hWriter</td><td class="type">uint64_t</td><td class="mono">in</td><td>Writer handle returned by AvisXml_CreateFileW.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+</div>
+<div class="box"><h2 style="margin-top:0; color:#3fb950;">.avis Script Example</h2>
+<p>Complete .avis script generating an indented XML manifest with attributes and querying tags and attributes back.</p>
+<pre>use_header &quot;ext\windows_hdr.dll&quot;
+load_dll &quot;ext\avis_root.dll&quot;
+load_dll &quot;ext\avis_xml.dll&quot;
+
+AvisRoot_EnsureDirW(&quot;config&quot;)
+
+// 1. Create an indented UTF-8 XML manifest file
+hXml = AvisXml_CreateFileW(&quot;config\manifest.xml&quot;, &quot;AvisProject&quot;)
+AvisXml_WriteAttrW(hXml, &quot;version&quot;, &quot;1.0&quot;)
+
+AvisXml_BeginElementW(hXml, &quot;Repository&quot;)
+AvisXml_WriteAttrW(hXml, &quot;owner&quot;, &quot;mercwar&quot;)
+AvisXml_WriteTagValueW(hXml, &quot;Name&quot;, &quot;AVIS&quot;)
+AvisXml_WriteTagValueW(hXml, &quot;Platform&quot;, &quot;Win64&quot;)
+AvisXml_EndElement(hXml)
+
+AvisXml_CloseFile(hXml)
+
+// 2. Read back tag text and attribute values
+repoName = alloc(256)
+repoOwner = alloc(256)
+AvisXml_ReadTagTextW(&quot;config\manifest.xml&quot;, &quot;Name&quot;, repoName, 128)
+AvisXml_ReadTagAttrW(&quot;config\manifest.xml&quot;, &quot;Repository&quot;, &quot;owner&quot;, repoOwner, 128)</pre>
+</div>
+</body></html>

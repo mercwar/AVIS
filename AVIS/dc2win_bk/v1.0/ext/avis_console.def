@@ -1,0 +1,11 @@
+LIBRARY avis_console
+EXPORTS
+    DC_InitHostInterface
+    DC_GetMainThreadId
+    DC_ProcessHostMessage
+    DC_DispatchSync
+    DC_Execute
+    AvisCon_ExecuteW
+    AvisCon_FindTrackedModuleSlotW
+    AvisCon_GetSlotHwnd
+    AvisCon_UnloadAllTrackedAssets

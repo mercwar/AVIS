@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AvisDllReference module="11" totalModules="12">
+  <Library>
+    <Name>avis_php.dll</Name>
+    <DefFile>ext\avis_php.def</DefFile>
+    <HeaderFile>projects\php\avis_php.h</HeaderFile>
+    <Role>In-process PHP 8.5 NTS x64 SAPI host, session isolation switcher, cdata:// memory stream wrapper, and output buffer bridge for executing PHP scripts and expressions inside AVIS.</Role>
+    <Dependencies>
+      <Dependency>ext\windows_hdr.dll</Dependency>
+      <Dependency>ext\php8.dll</Dependency>
+      <Dependency>ext\avis_root.dll</Dependency>
+      <Dependency>ext\avis_tracker.dll</Dependency>
+      <Dependency>ext\avis_fio.dll</Dependency>
+      <Dependency>ext\avis_json.dll</Dependency>
+    </Dependencies>
+    <StreamWrapper>
+      <Scheme>cdata://</Scheme>
+      <Description>Custom PHP stream protocol registered by avis_php_stream.c allowing PHP scripts (fopen, file_get_contents, include) to read and write AVIS tracker handles and memory buffers directly in RAM.</Description>
+    </StreamWrapper>
+  </Library>
+
+  <Exports>
+    <Function name="AvisPhp_IsReady" callingConvention="__stdcall">
+      <Signature>int AvisPhp_IsReady(void)</Signature>
+      <Description>Verifies that php8.dll and the embedded AVIS PHP SAPI runtime are initialized and ready to execute scripts.</Description>
+      <Parameters />
+      <Returns type="int">1 if the PHP 8.5 SAPI runtime is active; 0 otherwise.</Returns>
+    </Function>
+
+    <Function name="AvisPhp_InitW" callingConvention="__stdcall">
+      <Signature>int AvisPhp_InitW(const AVIS_WCHAR* wPhpIniDir)</Signature>
+      <Description>Initializes the embedded PHP 8.5 SAPI engine, registers the cdata:// stream wrapper, and optionally loads php.ini from wPhpIniDir.</Description>
+      <Parameters>
+        <Param name="wPhpIniDir" type="const AVIS_WCHAR*" direction="in">Optional directory containing php.ini (pass NULL or 0 for defaults).</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisPhp_Shutdown" callingConvention="__stdcall">
+      <Signature>void AvisPhp_Shutdown(void)</Signature>
+      <Description>Flushes active PHP request state, unregisters the cdata:// stream wrapper, and shuts down the embedded PHP SAPI module.</Description>
+      <Parameters />
+      <Returns type="void">None.</Returns>
+    </Function>
+
+    <Function name="AvisPhp_EvalW" callingConvention="__stdcall">
+      <Signature>int AvisPhp_EvalW(const AVIS_WCHAR* wPhpCode, AVIS_WCHAR* outCaptureBuf, int maxChars)</Signature>
+      <Description>Executes inline PHP code (without &lt;?php ?&gt; tags) inside a fresh PHP request cycle and captures all stdout/echo output into outCaptureBuf.</Description>
+      <Parameters>
+        <Param name="wPhpCode" type="const AVIS_WCHAR*" direction="in">Wide-character PHP source statements to evaluate.</Param>
+        <Param name="outCaptureBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving captured PHP echo/print output.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outCaptureBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length written to outCaptureBuf, or -1 if a PHP parse/fatal error occurred.</Returns>
+    </Function>
+
+    <Function name="AvisPhp_ExecFileW" callingConvention="__stdcall">
+      <Signature>int AvisPhp_ExecFileW(const AVIS_WCHAR* wScriptPath, const AVIS_WCHAR* wQueryString, AVIS_WCHAR* outCaptureBuf, int maxChars)</Signature>
+      <Description>Executes a .php file on disk with an optional simulated QUERY_STRING ($_GET) and captures the rendered output into outCaptureBuf.</Description>
+      <Parameters>
+        <Param name="wScriptPath" type="const AVIS_WCHAR*" direction="in">Path to the .php script file.</Param>
+        <Param name="wQueryString" type="const AVIS_WCHAR*" direction="in">Optional URL query parameters (e.g., L"format=xml&amp;mode=sync", or NULL/0).</Param>
+        <Param name="outCaptureBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving captured output.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outCaptureBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length written to outCaptureBuf, or -1 on execution failure.</Returns>
+    </Function>
+
+    <Function name="AvisPhp_ExecToFileW" callingConvention="__stdcall">
+      <Signature>int AvisPhp_ExecToFileW(const AVIS_WCHAR* wScriptPath, const AVIS_WCHAR* wQueryString, const AVIS_WCHAR* wOutFilePath)</Signature>
+      <Description>Executes a .php script file and writes its captured UTF-8 output directly to wOutFilePath via avis_fio.dll.</Description>
+      <Parameters>
+        <Param name="wScriptPath" type="const AVIS_WCHAR*" direction="in">Path to the source .php script.</Param>
+        <Param name="wQueryString" type="const AVIS_WCHAR*" direction="in">Optional QUERY_STRING parameters (or NULL/0).</Param>
+        <Param name="wOutFilePath" type="const AVIS_WCHAR*" direction="in">Destination output file path.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisPhp_SwitchSessionW" callingConvention="__stdcall">
+      <Signature>int AvisPhp_SwitchSessionW(const AVIS_WCHAR* wSessionId)</Signature>
+      <Description>Switches the active PHP session context and superglobal state bucket to wSessionId so multiple AVIS workflows can maintain isolated PHP sessions.</Description>
+      <Parameters>
+        <Param name="wSessionId" type="const AVIS_WCHAR*" direction="in">Session identifier string.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisPhp_SetCDataW" callingConvention="__stdcall">
+      <Signature>int AvisPhp_SetCDataW(const AVIS_WCHAR* wSlotName, const AVIS_WCHAR* wData)</Signature>
+      <Description>Stores wide-character data (converted to UTF-8) into a named cdata:// stream slot accessible inside PHP via file_get_contents('cdata://wSlotName').</Description>
+      <Parameters>
+        <Param name="wSlotName" type="const AVIS_WCHAR*" direction="in">Virtual stream slot name.</Param>
+        <Param name="wData" type="const AVIS_WCHAR*" direction="in">Payload string to expose to PHP.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisPhp_GetCDataW" callingConvention="__stdcall">
+      <Signature>int AvisPhp_GetCDataW(const AVIS_WCHAR* wSlotName, AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Reads UTF-8 data written by PHP to cdata://wSlotName back into a wide-character AVIS buffer.</Description>
+      <Parameters>
+        <Param name="wSlotName" type="const AVIS_WCHAR*" direction="in">Virtual stream slot name.</Param>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Destination wide-character buffer.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length copied to outBuf, or 0 if the slot is empty or missing.</Returns>
+    </Function>
+
+    <Function name="AvisPhp_GetLastErrorW" callingConvention="__stdcall">
+      <Signature>int AvisPhp_GetLastErrorW(AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Retrieves the most recent PHP SAPI notice, warning, or fatal error message into outBuf.</Description>
+      <Parameters>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Destination wide-character buffer.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length of the error message, or 0 if no error occurred.</Returns>
+    </Function>
+  </Exports>
+
+  <AvisScriptExample>
+    <Description>Complete .avis script passing data into PHP via cdata://, executing an inline PHP transformation and a local .php file, and reading the result back.</Description>
+    <Code><![CDATA[
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_root.dll"
+load_dll "ext\avis_tracker.dll"
+load_dll "ext\avis_fio.dll"
+load_dll "ext\avis_json.dll"
+load_dll "ext\avis_php.dll"
+
+// 1. Initialize in-process PHP 8.5 SAPI runtime
+AvisPhp_InitW(0)
+AvisPhp_SwitchSessionW("mercwar_session_01")
+
+// 2. Push input payload into cdata:// stream and transform via inline PHP
+AvisPhp_SetCDataW("input_json", "{\"engine\":\"AVIS\",\"version\":1}")
+outBuf = alloc(8192)
+AvisPhp_EvalW("$d = json_decode(file_get_contents('cdata://input_json'), true); $d['status'] = 'READY'; file_put_contents('cdata://output_json', json_encode($d)); echo $d['status'];", outBuf, 4096)
+
+// 3. Read transformed JSON back from cdata://output_json
+jsonOut = alloc(8192)
+AvisPhp_GetCDataW("output_json", jsonOut, 4096)
+
+// 4. Execute a local PHP dashboard script directly to an XML output file
+AvisPhp_ExecToFileW("C:\MercwarAI\Sentinel\index.php", "format=xml", "output\sentinel.xml")
+    ]]></Code>
+  </AvisScriptExample>
+</AvisDllReference>

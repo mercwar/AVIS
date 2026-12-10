@@ -1,0 +1,104 @@
+# studio_menu.avis - Top VB6 / Visual Studio Menu Bar, Dark+ Frame & MDICLIENT Host
+hMenuBar  = CreateMenu()
+hMenuFile = CreatePopupMenu()
+hMenuEdit = CreatePopupMenu()
+hMenuView = CreatePopupMenu()
+hMenuForm = CreatePopupMenu()
+hMenuBld  = CreatePopupMenu()
+hMenuDbg  = CreatePopupMenu()
+hMenuTool = CreatePopupMenu()
+hMenuWin  = CreatePopupMenu()
+
+# 0x0000 = MF_STRING, 0x0800 = MF_SEPARATOR, 0x0010 = MF_POPUP
+AppendMenuW(hMenuFile, 0x0000, 1001, "&New RAD Project (Form + C)...")
+AppendMenuW(hMenuFile, 0x0000, 1004, "&Save Active Tab\tCtrl+S")
+AppendMenuW(hMenuFile, 0x0800, 0, NULL)
+AppendMenuW(hMenuFile, 0x0000, 1006, "E&xit\tAlt+F4")
+
+AppendMenuW(hMenuEdit, 0x0000, 2001, "&Undo\tCtrl+Z")
+AppendMenuW(hMenuEdit, 0x0000, 2003, "Cu&t\tCtrl+X")
+AppendMenuW(hMenuEdit, 0x0000, 2004, "&Copy\tCtrl+C")
+AppendMenuW(hMenuEdit, 0x0000, 2005, "&Paste\tCtrl+V")
+
+AppendMenuW(hMenuView, 0x0000, 3020, "&Build Output")
+AppendMenuW(hMenuView, 0x0000, 3021, "&Problems && Errors")
+AppendMenuW(hMenuView, 0x0000, 3022, "&Debug Log")
+AppendMenuW(hMenuView, 0x0800, 0, NULL)
+AppendMenuW(hMenuView, 0x0000, 3030, "Show / Focus &Code Editor MDI Window")
+
+AppendMenuW(hMenuForm, 0x0000, 3501, "Add &CommandButton")
+AppendMenuW(hMenuForm, 0x0000, 3502, "Add &TextBox")
+AppendMenuW(hMenuForm, 0x0000, 3503, "Add &Label")
+AppendMenuW(hMenuForm, 0x0000, 3504, "Add &ListBox")
+AppendMenuW(hMenuForm, 0x0800, 0, NULL)
+AppendMenuW(hMenuForm, 0x0000, 3510, "&Compile form.json -> form_gen.c")
+AppendMenuW(hMenuForm, 0x0000, 3520, "Open &Visual Form Preview MDI Window")
+
+AppendMenuW(hMenuBld, 0x0000, 5001, "Compile .&rc Resource")
+AppendMenuW(hMenuBld, 0x0000, 5003, "&Build Project (Incremental)\tF7")
+AppendMenuW(hMenuBld, 0x0000, 5004, "&Rebuild All")
+
+AppendMenuW(hMenuDbg, 0x0000, 6001, "&Start Debugging\tF5")
+AppendMenuW(hMenuDbg, 0x0000, 6002, "Start &Without Debugging\tCtrl+F5")
+AppendMenuW(hMenuDbg, 0x0000, 6004, "S&top Target\tShift+F5")
+
+AppendMenuW(hMenuTool, 0x0000, 7001, "&Refresh MSVC x64 Toolchain")
+AppendMenuW(hMenuTool, 0x0000, 7003, "Save &Registry Session Cookie")
+
+AppendMenuW(hMenuWin, 0x0000, 8001, "&Cascade MDI Windows")
+AppendMenuW(hMenuWin, 0x0000, 8002, "Tile &Horizontal")
+AppendMenuW(hMenuWin, 0x0000, 8003, "Tile &Vertical")
+AppendMenuW(hMenuWin, 0x0000, 8004, "Open New &Tool / Scratch MDI Window")
+
+AppendMenuW(hMenuBar, 0x0010, hMenuFile, "&File")
+AppendMenuW(hMenuBar, 0x0010, hMenuEdit, "&Edit")
+AppendMenuW(hMenuBar, 0x0010, hMenuView, "&View")
+AppendMenuW(hMenuBar, 0x0010, hMenuForm, "F&orm")
+AppendMenuW(hMenuBar, 0x0010, hMenuBld,  "&Build")
+AppendMenuW(hMenuBar, 0x0010, hMenuDbg,  "&Debug")
+AppendMenuW(hMenuBar, 0x0010, hMenuTool, "&Tools")
+AppendMenuW(hMenuBar, 0x0010, hMenuWin,  "&Window")
+
+childClass = "AvisVbStudioMdiChildClass"
+
+struct WNDCLASSEXW wcFrame
+wcFrame.cbSize        = 80
+wcFrame.style         = 3
+wcFrame.lpfnWndProc   = AvisWndProc
+wcFrame.hInstance     = hInst
+wcFrame.hCursor       = LoadCursorW(NULL, IDC_ARROW)
+wcFrame.hbrBackground = hBrBgDark
+wcFrame.lpszClassName = frameClass
+RegisterClassExW(&wcFrame)
+
+struct WNDCLASSEXW wcDock
+wcDock.cbSize        = 80
+wcDock.style         = 3
+wcDock.lpfnWndProc   = AvisWndProc
+wcDock.hInstance     = hInst
+wcDock.hCursor       = LoadCursorW(NULL, IDC_ARROW)
+wcDock.hbrBackground = hBrSideDark
+wcDock.lpszClassName = dockClass
+RegisterClassExW(&wcDock)
+
+struct WNDCLASSEXW wcChild
+wcChild.cbSize        = 80
+wcChild.style         = 3
+wcChild.lpfnWndProc   = AvisWndProc
+wcChild.cbWndExtra    = 32
+wcChild.hInstance     = hInst
+wcChild.hCursor       = LoadCursorW(NULL, IDC_ARROW)
+wcChild.hbrBackground = hBrBgDark
+wcChild.lpszClassName = childClass
+RegisterClassExW(&wcChild)
+
+hwndFrame = CreateWindowExW(0, frameClass, "AVIS Studio RAD 2026 — Visual C++ x64 / PHP 8.5.9 / MDI Workspace", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, winW, winH, NULL, hMenuBar, hInst, NULL)
+
+poke_u32(dwmFlag, 0, 1)
+DwmSetWindowAttribute(hwndFrame, 20, dwmFlag, 4)
+
+# Center MDICLIENT Workspace (hosts the Tabbed Code Editor MDI window + Form Designer / Tool MDI windows)
+ccsBuf = GlobalAlloc(0x0040, 32)
+poke_u32(ccsBuf, 8, 10000)
+# 0x52000001 = WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | MDIS_ALLCHILDSTYLES
+hwndMdiClient = CreateWindowExW(0x00000200, "MDICLIENT", "", 0x52000001, 274, 0, 836, 556, hwndFrame, 2020, hInst, ccsBuf)

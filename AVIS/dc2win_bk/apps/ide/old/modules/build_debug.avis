@@ -1,0 +1,122 @@
+# build_debug.avis - RAD Form Actions, Incremental MSVC Build, F5 Debug & Exit Cleanup
+on_command 1001
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/rad_engine.php'; $eng = new AvisRadEngine($r); $eng->createRadProject('HelloAvis'); require_once $r . '/apps/ide/php/tree_loader.php'; echo AvisTreeBuilder::scanDirectory($r, 'apps/ide', 0, 3);", "")
+    AvisPhp_StreamReadW(treeSpec, 65536)
+    AvisTree_LoadSpecW(hTree, treeSpec)
+    AvisRich_SetTextW(hSciBottom, "[RAD] Created HelloAvis project under apps/ide/projects/HelloAvis.\r\n")
+end
+
+on_command 1006
+    DestroyWindow(hwndFrame)
+end
+
+on_command 3020
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/rad_engine.php'; $eng = new AvisRadEngine($r); echo $eng->state['buildLog'];", "")
+    AvisPhp_StreamReadW(logBuf, 65536)
+    AvisRich_SetTextW(hSciBottom, logBuf)
+end
+
+on_command 3021
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/rad_engine.php'; $eng = new AvisRadEngine($r); echo $eng->formatProblemsText();", "")
+    AvisPhp_StreamReadW(logBuf, 65536)
+    AvisRich_SetTextW(hSciBottom, logBuf)
+end
+
+on_command 3022
+    AvisMsvcEx_ReadDebugLogW(logBuf, 65536)
+    AvisRich_SetTextW(hSciBottom, logBuf)
+end
+
+on_command 3501
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/rad_engine.php'; $eng = new AvisRadEngine($r); echo $eng->addControlToForm('CommandButton');", "")
+    AvisPhp_StreamReadW(logBuf, 8192)
+    AvisRich_SetTextW(hSciBottom, logBuf)
+end
+
+on_command 3510
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/rad_engine.php'; $eng = new AvisRadEngine($r); $eng->compileFormJsonToC(); echo '[RAD] Regenerated form_gen.c from form.json.';", "")
+    AvisPhp_StreamReadW(logBuf, 8192)
+    AvisRich_SetTextW(hSciBottom, logBuf)
+end
+
+on_command 5003
+    SendMessageW(hwndFrame, 0x0111, 1004, 0)
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/rad_engine.php'; $eng = new AvisRadEngine($r); $eng->compileFormJsonToC(); $eng->prepareBuild(false);", "")
+    AvisPhp_StreamReadW(phpOut, 1024)
+
+    buildDone = 0
+    while buildDone == 0
+        AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/rad_engine.php'; $eng = new AvisRadEngine($r); $s = $eng->popNextStep(); if ($s) { echo $eng->state['buildPlan']['workDir'] . '|' . $s['cmd']; }", "")
+        stepLen = AvisPhp_StreamReadW(phpOut, 4096)
+        if stepLen == 0
+            buildDone = 1
+        else
+            sepPtr = wcschr(phpOut, 124)
+            if sepPtr != 0
+                poke_u16(sepPtr, 0, 0)
+                lstrcpyW(stepDir, phpOut)
+                lstrcpyW(stepCmd, sepPtr + 2)
+                SetWindowTextW(hStatusBar, stepCmd)
+                UpdateWindow(hwndFrame)
+
+                stepOk = AvisMsvc_ExecToolW(stepDir, stepCmd, logBuf, 32768)
+                AvisFio_WriteAllWideW("apps\\ide\\state\\last_step.log", logBuf)
+                if stepOk == 1
+                    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/rad_engine.php'; $eng = new AvisRadEngine($r); $eng->recordStepResult(true, @file_get_contents($r . '/apps/ide/state/last_step.log') ?: '');", "")
+                else
+                    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/rad_engine.php'; $eng = new AvisRadEngine($r); $eng->recordStepResult(false, @file_get_contents($r . '/apps/ide/state/last_step.log') ?: '');", "")
+                    buildDone = 1
+                end
+                AvisPhp_StreamReadW(phpOut, 1024)
+            else
+                buildDone = 1
+            end
+        end
+    end
+
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/rad_engine.php'; $eng = new AvisRadEngine($r); echo $eng->state['buildLog'];", "")
+    AvisPhp_StreamReadW(logBuf, 65536)
+    AvisRich_SetTextW(hSciBottom, logBuf)
+end
+
+on_command 6001
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/rad_engine.php'; $eng = new AvisRadEngine($r); echo $eng->getTargetBinary() . '|' . $eng->getTargetWorkDir();", "")
+    AvisPhp_StreamReadW(phpOut, 1024)
+    sep2 = wcschr(phpOut, 124)
+    if sep2 != 0
+        poke_u16(sep2, 0, 0)
+        lstrcpyW(binPath, phpOut)
+        lstrcpyW(binDir, sep2 + 2)
+        AvisMsvcEx_ClearDebugLog()
+        AvisMsvcEx_LaunchTargetW(binPath, NULL, binDir, 1)
+        SetWindowTextW(hStatusBar, binPath)
+    end
+end
+
+on_command 6004
+    AvisMsvcEx_StopTarget()
+    AvisMsvcEx_ReadDebugLogW(logBuf, 65536)
+    AvisRich_SetTextW(hSciBottom, logBuf)
+end
+
+on_command 7001
+    AvisMsvc_GetSummaryW(logBuf, 8192)
+    AvisRich_SetTextW(hSciProps, logBuf)
+end
+
+on_command 7003
+    GetClientRect(hwndFrame, rectBuf)
+    curW = peek_u32(rectBuf, 8)
+    curH = peek_u32(rectBuf, 12)
+    poke_u64(regKeyOut, 0, 0)
+    RegCreateKeyExW(0x80000001, "Software\\Mercwar\\AvisStudio", 0, NULL, 0, 0x000F003F, NULL, regKeyOut, NULL)
+    hRegSave = peek_u64(regKeyOut, 0)
+    if hRegSave != 0
+        poke_u32(regValBuf, 0, curW)
+        RegSetValueExW(hRegSave, "WindowW", 0, 4, regValBuf, 4)
+        poke_u32(regValBuf, 0, curH)
+        RegSetValueExW(hRegSave, "WindowH", 0, 4, regValBuf, 4)
+        RegCloseKey(hRegSave)
+        AvisRich_SetTextW(hSciBottom, "[Registry] Saved session cookie to HKCU\\Software\\Mercwar\\AvisStudio.\r\n")
+    end
+end

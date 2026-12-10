@@ -1,0 +1,5 @@
+LIBRARY avis_shader
+EXPORTS
+    Shader_Init        @1
+    Shader_CompileHLSL @2
+    Shader_Render      @3

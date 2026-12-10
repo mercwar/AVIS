@@ -1,0 +1,81 @@
+@avis
+    header "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext\windows_hdr.dll"
+    import "kernel32.dll"
+    import "user32.dll"
+    import "gdi32.dll"
+    import "comctl32.dll"
+    import "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext\avis_root.dll"
+    import "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext\avis_tracker.dll"
+    import "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext\avis_rich.dll"
+    import "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext\avis_msvc.dll"
+    import "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\avis_php.dll"
+@end
+
+InitCommonControls()
+
+phpScript = "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\avis-php\\ide_msvc.php"
+phpIni = "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\php-ext\\php.ini"
+
+hInst = GetModuleHandleW(NULL)
+clsName = "AvisPhpMsvcIdeClass"
+winTitle = "AVIS v2.0 // Unified PHP + MSVC Native IDE"
+
+hBgBrush = CreateSolidBrush(0x001E1612)
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(NULL, IDC_ARROW)
+wc.hbrBackground = hBgBrush
+wc.lpszClassName = clsName
+RegisterClassExW(&wc)
+
+hWnd = CreateWindowExW(0, clsName, winTitle, WS_OVERLAPPEDWINDOW | WS_VISIBLE, 80, 60, 1180, 760, NULL, NULL, hInst, NULL)
+
+hBtnExe   = CreateWindowExW(0, "BUTTON", "Compile EXE", WS_CHILD | WS_VISIBLE, 10,  8, 115, 28, hWnd, 2001, hInst, NULL)
+hBtnDll   = CreateWindowExW(0, "BUTTON", "Compile DLL", WS_CHILD | WS_VISIBLE, 132, 8, 115, 28, hWnd, 2002, hInst, NULL)
+hBtnRun   = CreateWindowExW(0, "BUTTON", "Run EXE",     WS_CHILD | WS_VISIBLE, 254, 8, 95,  28, hWnd, 2003, hInst, NULL)
+hBtnClear = CreateWindowExW(0, "BUTTON", "Clear Log",   WS_CHILD | WS_VISIBLE, 356, 8, 95,  28, hWnd, 2004, hInst, NULL)
+
+hUiFont = CreateFontW(16, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")
+SendMessageW(hBtnExe,   0x0030, hUiFont, 1)
+SendMessageW(hBtnDll,   0x0030, hUiFont, 1)
+SendMessageW(hBtnRun,   0x0030, hUiFont, 1)
+SendMessageW(hBtnClear, 0x0030, hUiFont, 1)
+
+hEditor  = AvisRich_CreateW(hWnd, 3001, 10, 44, 1144, 410, "cpp")
+hTab     = CreateWindowExW(0, "SysTabControl32", "", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 10, 464, 1144, 240, hWnd, 3000, hInst, NULL)
+hConsole = AvisRich_CreateW(hWnd, 3002, 16, 494, 1132, 204, "avis")
+
+AvisPhp_InitAppW(phpIni, NULL)
+AvisPhpBridge_Open()
+AvisPhpBridge_SetMainHwnd(hWnd)
+AvisPhpBridge_BindHwndA(2001, "btn_exe", hBtnExe)
+AvisPhpBridge_BindHwndA(2002, "btn_dll", hBtnDll)
+AvisPhpBridge_BindHwndA(2003, "btn_run", hBtnRun)
+AvisPhpBridge_BindHwndA(2004, "btn_clear", hBtnClear)
+AvisPhpBridge_BindHwndA(3000, "tab_out", hTab)
+AvisPhpBridge_BindHwndA(3001, "editor", hEditor)
+AvisPhpBridge_BindHwndA(3002, "console", hConsole)
+
+AvisPhpBridge_DispatchEventW(phpScript, 100, "")
+SetFocus(hEditor)
+
+on_paint hWnd
+    PAINTSTRUCT ps
+    hdc = BeginPaint(hWnd, &ps)
+    EndPaint(hWnd, &ps)
+end
+
+MSG msg
+while GetMessageW(&msg, NULL, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+end
+
+AvisPhpBridge_Close()
+AvisPhp_ShutdownApp()
+DeleteObject(hUiFont)
+DeleteObject(hBgBrush)

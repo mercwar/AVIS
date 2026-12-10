@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AvisDllReference module="4" totalModules="12">
+  <Library>
+    <Name>avis_dll.dll</Name>
+    <DefFile>ext\avis_dll.def</DefFile>
+    <HeaderFile>projects\dll\avis_dll.h</HeaderFile>
+    <Role>Dynamic DLL loader and .def export table binder that loads external libraries, resolves symbols by name or ordinal, registers HMODULE handles in avis_tracker, and invokes bound functions from .avis scripts.</Role>
+    <Dependencies>
+      <Dependency>ext\windows_hdr.dll</Dependency>
+      <Dependency>ext\avis_root.dll</Dependency>
+      <Dependency>ext\avis_tracker.dll</Dependency>
+      <Dependency>ext\avis_fio.dll</Dependency>
+    </Dependencies>
+    <Constants>
+      <Constant name="AVIS_DLL_DEFAULT_MAX_EXPORTS" value="512">Default maximum export entries allocated per loaded DLL instance.</Constant>
+      <Constant name="AVIS_DLL_DEFAULT_NAME_LEN" value="128">Maximum symbol name length in bytes.</Constant>
+      <Constant name="AVIS_DLL_DEFAULT_SEARCH_FLAGS" value="0x00001100">LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS.</Constant>
+    </Constants>
+  </Library>
+
+  <Exports>
+    <Function name="AvisDll_SetDefaults" callingConvention="__stdcall">
+      <Signature>void AvisDll_SetDefaults(int maxExports, AVIS_DWORD loadFlags, int strictBind)</Signature>
+      <Description>Configures default export table capacity, LoadLibraryExW search flags, and strict .def binding behavior for subsequent loads.</Description>
+      <Parameters>
+        <Param name="maxExports" type="int" direction="in">Maximum symbol entries per DLL (pass 0 to keep current).</Param>
+        <Param name="loadFlags" type="uint32_t" direction="in">Win32 LoadLibraryExW flags (pass 0 to keep current).</Param>
+        <Param name="strictBind" type="int" direction="in">1 to fail load if any .def symbol is missing; 0 to skip unresolved symbols.</Param>
+      </Parameters>
+      <Returns type="void">None.</Returns>
+    </Function>
+
+    <Function name="AvisDll_LoadW" callingConvention="__stdcall">
+      <Signature>AVIS_DLL_HANDLE AvisDll_LoadW(const AVIS_WCHAR* wDllPath, const AVIS_WCHAR* wDefPath, int strictBind)</Signature>
+      <Description>Loads a DLL into the process, parses an optional .def file via avis_fio.dll to pre-bind exports, and registers the instance in avis_tracker (FG_NS_MODULE and FG_NS_ID64).</Description>
+      <Parameters>
+        <Param name="wDllPath" type="const AVIS_WCHAR*" direction="in">Wide-character path to the target DLL.</Param>
+        <Param name="wDefPath" type="const AVIS_WCHAR*" direction="in">Optional path to a .def file listing EXPORTS (pass NULL or 0 to skip).</Param>
+        <Param name="strictBind" type="int" direction="in">1 to abort and unload if any symbol in wDefPath fails to resolve; 0 otherwise.</Param>
+      </Parameters>
+      <Returns type="uint64_t">Tracked AVIS_DLL_HANDLE, or 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisDll_Unload" callingConvention="__stdcall">
+      <Signature>void AvisDll_Unload(AVIS_DLL_HANDLE handle)</Signature>
+      <Description>Removes the DLL tracking records from avis_tracker, frees the export table, and unloads the HMODULE via FreeLibrary.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Handle returned by AvisDll_LoadW or DC2_Load.</Param>
+      </Parameters>
+      <Returns type="void">None.</Returns>
+    </Function>
+
+    <Function name="AvisDll_GetProcW" callingConvention="__stdcall">
+      <Signature>void* AvisDll_GetProcW(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName)</Signature>
+      <Description>Looks up a function pointer by wide-character name in the pre-bound .def table, falling back to GetProcAddress.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Loaded DLL instance handle.</Param>
+        <Param name="wFuncName" type="const AVIS_WCHAR*" direction="in">Wide-character exported function name.</Param>
+      </Parameters>
+      <Returns type="void*">Function address, or NULL (0) if not found.</Returns>
+    </Function>
+
+    <Function name="AvisDll_GetOrdinal" callingConvention="__stdcall">
+      <Signature>void* AvisDll_GetOrdinal(AVIS_DLL_HANDLE handle, uint16_t ordinal)</Signature>
+      <Description>Looks up an exported function pointer by its 16-bit ordinal number.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Loaded DLL instance handle.</Param>
+        <Param name="ordinal" type="uint16_t" direction="in">Export ordinal value (1..65535).</Param>
+      </Parameters>
+      <Returns type="void*">Function address, or NULL (0) if not found.</Returns>
+    </Function>
+
+    <Function name="AvisDll_GetCount" callingConvention="__stdcall">
+      <Signature>int AvisDll_GetCount(AVIS_DLL_HANDLE handle)</Signature>
+      <Description>Returns the number of exported functions bound from the .def file.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Loaded DLL instance handle.</Param>
+      </Parameters>
+      <Returns type="int">Count of bound export entries.</Returns>
+    </Function>
+
+    <Function name="AvisDll_GetNameAtW" callingConvention="__stdcall">
+      <Signature>int AvisDll_GetNameAtW(AVIS_DLL_HANDLE handle, int index, AVIS_WCHAR* outWideBuf, int maxChars)</Signature>
+      <Description>Copies the wide-character symbol name at zero-based index into outWideBuf.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Loaded DLL instance handle.</Param>
+        <Param name="index" type="int" direction="in">Zero-based index into the bound export list.</Param>
+        <Param name="outWideBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving the wide-character function name.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outWideBuf.</Param>
+      </Parameters>
+      <Returns type="int">Number of wide characters written, or 0 if out of range.</Returns>
+    </Function>
+
+    <Function name="AvisDll_GetOrdinalAt" callingConvention="__stdcall">
+      <Signature>uint16_t AvisDll_GetOrdinalAt(AVIS_DLL_HANDLE handle, int index)</Signature>
+      <Description>Returns the .def ordinal number for the export entry at index.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Loaded DLL instance handle.</Param>
+        <Param name="index" type="int" direction="in">Zero-based export index.</Param>
+      </Parameters>
+      <Returns type="uint16_t">Ordinal number, or 0 if none was specified in the .def file.</Returns>
+    </Function>
+
+    <Function name="AvisDll_GetProcAt" callingConvention="__stdcall">
+      <Signature>void* AvisDll_GetProcAt(AVIS_DLL_HANDLE handle, int index)</Signature>
+      <Description>Returns the resolved function pointer for the export entry at index.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Loaded DLL instance handle.</Param>
+        <Param name="index" type="int" direction="in">Zero-based export index.</Param>
+      </Parameters>
+      <Returns type="void*">Resolved function address, or NULL if out of range.</Returns>
+    </Function>
+
+    <Function name="AvisDll_GetLoadedPathW" callingConvention="__stdcall">
+      <Signature>int AvisDll_GetLoadedPathW(AVIS_DLL_HANDLE handle, AVIS_WCHAR* outWideBuf, int maxChars)</Signature>
+      <Description>Copies the normalized full file path of the loaded DLL into outWideBuf.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Loaded DLL instance handle.</Param>
+        <Param name="outWideBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving the full DLL path.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outWideBuf.</Param>
+      </Parameters>
+      <Returns type="int">Length of the copied path in characters, or 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisDll_Call0W" callingConvention="__stdcall">
+      <Signature>AVIS_INT_PTR AvisDll_Call0W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName)</Signature>
+      <Description>Invokes a zero-argument __stdcall export by name without manual pointer casting.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Loaded DLL instance handle.</Param>
+        <Param name="wFuncName" type="const AVIS_WCHAR*" direction="in">Exported function name.</Param>
+      </Parameters>
+      <Returns type="intptr_t">64-bit return value from the invoked function, or 0 if not found.</Returns>
+    </Function>
+
+    <Function name="AvisDll_Call1W" callingConvention="__stdcall">
+      <Signature>AVIS_INT_PTR AvisDll_Call1W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName, AVIS_INT_PTR a1)</Signature>
+      <Description>Invokes a 1-argument __stdcall export by name.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Loaded DLL instance handle.</Param>
+        <Param name="wFuncName" type="const AVIS_WCHAR*" direction="in">Exported function name.</Param>
+        <Param name="a1" type="intptr_t" direction="in">First integer or pointer argument.</Param>
+      </Parameters>
+      <Returns type="intptr_t">64-bit return value from the invoked function.</Returns>
+    </Function>
+
+    <Function name="AvisDll_Call2W" callingConvention="__stdcall">
+      <Signature>AVIS_INT_PTR AvisDll_Call2W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName, AVIS_INT_PTR a1, AVIS_INT_PTR a2)</Signature>
+      <Description>Invokes a 2-argument __stdcall export by name.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Loaded DLL instance handle.</Param>
+        <Param name="wFuncName" type="const AVIS_WCHAR*" direction="in">Exported function name.</Param>
+        <Param name="a1" type="intptr_t" direction="in">First argument.</Param>
+        <Param name="a2" type="intptr_t" direction="in">Second argument.</Param>
+      </Parameters>
+      <Returns type="intptr_t">64-bit return value from the invoked function.</Returns>
+    </Function>
+
+    <Function name="AvisDll_Call3W" callingConvention="__stdcall">
+      <Signature>AVIS_INT_PTR AvisDll_Call3W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName, AVIS_INT_PTR a1, AVIS_INT_PTR a2, AVIS_INT_PTR a3)</Signature>
+      <Description>Invokes a 3-argument __stdcall export by name.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Loaded DLL instance handle.</Param>
+        <Param name="wFuncName" type="const AVIS_WCHAR*" direction="in">Exported function name.</Param>
+        <Param name="a1" type="intptr_t" direction="in">First argument.</Param>
+        <Param name="a2" type="intptr_t" direction="in">Second argument.</Param>
+        <Param name="a3" type="intptr_t" direction="in">Third argument.</Param>
+      </Parameters>
+      <Returns type="intptr_t">64-bit return value from the invoked function.</Returns>
+    </Function>
+
+    <Function name="AvisDll_Call4W" callingConvention="__stdcall">
+      <Signature>AVIS_INT_PTR AvisDll_Call4W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName, AVIS_INT_PTR a1, AVIS_INT_PTR a2, AVIS_INT_PTR a3, AVIS_INT_PTR a4)</Signature>
+      <Description>Invokes a 4-argument __stdcall export by name.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Loaded DLL instance handle.</Param>
+        <Param name="wFuncName" type="const AVIS_WCHAR*" direction="in">Exported function name.</Param>
+        <Param name="a1" type="intptr_t" direction="in">First argument.</Param>
+        <Param name="a2" type="intptr_t" direction="in">Second argument.</Param>
+        <Param name="a3" type="intptr_t" direction="in">Third argument.</Param>
+        <Param name="a4" type="intptr_t" direction="in">Fourth argument.</Param>
+      </Parameters>
+      <Returns type="intptr_t">64-bit return value from the invoked function.</Returns>
+    </Function>
+
+    <Function name="DC2_SetDefaults" callingConvention="__stdcall">
+      <Signature>void DC2_SetDefaults(int maxExports, AVIS_DWORD loadFlags, int strictBind)</Signature>
+      <Description>Legacy DarkCom alias for AvisDll_SetDefaults.</Description>
+    </Function>
+
+    <Function name="DC2_LoadEx" callingConvention="__stdcall">
+      <Signature>DC2DLL_HANDLE DC2_LoadEx(const DC2DllConfig* cfg)</Signature>
+      <Description>Loads a DLL using a UTF-8 DC2DllConfig struct (dllPath, defPath, maxExports, loadFlags, strictBind).</Description>
+    </Function>
+
+    <Function name="DC2_Load" callingConvention="__stdcall">
+      <Signature>DC2DLL_HANDLE DC2_Load(const char* dllPath, const char* defPath, int strictBind)</Signature>
+      <Description>UTF-8 compatibility wrapper for AvisDll_LoadW.</Description>
+    </Function>
+
+    <Function name="DC2_Unload" callingConvention="__stdcall">
+      <Signature>void DC2_Unload(DC2DLL_HANDLE handle)</Signature>
+      <Description>Legacy alias for AvisDll_Unload.</Description>
+    </Function>
+
+    <Function name="DC2_GetProc" callingConvention="__stdcall">
+      <Signature>void* DC2_GetProc(DC2DLL_HANDLE handle, const char* funcName)</Signature>
+      <Description>UTF-8 compatibility wrapper for AvisDll_GetProcW.</Description>
+    </Function>
+
+    <Function name="DC2_GetOrdinal" callingConvention="__stdcall">
+      <Signature>void* DC2_GetOrdinal(DC2DLL_HANDLE handle, uint16_t ordinal)</Signature>
+      <Description>Legacy alias for AvisDll_GetOrdinal.</Description>
+    </Function>
+
+    <Function name="DC2_GetCount" callingConvention="__stdcall">
+      <Signature>int DC2_GetCount(DC2DLL_HANDLE handle)</Signature>
+      <Description>Legacy alias for AvisDll_GetCount.</Description>
+    </Function>
+
+    <Function name="DC2_GetNameAt" callingConvention="__stdcall">
+      <Signature>const char* DC2_GetNameAt(DC2DLL_HANDLE handle, int index)</Signature>
+      <Description>Returns a pointer to the internal UTF-8 symbol name at index.</Description>
+    </Function>
+
+    <Function name="DC2_GetOrdinalAt" callingConvention="__stdcall">
+      <Signature>uint16_t DC2_GetOrdinalAt(DC2DLL_HANDLE handle, int index)</Signature>
+      <Description>Legacy alias for AvisDll_GetOrdinalAt.</Description>
+    </Function>
+
+    <Function name="DC2_GetProcAt" callingConvention="__stdcall">
+      <Signature>void* DC2_GetProcAt(DC2DLL_HANDLE handle, int index)</Signature>
+      <Description>Legacy alias for AvisDll_GetProcAt.</Description>
+    </Function>
+
+    <Function name="DC2_GetLoadedPath" callingConvention="__stdcall">
+      <Signature>const char* DC2_GetLoadedPath(DC2DLL_HANDLE handle)</Signature>
+      <Description>Returns a pointer to the internal UTF-8 full path of the loaded DLL.</Description>
+    </Function>
+  </Exports>
+
+  <AvisScriptExample>
+    <Description>Complete .avis script dynamically loading any DLL + .def pair, inspecting bound symbols, and invoking exports by name without WinAPI boilerplate.</Description>
+    <Code><![CDATA[
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_root.dll"
+load_dll "ext\avis_tracker.dll"
+load_dll "ext\avis_fio.dll"
+load_dll "ext\avis_dll.dll"
+
+// 1. Dynamically load avis_ini.dll and bind all exports from avis_ini.def
+hIni = AvisDll_LoadW("ext\avis_ini.dll", "ext\avis_ini.def", 1)
+
+// 2. Inspect total bound exports and retrieve the first export's name
+exportCount = AvisDll_GetCount(hIni)
+firstSym = alloc(256)
+AvisDll_GetNameAtW(hIni, 0, firstSym, 128)
+
+// 3. Call an export directly by name without hardcoding WinAPI calls
+AvisDll_Call4W(hIni, "AvisIni_WriteIntW", "config\app.ini", "Engine", "Threads", 4)
+
+// 4. Clean up module and tracker records
+AvisDll_Unload(hIni)
+    ]]></Code>
+  </AvisScriptExample>
+</AvisDllReference>

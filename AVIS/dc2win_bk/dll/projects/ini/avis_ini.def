@@ -1,0 +1,10 @@
+LIBRARY avis_ini
+EXPORTS
+    AvisIni_ReadStrW
+    AvisIni_ReadIntW
+    AvisIni_WriteStrW
+    AvisIni_WriteIntW
+    AvisIni_DeleteKeyW
+    AvisIni_DeleteSectionW
+    AvisIni_ListSectionsW
+    AvisIni_ListSectionKeysW

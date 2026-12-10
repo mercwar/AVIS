@@ -1,0 +1,12 @@
+LIBRARY avis_console
+EXPORTS
+    AvisCon_IsReady
+    AvisCon_AllocInstanceW
+    AvisCon_StartShellW
+    AvisCon_SendCommandW
+    AvisCon_GetInstance
+    AvisCon_GetByTabIndex
+    AvisCon_GetHwnd
+    AvisCon_Count
+    AvisCon_FreeInstance
+    AvisCon_FreeAll

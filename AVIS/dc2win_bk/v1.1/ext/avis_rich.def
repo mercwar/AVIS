@@ -1,0 +1,12 @@
+LIBRARY avis_rich
+EXPORTS
+    AvisRich_IsReady        @1
+    AvisRich_CreateW        @2
+    AvisRich_SetLexerW      @3
+    AvisRich_ApplyDarkTheme @4
+    AvisRich_SetTextW       @5
+    AvisRich_AppendTextW    @6
+    AvisRich_GetTextW       @7
+    AvisRich_Clear          @8
+    AvisRich_SetReadOnly    @9
+    AvisRich_Resize         @10

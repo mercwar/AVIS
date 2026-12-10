@@ -1,0 +1,25 @@
+<?php
+$ds       = DIRECTORY_SEPARATOR;
+$env      = require __DIR__ . $ds . 'studio_env.avis';
+$env->init();
+
+$ctrlRoot = $env->v11Root . $ds . 'avis' . $ds . 'MsvcDllStudio' . $ds . 'controls';
+$winDir   = $ctrlRoot . $ds . 'window';
+$btnDir   = $ctrlRoot . $ds . 'button';
+$sciDir   = $ctrlRoot . $ds . 'scintilla';
+$treeDir  = $ctrlRoot . $ds . 'tree';
+
+$bld      = (require __DIR__ . $ds . 'studio_builder.avis')->bind($env);
+$winBin   = (require $winDir . $ds . 'studio_window_bin.avis')->bind($env);
+$btnBin   = (require $btnDir . $ds . 'studio_button_bin.avis')->bind($env);
+$win      = (require $winDir . $ds . 'studio_window.avis')->bind($env, $winBin, null);
+$buttons  = (require $btnDir . $ds . 'studio_button.avis')->bind($env, $win, $btnBin);
+$win->bind($env, $winBin, $buttons);
+
+$sciBin   = (require $sciDir . $ds . 'studio_scintilla_bin.avis')->bind($env);
+$editor   = (require $sciDir . $ds . 'studio_scintilla.avis')->bind($env, $win, $sciBin);
+$treeBin  = (require $treeDir . $ds . 'studio_tree_bin.avis')->bind($env);
+$tree     = (require $treeDir . $ds . 'studio_tree.avis')->bind($env, $win, $editor, $bld, $treeBin);
+$ui       = (require __DIR__ . $ds . 'studio_ui.avis')->bind($env, $bld, $win, $editor, $tree, $buttons);
+
+$ui->start();

@@ -1,0 +1,68 @@
+# studio_globals.avis - Shared Buffers, Registry Session & Engine Init
+hInst      = GetModuleHandleW(NULL)
+frameClass = "AvisVbStudioFrameClass"
+dockClass  = "AvisVbStudioDockClass"
+
+# 0x0040 = GPTR
+rootDir      = GlobalAlloc(0x0040, 512)
+ideDir       = GlobalAlloc(0x0040, 512)
+treeSpec     = GlobalAlloc(0x0040, 65536)
+tagBuf       = GlobalAlloc(0x0040, 1024)
+tabPath      = GlobalAlloc(0x0040, 1024)
+titleBuf     = GlobalAlloc(0x0040, 256)
+codeBuf      = GlobalAlloc(0x0040, 131072)
+lexBuf       = GlobalAlloc(0x0040, 32)
+logBuf       = GlobalAlloc(0x0040, 65536)
+phpOut       = GlobalAlloc(0x0040, 65536)
+phpCmd       = GlobalAlloc(0x0040, 8192)
+stepDir      = GlobalAlloc(0x0040, 512)
+stepCmd      = GlobalAlloc(0x0040, 4096)
+binPath      = GlobalAlloc(0x0040, 512)
+binDir       = GlobalAlloc(0x0040, 512)
+dwmFlag      = GlobalAlloc(0x0040, 16)
+regKeyOut    = GlobalAlloc(0x0040, 16)
+regValBuf    = GlobalAlloc(0x0040, 1024)
+regSizeBuf   = GlobalAlloc(0x0040, 16)
+lastFile     = GlobalAlloc(0x0040, 1024)
+lastOpenPath = GlobalAlloc(0x0040, 1024)
+emptyW       = GlobalAlloc(0x0040, 8)
+rectBuf      = GlobalAlloc(0x0040, 32)
+
+AvisRoot_GetRootDirW(rootDir, 512)
+AvisRoot_SetWorkDirW(rootDir)
+InitTrackerEngine()
+
+# Read Registry Session Cookie (HKCU\Software\Mercwar\AvisStudio)
+winW = 1380
+winH = 840
+poke_u64(regKeyOut, 0, 0)
+RegCreateKeyExW(0x80000001, "Software\\Mercwar\\AvisStudio", 0, NULL, 0, 0x000F003F, NULL, regKeyOut, NULL)
+hRegKey = peek_u64(regKeyOut, 0)
+if hRegKey != 0
+    poke_u32(regSizeBuf, 0, 8)
+    r1 = RegQueryValueExW(hRegKey, "WindowW", NULL, NULL, regValBuf, regSizeBuf)
+    if r1 == 0
+        savedW = peek_u32(regValBuf, 0)
+        if savedW >= 800
+            winW = savedW
+        end
+    end
+    poke_u32(regSizeBuf, 0, 8)
+    r2 = RegQueryValueExW(hRegKey, "WindowH", NULL, NULL, regValBuf, regSizeBuf)
+    if r2 == 0
+        savedH = peek_u32(regValBuf, 0)
+        if savedH >= 600
+            winH = savedH
+        end
+    end
+    poke_u32(regSizeBuf, 0, 1000)
+    RegQueryValueExW(hRegKey, "LastFile", NULL, NULL, lastFile, regSizeBuf)
+    RegCloseKey(hRegKey)
+end
+
+AvisMsvc_InitX64()
+AvisPhp_InitAppW("php-ext\\php.ini", NULL)
+
+hBrBgDark   = CreateSolidBrush(0x001E1E1E)
+hBrSideDark = CreateSolidBrush(0x00252526)
+hUiFont     = CreateFontW(15, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 49, "Segoe UI")

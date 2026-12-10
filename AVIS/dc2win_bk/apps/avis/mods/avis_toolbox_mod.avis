@@ -1,0 +1,59 @@
+; ============================================================================
+; avis_toolbox_mod.avis — VB6 Control Toolbox Dock Module
+; ============================================================================
+
+let AVIS_TOOLBOX_ID    = 1404
+let AVIS_TOOLBOX_WIDTH = 110
+
+let TBX_POINTER        = 5001
+let TBX_BUTTON         = 5002
+let TBX_TEXTBOX        = 5003
+let TBX_LABEL          = 5004
+let TBX_LISTBOX        = 5005
+let TBX_CHECKBOX       = 5006
+let TBX_COMBOBOX       = 5007
+
+proc AvisToolbox_Create(hwndParent)
+    let hPanel = CreateWindowExW(EX_CLIENTEDGE, "STATIC", 0, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 0, 0, AVIS_TOOLBOX_WIDTH, 520, hwndParent, AVIS_TOOLBOX_ID, AVIS_HINST, 0)
+    CreateWindowExW(0, "BUTTON", "Pointer",  WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 4,   8, 98, 28, hwndParent, TBX_POINTER,  AVIS_HINST, 0)
+    CreateWindowExW(0, "BUTTON", "Button",   WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 4,  40, 98, 28, hwndParent, TBX_BUTTON,   AVIS_HINST, 0)
+    CreateWindowExW(0, "BUTTON", "TextBox",  WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 4,  72, 98, 28, hwndParent, TBX_TEXTBOX,  AVIS_HINST, 0)
+    CreateWindowExW(0, "BUTTON", "Label",    WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 4, 104, 98, 28, hwndParent, TBX_LABEL,    AVIS_HINST, 0)
+    CreateWindowExW(0, "BUTTON", "ListBox",  WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 4, 136, 98, 28, hwndParent, TBX_LISTBOX,  AVIS_HINST, 0)
+    CreateWindowExW(0, "BUTTON", "CheckBox", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 4, 168, 98, 28, hwndParent, TBX_CHECKBOX, AVIS_HINST, 0)
+    CreateWindowExW(0, "BUTTON", "ComboBox", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 4, 200, 98, 28, hwndParent, TBX_COMBOBOX, AVIS_HINST, 0)
+    return hPanel
+endproc
+
+proc AvisToolbox_InsertSnippet(hScintilla, toolCmd)
+    if hScintilla == 0
+        return 0
+    endif
+
+    ; SCI_REPLACESEL = 2170
+    if toolCmd == TBX_BUTTON
+        SendMessageA(hScintilla, 2170, 0, "CreateWindowExW(0, L\"BUTTON\", L\"Command1\", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 20, 20, 100, 30, hwnd, (HMENU)101, hInst, NULL);\r\n")
+        return 1
+    endif
+    if toolCmd == TBX_TEXTBOX
+        SendMessageA(hScintilla, 2170, 0, "CreateWindowExW(WS_EX_CLIENTEDGE, L\"EDIT\", L\"Text1\", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 20, 60, 180, 26, hwnd, (HMENU)102, hInst, NULL);\r\n")
+        return 1
+    endif
+    if toolCmd == TBX_LABEL
+        SendMessageA(hScintilla, 2170, 0, "CreateWindowExW(0, L\"STATIC\", L\"Label1\", WS_CHILD | WS_VISIBLE, 20, 96, 120, 22, hwnd, (HMENU)103, hInst, NULL);\r\n")
+        return 1
+    endif
+    if toolCmd == TBX_LISTBOX
+        SendMessageA(hScintilla, 2170, 0, "CreateWindowExW(WS_EX_CLIENTEDGE, L\"LISTBOX\", NULL, WS_CHILD | WS_VISIBLE | WS_VSCROLL | LBS_NOTIFY, 20, 126, 180, 120, hwnd, (HMENU)104, hInst, NULL);\r\n")
+        return 1
+    endif
+    if toolCmd == TBX_CHECKBOX
+        SendMessageA(hScintilla, 2170, 0, "CreateWindowExW(0, L\"BUTTON\", L\"Check1\", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX, 20, 254, 120, 24, hwnd, (HMENU)105, hInst, NULL);\r\n")
+        return 1
+    endif
+    if toolCmd == TBX_COMBOBOX
+        SendMessageA(hScintilla, 2170, 0, "CreateWindowExW(0, L\"COMBOBOX\", NULL, WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, 20, 286, 160, 120, hwnd, (HMENU)106, hInst, NULL);\r\n")
+        return 1
+    endif
+    return 0
+endproc

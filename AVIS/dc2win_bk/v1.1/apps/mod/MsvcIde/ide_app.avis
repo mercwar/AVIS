@@ -1,0 +1,265 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\apps\mod\MsvcIde\ide_app.avis
+if (!class_exists('AvisIdeApp', false)) {
+    class AvisIdeApp {
+        public $ffi;
+        public $store;
+        public $builder;
+        public string $v11Root;
+        public string $srcDir;
+        public string $outDir;
+        public string $iniFile;
+        public string $csvFile;
+        public string $xmlFile;
+
+        public function __construct(string $v11Root, string $srcDir, string $outDir) {
+            $this->v11Root = $v11Root;
+            $this->srcDir  = $srcDir;
+            $this->outDir  = $outDir;
+            $modDir        = $v11Root . '\\apps\\mod\\MsvcIde';
+
+            $this->iniFile = $modDir . '\\msvc_ide.ini';
+            $this->csvFile = $modDir . '\\msvc_builds.csv';
+            $this->xmlFile = $modDir . '\\MsvcIde.solution.xml';
+
+            $this->ffi = file_exists($modDir . '\\ide_ffi.bin')
+                ? avis_load_bin($modDir . '\\ide_ffi.bin')
+                : require_once $modDir . '\\ide_ffi.avis';
+            $this->ffi->init($v11Root);
+
+            $storeMod = file_exists($modDir . '\\ide_storage.bin')
+                ? avis_load_bin($modDir . '\\ide_storage.bin')
+                : require_once $modDir . '\\ide_storage.avis';
+            $this->store = $storeMod->create($this->ffi);
+
+            $buildMod = file_exists($modDir . '\\ide_build.bin')
+                ? avis_load_bin($modDir . '\\ide_build.bin')
+                : require_once $modDir . '\\ide_build.avis';
+            $this->builder = $buildMod->create($this->ffi);
+        }
+
+        public function log($win, string $msg): void {
+            $cur  = (string)$win->getControlValue(2003);
+            $next = $cur . '[' . date('H:i:s') . "] {$msg}\r\n";
+            if (strlen($next) > 28000) $next = substr($next, -22000);
+            $win->setControlValue(2003, $next);
+        }
+
+        public function openFile($win, string $path, array &$vars): void {
+            if (!file_exists($path)) {
+                $this->log($win, "Missing file: {$path}");
+                return;
+            }
+            $crlf = str_replace(["\r\n", "\r", "\n"], "\r\n", $this->store->readText($path));
+            $win->setControlValue(2005, $path);
+            $win->setControlValue(2002, $crlf);
+            $win->setControlValue(3002, 'Editor — ' . basename($path) . '  [' . dirname($path) . ']');
+            $win->invoke('set_title', ['title' => 'AVIS Code Studio — ' . $path]);
+            $vars['active_file'] = $path;
+            $this->store->setIniStr($this->iniFile, 'IDE', 'last_file', $path);
+        }
+
+        public function workspaces(): array {
+            return [
+                ['name' => 'All Project Folders',   'dirs' => [$this->srcDir, $this->v11Root . '\\ext', $this->v11Root . '\\apps', $this->v11Root . '\\apps\\json', $this->v11Root . '\\apps\\proc', $this->v11Root . '\\apps\\mod\\MsvcIde']],
+                ['name' => 'C/C++ DLL Sources',     'dirs' => [$this->srcDir, $this->v11Root . '\\ext']],
+                ['name' => 'AVIS Apps & Mods',      'dirs' => [$this->v11Root . '\\apps', $this->v11Root . '\\apps\\json', $this->v11Root . '\\apps\\proc', $this->v11Root . '\\apps\\mod\\MsvcIde']],
+                ['name' => 'OCX Controls',          'dirs' => [$this->v11Root . '\\controls\\ocx']],
+                ['name' => 'Window & Click Engine', 'dirs' => [$this->v11Root . '\\controls\\window']],
+            ];
+        }
+
+        public function refreshFiles($win, array &$vars): void {
+            $wsList = $this->workspaces();
+            $wsIdx  = (int)($vars['workspace_idx'] ?? 0);
+            $ws     = $wsList[$wsIdx] ?? $wsList[0];
+            $files  = [];
+
+            foreach ($ws['dirs'] as $dir) {
+                if (!is_dir($dir)) continue;
+                foreach (scandir($dir) ?: [] as $f) {
+                    if ($f === '.' || $f === '..') continue;
+                    if (preg_match('/\.(c|cpp|h|hpp|def|rc|avis|json|xml|csv|ini|bat)$/i', $f) === 1) {
+                        $files[] = $dir . '\\' . $f;
+                    }
+                }
+            }
+
+            $vars['__files'] = $files;
+            $labels = array_map(static fn(string $p): string => basename($p) . '  (' . basename(dirname($p)) . ')', $files);
+            $win->applyControlJson(2001, ['items' => $labels, 'selected_index' => 0]);
+            $this->store->exportSolutionXml($this->xmlFile, $ws['name'], $files);
+
+            if (!empty($files) && empty($vars['active_file'])) {
+                $this->openFile($win, $files[0], $vars);
+            }
+        }
+    }
+}
+
+return new class {
+    private function app(array $vars): AvisIdeApp {
+        if (!isset($GLOBALS['__avis_ide_app_instance'])) {
+            $v11 = (string)($vars['v11_root'] ?? 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1');
+            $src = (string)($vars['src_dir'] ?? 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\dll\\projects\\cobj');
+            $out = (string)($vars['out_dir'] ?? ($v11 . '\\ext'));
+            $GLOBALS['__avis_ide_app_instance'] = new AvisIdeApp($v11, $src, $out);
+        }
+        return $GLOBALS['__avis_ide_app_instance'];
+    }
+
+    public function on_load($win, array $args, array &$vars): void {
+        $app  = $this->app($vars);
+        $dlls = $app->ffi->activeList();
+        $app->log($win, 'Loaded DLLs: ' . (!empty($dlls) ? implode(', ', $dlls) : 'PHP fallback'));
+
+        $wsIdx     = $app->store->iniInt($app->iniFile, 'IDE', 'workspace_idx', 0);
+        $buildMode = $app->store->iniInt($app->iniFile, 'IDE', 'build_mode', 0);
+        $hideDocs  = ($app->store->iniInt($app->iniFile, 'IDE', 'docs_hidden', 0) === 1);
+
+        $vars['workspace_idx'] = $wsIdx;
+        $vars['docs_hidden']   = $hideDocs;
+        $win->setControlValue(2008, $wsIdx);
+        $win->setControlValue(2004, $buildMode);
+        if ($hideDocs) $win->applyControlJson(6001, ['visible' => false]);
+
+        $app->refreshFiles($win, $vars);
+
+        $last = $app->store->iniStr($app->iniFile, 'IDE', 'last_file', '');
+        if ($last !== '' && file_exists($last)) {
+            $app->openFile($win, $last, $vars);
+        }
+    }
+
+    public function workspace_changed($win, array $args, array &$vars): void {
+        $app = $this->app($vars);
+        $idx = (int)($args['value'] ?? $win->getControlValue(2008));
+        $vars['workspace_idx'] = $idx;
+        $app->store->setIniInt($app->iniFile, 'IDE', 'workspace_idx', $idx);
+        $app->refreshFiles($win, $vars);
+    }
+
+    public function refresh_files($win, array $args, array &$vars): void {
+        $this->app($vars)->refreshFiles($win, $vars);
+    }
+
+    public function open_selected($win, array $args, array &$vars): void {
+        $app   = $this->app($vars);
+        $idx   = (int)($args['value'] ?? $win->getControlValue(2001));
+        $files = $vars['__files'] ?? [];
+        if (isset($files[$idx])) {
+            $app->openFile($win, $files[$idx], $vars);
+        }
+    }
+
+    public function context_action($win, array $args, array &$vars): void {
+        $app  = $this->app($vars);
+        $kind = (int)$win->getControlValue(2006);
+        if ($kind <= 4) {
+            $created = $app->store->createTemplate($kind, $app->v11Root, $app->srcDir);
+            $app->refreshFiles($win, $vars);
+            $app->openFile($win, $created['path'], $vars);
+            $app->log($win, "Created {$created['path']}");
+        } elseif ($kind === 5) {
+            foreach ($app->builder->registerExplorerMenus($app->v11Root) as $line) {
+                $app->log($win, $line);
+            }
+        } elseif ($kind === 6) {
+            $target = trim((string)$win->getControlValue(2005));
+            if ($target !== '' && $app->store->deleteFile($target)) {
+                $app->log($win, "[DEL] {$target}");
+                $vars['active_file'] = '';
+                $app->refreshFiles($win, $vars);
+            }
+        }
+    }
+
+    public function save_file($win, array $args, array &$vars): void {
+        $app    = $this->app($vars);
+        $target = trim((string)$win->getControlValue(2005));
+        if ($target === '') return;
+        $body = (string)$win->getControlValue(2002);
+        $app->store->writeText($target, $body);
+        $app->store->setIniStr($app->iniFile, 'IDE', 'last_file', $target);
+        $vars['active_file'] = $target;
+        $win->setControlValue(3002, 'Editor — ' . basename($target) . ' (Saved)');
+        $app->log($win, "Saved {$target} (" . strlen($body) . " bytes)");
+    }
+
+    public function build_project($win, array $args, array &$vars): void {
+        $this->save_file($win, $args, $vars);
+        $app    = $this->app($vars);
+        $target = trim((string)$win->getControlValue(2005));
+        if ($target === '' || !file_exists($target)) return;
+
+        $mode = (int)$win->getControlValue(2004);
+        $app->store->setIniInt($app->iniFile, 'IDE', 'build_mode', $mode);
+        $app->log($win, "Building {$target} (mode={$mode})...");
+
+        $res = $app->builder->buildTarget($target, $mode, $app->v11Root, $app->outDir);
+        $app->store->logBuildCsv($app->csvFile, [date('Y-m-d H:i:s'), basename($target), $res['mode'], $res['out'], $res['ok'] ? 'OK' : 'CHECK']);
+        if (trim($res['log']) !== '') $app->log($win, trim($res['log']));
+    }
+
+    public function run_target($win, array $args, array &$vars): void {
+        $app    = $this->app($vars);
+        $target = trim((string)$win->getControlValue(2005));
+        if ($target === '') return;
+        $app->log($win, $app->builder->runTarget($target, $app->v11Root));
+    }
+
+    public function format_json($win, array $args, array &$vars): void {
+        $app = $this->app($vars);
+        $tmp = $app->v11Root . '\\apps\\mod\\MsvcIde\\__fmt_tmp.json';
+        $res = $app->store->formatJson((string)$win->getControlValue(2002), $tmp);
+        if ($res['ok']) {
+            $win->setControlValue(2002, str_replace(["\r\n", "\r", "\n"], "\r\n", $res['text']));
+$app->log($win, '[OK] Formatted JSON via avis_json.dll');
+} else {
+$app->log($win, '[ERR] ' . $res['err']);
+}
+}
+public function open_solution_xml($win, array $args, array &$vars): void {
+$app = $this->app($vars);
+if (!file_exists($app->xmlFile)) $app->refreshFiles($win, $vars);
+$app->openFile($win, $app->xmlFile, $vars);
+}
+public function run_terminal_cmd($win, array $args, array &$vars): void {
+$app = $this->app($vars);
+$cmd = trim((string)$win->getControlValue(2007));
+if ($cmd === '') return;
+$app->log($win, "> {$cmd}");
+$out = $app->builder->execCmd("cmd.exe /c {$cmd} 2>&1");
+if (trim($out) !== '') $app->log($win, trim($out));
+}
+public function fetch_ws2($win, array $args, array &$vars): void {
+$app = $this->app($vars);
+$url = trim((string)$win->getControlValue(2005));
+if (!str_starts_with($url, 'http://') && !str_starts_with($url, 'https://')) {
+$url = $app->store->iniStr($app->iniFile, 'IDE', 'last_url', 'githubusercontent.com');
+$win->setControlValue(2005, $url);
+}
+$app->store->setIniStr($app->iniFile, 'IDE', 'last_url', $url);
+$app->log($win, "Fetching {$url}...");
+$res = $app->builder->fetchUrl($url);
+if ($res['rc'] > 0 && $res['body'] !== '') {
+$win->setControlValue(2002, str_replace(["\r\n", "\r", "\n"], "\r\n", $res['body']));
+$app->log($win, '[OK] Fetched ' . strlen($res['body']) . ' bytes via avis_ws2.dll');
+} else {
+$app->log($win, "[WARN] rc={$res['rc']}");
+}
+}
+public function toggle_docs($win, array $args, array &$vars): void {
+$app   = $this->app($vars);
+$hide  = !($vars['docs_hidden'] ?? false);
+$vars['docs_hidden'] = $hide;
+$app->store->setIniInt($app->iniFile, 'IDE', 'docs_hidden', $hide ? 1 : 0);
+$win->applyControlJson(6001, ['visible' => !$hide]);
+$app->log($win, $hide ? 'Docs pane hidden.' : 'Docs pane shown.');
+}
+public function on_close($win, array $args, array &$vars): void {
+$app = $this->app($vars);
+$app->store->setIniInt($app->iniFile, 'IDE', 'build_mode', (int)$win->getControlValue(2004));
+$app->ffi->shutdown();
+}
+};

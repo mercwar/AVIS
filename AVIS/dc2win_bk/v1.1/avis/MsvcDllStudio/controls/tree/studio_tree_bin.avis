@@ -1,0 +1,216 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\avis\MsvcDllStudio\controls\tree\studio_tree_bin.avis
+return new class {
+    private $env;
+    public string $binDir     = '';
+    public string $jsonDir    = '';
+    public string $indexBin   = '';
+    public string $nodesBin   = '';
+    public string $configJson = '';
+    public string $indexJson  = '';
+    public string $nodesJson  = '';
+    public array  $config     = array();
+
+    public function bind($env): self {
+        $this->env        = $env;
+        $ds               = DIRECTORY_SEPARATOR;
+        $avisRoot         = dirname($this->env->v11Root);
+
+        $this->binDir     = $this->env->v11Root . $ds . 'bin' . $ds . 'MsvcDllStudio' . $ds . 'controls' . $ds . 'tree';
+        $this->jsonDir    = $avisRoot . $ds . 'apps' . $ds . 'MsvcDllStudio' . $ds . 'controls' . $ds . 'tree' . $ds . 'json';
+
+        @mkdir($this->binDir, 0777, true);
+        @mkdir($this->jsonDir, 0777, true);
+
+        $this->indexBin   = $this->binDir . $ds . 'tree_index.bin';
+        $this->nodesBin   = $this->binDir . $ds . 'tree_nodes.bin';
+        $this->configJson = $this->jsonDir . $ds . 'tree_config.json';
+        $this->indexJson  = $this->jsonDir . $ds . 'tree_index.json';
+        $this->nodesJson  = $this->jsonDir . $ds . 'tree_nodes.json';
+
+        $this->loadConfig();
+        return $this;
+    }
+
+    public function loadConfig(): array {
+        if (!file_exists($this->configJson)) {
+            $default = array(
+                'control' => array(
+                    'id' => 2001, 'x' => 8, 'y' => 62, 'width' => 280, 'height' => 530,
+                    'dark_theme' => 1, 'max_depth' => 2,
+                    'default_name_control_id' => 2006, 'path_display_control_id' => 2005,
+                    'fallback_name' => 'new_file',
+                ),
+                'roots' => array(
+                    array('label' => 'projects', 'rel_to_v11' => 'dll\\projects', 'expanded' => 1, 'scan' => 1),
+                ),
+                'drives' => array('C', 'D', 'E', 'F'),
+                'templates' => array(
+                    'c'    => "// {name}.c\r\n",
+                    'h'    => "#ifndef {NAME}_H\r\n#define {NAME}_H\r\n\r\n#endif\r\n",
+                    'avis' => "<?php\r\n// {name}.avis\r\n",
+                ),
+                'context_menu' => array(),
+            );
+            file_put_contents($this->configJson, json_encode($default, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        }
+        $cfg = json_decode((string)file_get_contents($this->configJson), true);
+        $this->config = is_array($cfg) ? $cfg : array();
+        return $this->config;
+    }
+
+    public function rebuildFromDisk(): array {
+        $this->loadConfig();
+        $ds       = DIRECTORY_SEPARATOR;
+        $nodes    = array();
+        $nextId   = 1;
+        $maxDepth = (int)($this->config['control']['max_depth'] ?? 2);
+
+        $scan = function (int $parentId, string $dir, int $depth) use (&$scan, &$nodes, &$nextId, $maxDepth, $ds): void {
+            if ($depth > $maxDepth || !is_dir($dir)) return;
+            $items = @scandir($dir) ?: array();
+            foreach ($items as $entry) {
+                if ($entry === '.' || $entry === '..') continue;
+                $full  = rtrim($dir, $ds) . $ds . $entry;
+                $isDir = is_dir($full) ? 1 : 0;
+                $id    = $nextId++;
+                $nodes[] = array(
+                    'id'        => $id,
+                    'parent_id' => $parentId,
+                    'label'     => $entry,
+                    'path'      => $full,
+                    'is_dir'    => $isDir,
+                    'expanded'  => 0,
+                );
+                if ($isDir === 1 && $depth < $maxDepth) {
+                    $scan($id, $full, $depth + 1);
+                }
+            }
+        };
+
+        foreach ($this->config['roots'] ?? array() as $root) {
+            $rel     = str_replace(array('/', '\\'), $ds, (string)($root['rel_to_v11'] ?? ''));
+            $fullDir = $rel !== '' ? ($this->env->v11Root . $ds . $rel) : (string)($root['path'] ?? '');
+            if ($fullDir !== '' && is_dir($fullDir)) {
+                $rootId  = $nextId++;
+                $nodes[] = array(
+                    'id'        => $rootId,
+                    'parent_id' => 0,
+                    'label'     => (string)($root['label'] ?? basename($fullDir)),
+                    'path'      => $fullDir,
+                    'is_dir'    => 1,
+                    'expanded'  => (int)($root['expanded'] ?? 1),
+                );
+                if (!empty($root['scan'])) {
+                    $scan($rootId, $fullDir, 0);
+                }
+            }
+        }
+
+        foreach ($this->config['drives'] ?? array() as $ltr) {
+            $drv = rtrim((string)$ltr, ':\\/') . ':' . $ds;
+            if (is_dir($drv)) {
+                $nodes[] = array(
+                    'id'        => $nextId++,
+                    'parent_id' => 0,
+                    'label'     => $drv,
+                    'path'      => rtrim($drv, $ds),
+                    'is_dir'    => 1,
+                    'expanded'  => 0,
+                );
+            }
+        }
+
+        $this->saveJson($nodes);
+        $this->compileJsonToBins();
+        return $nodes;
+    }
+
+    public function saveJson(array $nodes): void {
+        $index = array();
+        foreach ($nodes as $offset => $n) {
+            $index[] = array(
+                'id'        => (int)$n['id'],
+                'parent_id' => (int)$n['parent_id'],
+                'offset'    => (int)$offset,
+                'is_dir'    => (int)$n['is_dir'],
+                'expanded'  => (int)($n['expanded'] ?? 0),
+            );
+        }
+        file_put_contents($this->indexJson, json_encode($index, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        file_put_contents($this->nodesJson, json_encode($nodes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+
+    public function compileJsonToBins(): array {
+        $this->loadConfig();
+        if (!file_exists($this->nodesJson)) {
+            return $this->rebuildFromDisk();
+        }
+
+        $nodes = json_decode((string)file_get_contents($this->nodesJson), true);
+        if (!is_array($nodes)) {
+            return $this->rebuildFromDisk();
+        }
+
+        $index = file_exists($this->indexJson)
+            ? json_decode((string)file_get_contents($this->indexJson), true)
+            : null;
+
+        $payload = json_encode(array('config' => $this->config, 'nodes' => $nodes), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($payload === false) $payload = '{"config":{},"nodes":[]}';
+
+        $crc     = crc32($payload);
+        $len     = strlen($payload);
+        $nodeHdr = pack('a4VV', 'AVND', $len, $crc);
+        file_put_contents($this->nodesBin, $nodeHdr . $payload);
+
+        $count   = count($nodes);
+        $idxBody = pack('a4V', 'AVIX', $count);
+        foreach ($nodes as $offset => $n) {
+            $ix    = (is_array($index) && isset($index[$offset])) ? $index[$offset] : $n;
+            $flags = ((int)($ix['is_dir'] ?? 0) & 1) | (((int)($ix['expanded'] ?? 0) & 1) << 1);
+            $idxBody .= pack(
+                'VVVV',
+                (int)($ix['id'] ?? ($offset + 1)),
+                (int)($ix['parent_id'] ?? 0),
+                (int)($ix['offset'] ?? $offset),
+                $flags
+            );
+        }
+        file_put_contents($this->indexBin, $idxBody);
+        return $nodes;
+    }
+
+    public function loadBins(): array {
+        if (!file_exists($this->indexBin) || !file_exists($this->nodesBin)) {
+            return file_exists($this->nodesJson) ? $this->compileJsonToBins() : $this->rebuildFromDisk();
+        }
+
+        $idxRaw  = (string)file_get_contents($this->indexBin);
+        $nodeRaw = (string)file_get_contents($this->nodesBin);
+        if (strlen($idxRaw) < 8 || strlen($nodeRaw) < 12) {
+            return $this->compileJsonToBins();
+        }
+
+        $ixHdr = unpack('a4magic/Vcount', substr($idxRaw, 0, 8));
+        $ndHdr = unpack('a4magic/Vlen/Vcrc', substr($nodeRaw, 0, 12));
+        if (($ixHdr['magic'] ?? '') !== 'AVIX' || ($ndHdr['magic'] ?? '') !== 'AVND') {
+            return $this->compileJsonToBins();
+        }
+
+        $rawJson = substr($nodeRaw, 12, (int)$ndHdr['len']);
+        if (strlen($rawJson) !== (int)$ndHdr['len'] || (crc32($rawJson) & 0xFFFFFFFF) !== ((int)$ndHdr['crc'] & 0xFFFFFFFF)) {
+            return $this->compileJsonToBins();
+        }
+
+        $decoded = json_decode($rawJson, true);
+        if (!is_array($decoded) || !isset($decoded['nodes']) || count($decoded['nodes']) !== (int)$ixHdr['count']) {
+            return $this->compileJsonToBins();
+        }
+
+        if (isset($decoded['config']) && is_array($decoded['config'])) {
+            $this->config = $decoded['config'];
+        }
+        return $decoded['nodes'];
+    }
+};

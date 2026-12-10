@@ -1,0 +1,34 @@
+0:00:00 Tab1 PageLoad
+0:00:02 Tab1 StartNav3 #typed
+0:00:02 Tab1 FinishNav3 ERR_ABORTED
+0:00:02 Tab1 StartNav4 #typed
+0:00:03 Tab1 FinishNav4
+0:00:03 Tab1 PageLoad
+0:00:03 Tab1 StartNav5 #typed
+0:00:03 Tab1 FinishNav5 ERR_ABORTED
+0:00:03 Tab1 StartNav6 #typed
+0:00:04 Tab1 FinishNav6
+0:00:04 Tab1 PageLoad
+0:00:07 Tab1 StartNav7 #typed
+0:00:07 Tab1 FinishNav7
+0:00:07 Tab1 PageLoad
+0:00:10 Tab1 StartNav8 #google #typed
+0:00:10 Tab1 FinishNav8
+0:00:11 Tab1 StartNav11 #google #renderer-script #link
+0:00:11 Tab1 FinishNav11
+0:00:11 Tab1 PageLoad #google
+0:00:11 Tab1 StartNav12 #google #renderer-script #link
+0:00:11 Tab1 FinishNav12
+0:00:11 Tab1 StartNav13 #google #renderer-script #link
+0:00:11 Tab1 FinishNav13
+0:00:14 Tab1 StartNav14 #google #typed
+0:00:14 Tab1 FinishNav14
+0:00:15 Tab1 StartNav15 #google #renderer-script #link
+0:00:15 Tab1 FinishNav15
+0:00:15 Tab1 StartNav16 #google #renderer-script #link
+0:00:15 Tab1 FinishNav16
+0:00:15 Tab1 PageLoad #google
+0:00:18 Tab1 StartNav17 #typed
+0:00:18 Tab1 FinishNav17
+0:00:19 Tab1 PageLoad
+0:00:25 Tab1 StartNav20 #typed

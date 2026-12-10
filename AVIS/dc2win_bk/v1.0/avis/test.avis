@@ -1,0 +1,60 @@
+# constellation_demo.avis — Aligned Menu + Non-Overlapping Custom GDI Status Text
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_menu.dll"
+
+hInst = GetModuleHandleW(0)
+className = "AvisConstellationWnd"
+windowTitle = "AVIS v1.0 — Constellation Gateway"
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(0, MAKEINTRESOURCE(32512))
+wc.hbrBackground = CreateSolidBrush(RGB(10, 14, 24))
+wc.lpszClassName = className
+
+RegisterClassExW(&wc)
+
+hwnd = CreateWindowExW(0, className, windowTitle, WS_OVERLAPPEDWINDOW | WS_VISIBLE, 120, 120, 800, 500, 0, 0, hInst, 0)
+
+# Menu cards aligned at x=50 below Menu_DrawOverlay's built-in header
+menu = Menu_Create(hwnd)
+Menu_AddItem(menu, 1, "LAUNCH GATEWAY", "Initialize Constellation Uplink", 50, 115, 420, 64)
+Menu_AddItem(menu, 2, "TOGGLE FX", "Switch Visual Shader Pipeline", 50, 195, 420, 64)
+Menu_AddItem(menu, 3, "EXIT GATEWAY", "Close AVIS Runtime Session", 50, 275, 420, 64)
+
+Menu_BindCallback(menu, 1, "avis_menu.dll", "Stub_LaunchApp")
+Menu_BindCallback(menu, 2, "avis_menu.dll", "Stub_ToggleFx")
+Menu_BindCallback(menu, 3, "avis_menu.dll", "Stub_ExitApp")
+
+on_paint hwnd
+    PAINTSTRUCT ps
+    hdc = BeginPaint(hwnd, &ps)
+
+    bgBrush = CreateSolidBrush(RGB(10, 14, 24))
+    FillRect(hdc, &ps.rcPaint, bgBrush)
+    DeleteObject(bgBrush)
+
+    Menu_DrawOverlay(menu)
+
+    # Custom GDI text aligned at x=50 cleanly below the menu cards
+    SetBkMode(hdc, 1)
+    SetTextColor(hdc, RGB(0, 229, 255))
+    TextOutW(hdc, 50, 368, "MERCWAR CONSTELLATION // AVIS NATIVE RUNTIME", 44)
+    SetTextColor(hdc, RGB(140, 175, 200))
+    TextOutW(hdc, 50, 392, "STATUS: READY  |  ABI: X64 WINAPI  |  HEADER: WINDOWS_HDR.DLL", 61)
+
+    EndPaint(hwnd, &ps)
+end
+
+ShowWindow(hwnd, 5)
+UpdateWindow(hwnd)
+
+MSG msg
+while GetMessageW(&msg, 0, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+    Menu_Poll(menu)
+end

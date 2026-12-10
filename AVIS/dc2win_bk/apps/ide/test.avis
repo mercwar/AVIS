@@ -1,0 +1,635 @@
+; ============================================================================
+; avis/apps/avis/mdi_scintilla_ide.avis — MDI + AvisRich + File TreeView + Function TreeView + MSVC
+; ============================================================================
+
+include "ext\avis_root.dll"
+include "ext\avis_rich.dll"
+include "apps\avis\mods\avis_common.avis"
+include "apps\avis\mods\avis_mdi_mod.avis"
+include "apps\avis\mods\avis_tree_mod.avis"
+include "apps\avis\mods\avis_msvc_mod.avis"
+include "apps\avis\mods\avis_msvcex_mod.avis"
+
+; Buffers (isolated IDs 1902-1912)
+_FG_LetEx(0, 1902, 512)
+let pTagW        = _FG_GetEx(0, 1902)
+
+_FG_LetEx(0, 1903, 512)
+let pTxtW        = _FG_GetEx(0, 1903)
+
+_FG_LetEx(0, 1904, 1024)
+let pFullFileW   = _FG_GetEx(0, 1904)
+
+_FG_LetEx(0, 1905, 65536)
+let pFileRawA    = _FG_GetEx(0, 1905)
+
+_FG_LetEx(0, 1906, 131072)
+let pFileWideW   = _FG_GetEx(0, 1906)
+
+_FG_LetEx(0, 1907, 16)
+let pBytesRead   = _FG_GetEx(0, 1907)
+
+_FG_LetEx(0, 1908, 512)
+let pFuncLineW   = _FG_GetEx(0, 1908)
+
+_FG_LetEx(0, 1909, 1024)
+let pChildTitleW = _FG_GetEx(0, 1909)
+
+_FG_LetEx(0, 1910, 128)
+let pTvInsert    = _FG_GetEx(0, 1910)
+
+_FG_LetEx(0, 1911, 64)
+let pTvItem      = _FG_GetEx(0, 1911)
+
+_FG_LetEx(0, 1912, 64)
+let pRootTitleW  = _FG_GetEx(0, 1912)
+
+let FRAME_CLASS  = "AvisMdiRichFrameWnd"
+let CHILD_CLASS  = "AvisMdiRichDocChild"
+let APP_TITLE    = "AVIS Studio MDI — AvisRich + File Tree + Function Tree + MSVC"
+
+let FUNC_TREE_ID = 1405
+let BLD_OUT_ID   = 1406
+let SCI_CTRL_ID  = 2001
+
+let WORK_DIR     = "apps\\avis\\workspace"
+let TARGET_EXE   = "apps\\avis\\workspace\\app.exe"
+
+; Menu IDs
+let IDM_FILE_NEW  = 4000
+let IDM_FILE_SAVE = 4001
+let IDM_FILE_EXIT = 4002
+let IDM_BLD_EXE   = 4101
+let IDM_BLD_DLL   = 4102
+let IDM_BLD_RUN   = 4103
+let IDM_BLD_STOP  = 4104
+let IDM_WIN_CASC  = 4201
+let IDM_WIN_TILEH = 4202
+let IDM_WIN_TILEV = 4203
+
+; MDI & TreeView Constants
+let WM_MDIACTIVATE  = 546
+let WM_MDITILE      = 550
+let WM_MDICASCADE   = 551
+let WM_MDIGETACTIVE = 553
+let TVM_DELETEITEM  = 4353
+let TVM_EXPAND      = 4354
+let TVM_GETNEXTITEM = 4362
+let TVM_INSERTITEMW = 4402
+let TVM_GETITEMW    = 4414
+let TVI_ROOT        = -65536
+let TVI_LAST        = -65534
+let TVGN_CARET      = 9
+let TVE_EXPAND      = 2
+
+; ----------------------------------------------------------------------------
+; Insert Item into Right Native SysTreeView32 Function Tree
+; ----------------------------------------------------------------------------
+proc Ide_FuncTreeInsertW(hFuncTv, hParent, textW, lineParam)
+    ; TVINSERTSTRUCTW (x64):
+    ; +0:  HTREEITEM hParent
+    ; +8:  HTREEITEM hInsertAfter
+    ; +16: UINT mask (TVIF_TEXT=1 | TVIF_PARAM=4 = 5)
+    ; +40: LPWSTR pszText
+    ; +64: LPARAM lParam (1-based line number)
+    RtlZeroMemory(pTvInsert, 128)
+
+    let parVal  = hParent
+    let insLast = TVI_LAST
+    let maskVal = 5
+    let txtPtr  = textW
+    let lParamV = lineParam
+
+    RtlMoveMemory(pTvInsert, &parVal, 8)
+    let offAfter = pTvInsert + 8
+    RtlMoveMemory(offAfter, &insLast, 8)
+    let offMask  = pTvInsert + 16
+    RtlMoveMemory(offMask, &maskVal, 4)
+    let offText  = pTvInsert + 40
+    RtlMoveMemory(offText, &txtPtr, 8)
+    let offParam = pTvInsert + 64
+    RtlMoveMemory(offParam, &lParamV, 8)
+
+    return SendMessageW(hFuncTv, TVM_INSERTITEMW, 0, pTvInsert)
+endproc
+
+; ----------------------------------------------------------------------------
+; Scan pFileWideW (UTF-16) for "proc " / "wndproc " into Right Function TreeView
+; ----------------------------------------------------------------------------
+proc Ide_ScanFunctionsToTreeW(hwndMain)
+    let hFuncTv = GetDlgItem(hwndMain, FUNC_TREE_ID)
+    if hFuncTv == 0
+        return 0
+    endif
+
+    ; TVM_DELETEITEM with TVI_ROOT (-65536) clears all items
+    SendMessageW(hFuncTv, TVM_DELETEITEM, 0, TVI_ROOT)
+
+    RtlZeroMemory(pRootTitleW, 64)
+    lstrcpyW(pRootTitleW, "Functions")
+    let hRootFn = Ide_FuncTreeInsertW(hFuncTv, TVI_ROOT, pRootTitleW, 0)
+
+    let totalW = lstrlenW(pFileWideW)
+    if totalW <= 0
+        return 0
+    endif
+
+    let idx    = 0
+    let outPos = 0
+    let lineNo = 1
+    RtlZeroMemory(pFuncLineW, 512)
+
+    while idx < totalW
+        let byteOff = idx * 2
+        let pCh     = pFileWideW + byteOff
+        let ch      = 0
+        RtlMoveMemory(&ch, pCh, 2)
+
+        let isEnd = 0
+        if ch == 10
+            let isEnd = 1
+        endif
+        if ch == 13
+            let isEnd = 1
+        endif
+
+        if isEnd == 1
+            if outPos > 0
+                let isFn = 0
+                let c0 = 0
+                let c1 = 0
+                let c2 = 0
+                let c3 = 0
+                let c4 = 0
+                let p1 = pFuncLineW + 2
+                let p2 = pFuncLineW + 4
+                let p3 = pFuncLineW + 6
+                let p4 = pFuncLineW + 8
+                RtlMoveMemory(&c0, pFuncLineW, 2)
+                RtlMoveMemory(&c1, p1, 2)
+                RtlMoveMemory(&c2, p2, 2)
+                RtlMoveMemory(&c3, p3, 2)
+                RtlMoveMemory(&c4, p4, 2)
+
+                ; "proc "
+                if c0 == 112
+                    if c1 == 114
+                        if c2 == 111
+                            if c3 == 99
+                                if c4 == 32
+                                    let isFn = 1
+                                endif
+                            endif
+                        endif
+                    endif
+                endif
+
+                ; "wndproc "
+                if c0 == 119
+                    if c1 == 110
+                        if c2 == 100
+                            if c3 == 112
+                                let isFn = 1
+                            endif
+                        endif
+                    endif
+                endif
+
+                if isFn == 1
+                    Ide_FuncTreeInsertW(hFuncTv, hRootFn, pFuncLineW, lineNo)
+                endif
+
+                RtlZeroMemory(pFuncLineW, 512)
+                let outPos = 0
+            endif
+            if ch == 10
+                let lineNo = lineNo + 1
+            endif
+        endif
+
+        if isEnd == 0
+            if outPos < 250
+                let dstOff = outPos * 2
+                let pDst   = pFuncLineW + dstOff
+                RtlMoveMemory(pDst, &ch, 2)
+                let outPos = outPos + 1
+            endif
+        endif
+
+        let idx = idx + 1
+    endwhile
+
+    SendMessageW(hFuncTv, TVM_EXPAND, TVE_EXPAND, hRootFn)
+    return 1
+endproc
+
+; ----------------------------------------------------------------------------
+; Jump to Selected Function Node in Active AvisRich Scintilla MDI Child
+; ----------------------------------------------------------------------------
+proc Ide_JumpToSelectedFuncTree(hwndMain)
+    let hMdi    = GetDlgItem(hwndMain, AVIS_MDI_ID)
+    let hFuncTv = GetDlgItem(hwndMain, FUNC_TREE_ID)
+    if hMdi == 0
+        return 0
+    endif
+    if hFuncTv == 0
+        return 0
+    endif
+
+    let hSel = SendMessageW(hFuncTv, TVM_GETNEXTITEM, TVGN_CARET, 0)
+    if hSel == 0
+        return 0
+    endif
+
+    ; TVITEMW: mask=TVIF_PARAM (4), hItem=hSel, lParam at +48
+    RtlZeroMemory(pTvItem, 64)
+    let maskP = 4
+    RtlMoveMemory(pTvItem, &maskP, 4)
+    let offHItem = pTvItem + 8
+    RtlMoveMemory(offHItem, &hSel, 8)
+    SendMessageW(hFuncTv, TVM_GETITEMW, 0, pTvItem)
+
+    let targetLine = 0
+    let offParam   = pTvItem + 48
+    RtlMoveMemory(&targetLine, offParam, 8)
+
+    if targetLine <= 0
+        return 0
+    endif
+
+    let hDoc = SendMessageW(hMdi, WM_MDIGETACTIVE, 0, 0)
+    if hDoc == 0
+        return 0
+    endif
+    let hSci = GetDlgItem(hDoc, SCI_CTRL_ID)
+    if hSci == 0
+        return 0
+    endif
+
+    let zLine = targetLine + -1
+    ; SCI_GOTOLINE = 2024, SCI_SCROLLCARET = 2169
+    SendMessageA(hSci, 2024, zLine, 0)
+    SendMessageA(hSci, 2169, 0, 0)
+    SetFocus(hSci)
+    return 1
+endproc
+
+; ----------------------------------------------------------------------------
+; Create MDI Child Document Window
+; ----------------------------------------------------------------------------
+proc Ide_CreateMdiChild(hMdi, titleW, x, y, w, h)
+    let hDoc = AvisMdi_LoadChild(hMdi, CHILD_CLASS, titleW, x, y, w, h)
+    if hDoc == 0
+        let childStyle = WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | 131072 | 65536
+        let hDoc = CreateWindowExW(0, CHILD_CLASS, titleW, childStyle, x, y, w, h, hMdi, 50001, AVIS_HINST, 0)
+    endif
+    return hDoc
+endproc
+
+; ----------------------------------------------------------------------------
+; Open Selected File from Left File TreeView into MDI AvisRich Scintilla Child
+; ----------------------------------------------------------------------------
+proc Ide_OpenTreeFileInMdi(hwndMain)
+    let hTree   = GetDlgItem(hwndMain, AVIS_TREE_ID)
+    let hMdi    = GetDlgItem(hwndMain, AVIS_MDI_ID)
+    let hBldOut = GetDlgItem(hwndMain, BLD_OUT_ID)
+
+    if hTree == 0
+        return 0
+    endif
+    if hMdi == 0
+        return 0
+    endif
+
+    let hSel = AvisTree_GetSelectedItem(hTree)
+    if hSel == 0
+        return 0
+    endif
+
+    let isDir = AvisTree_IsItemFolder(hTree, hSel)
+    if isDir == 1
+        return 0
+    endif
+
+    RtlZeroMemory(pTagW, 512)
+    let tagLen = AvisTree_GetItemTagW(hTree, hSel, pTagW, 250)
+    if tagLen == 0
+        RtlZeroMemory(pTxtW, 512)
+        AvisTree_GetItemTextW(hTree, hSel, pTxtW, 250)
+        lstrcpyW(pTagW, pTxtW)
+    endif
+
+    if lstrcmpW(pTagW, "__placeholder__") == 0
+        return 0
+    endif
+
+    RtlZeroMemory(pFullFileW, 1024)
+    AvisRoot_MakePathW(pAppDirW, pTagW, pFullFileW, 500)
+
+    let hFile = CreateFileW(pFullFileW, -2147483648, 1, 0, 3, 128, 0)
+    if hFile == -1
+        SetWindowTextW(hBldOut, pFullFileW)
+        return 0
+    endif
+
+    RtlZeroMemory(pFileRawA, 65536)
+    RtlZeroMemory(pBytesRead, 16)
+    ReadFile(hFile, pFileRawA, 65530, pBytesRead, 0)
+    CloseHandle(hFile)
+
+    RtlZeroMemory(pFileWideW, 131072)
+    MultiByteToWideChar(65001, 0, pFileRawA, -1, pFileWideW, 65000)
+
+    let hDoc = Ide_CreateMdiChild(hMdi, pTagW, 20, 20, 620, 440)
+    if hDoc == 0
+        return 0
+    endif
+
+    let hSci = GetDlgItem(hDoc, SCI_CTRL_ID)
+    if hSci > 0
+        AvisRich_SetReadOnly(hSci, 0)
+        AvisRich_SetTextW(hSci, pFileWideW)
+
+        ShowWindow(hDoc, SW_SHOW)
+        SendMessageW(hMdi, WM_MDIACTIVATE, hDoc, 0)
+        BringWindowToTop(hDoc)
+        SetFocus(hSci)
+    endif
+
+    SetWindowTextW(hwndMain, pFullFileW)
+    SetWindowTextW(hBldOut, pFullFileW)
+    Ide_ScanFunctionsToTreeW(hwndMain)
+    return 1
+endproc
+
+; ----------------------------------------------------------------------------
+; Save Active MDI AvisRich Document Back to Disk
+; ----------------------------------------------------------------------------
+proc Ide_SaveActiveMdiDoc(hwndMain)
+    let hMdi    = GetDlgItem(hwndMain, AVIS_MDI_ID)
+    let hBldOut = GetDlgItem(hwndMain, BLD_OUT_ID)
+    if hMdi == 0
+        return 0
+    endif
+
+    let hDoc = SendMessageW(hMdi, WM_MDIGETACTIVE, 0, 0)
+    if hDoc == 0
+        SetWindowTextW(hBldOut, "[Save] No active MDI document.")
+        return 0
+    endif
+
+    let hSci = GetDlgItem(hDoc, SCI_CTRL_ID)
+    if hSci == 0
+        return 0
+    endif
+
+    RtlZeroMemory(pChildTitleW, 1024)
+    GetWindowTextW(hDoc, pChildTitleW, 500)
+
+    RtlZeroMemory(pFullFileW, 1024)
+    AvisRoot_MakePathW(pAppDirW, pChildTitleW, pFullFileW, 500)
+
+    RtlZeroMemory(pFileWideW, 131072)
+    AvisRich_GetTextW(hSci, pFileWideW, 65000)
+
+    RtlZeroMemory(pFileRawA, 65536)
+    let wLen   = lstrlenW(pFileWideW)
+    let aBytes = WideCharToMultiByte(65001, 0, pFileWideW, wLen, pFileRawA, 65530, 0, 0)
+
+    let hOutF = CreateFileW(pFullFileW, 1073741824, 0, 0, 2, 128, 0)
+    if hOutF == -1
+        SetWindowTextW(hBldOut, "[Save] Failed to open file for writing.")
+        return 0
+    endif
+
+    RtlZeroMemory(pBytesRead, 16)
+    WriteFile(hOutF, pFileRawA, aBytes, pBytesRead, 0)
+    CloseHandle(hOutF)
+
+    SetWindowTextW(hBldOut, pFullFileW)
+    Ide_ScanFunctionsToTreeW(hwndMain)
+    return 1
+endproc
+
+; ----------------------------------------------------------------------------
+; MDI Child Document Window Procedure (Hosts AvisRich Scintilla Control)
+; ----------------------------------------------------------------------------
+wndproc MdiRichChildProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let hSci = AvisRich_CreateW(hwnd, SCI_CTRL_ID, 0, 0, 620, 440, "cpp")
+        if hSci > 0
+            AvisRich_ApplyDarkTheme(hSci, 10, 1)
+        endif
+        return 0
+    endif
+
+    if uMsg == MSG_SIZE
+        if wParam == SIZE_MINIMIZED
+            return 0
+        endif
+        let hSci = GetDlgItem(hwnd, SCI_CTRL_ID)
+        let cw   = Avis_GetSizeWidth(lParam)
+        let ch   = Avis_GetSizeHeight(lParam)
+        if hSci > 0
+            AvisRich_Resize(hSci, 0, 0, cw, ch)
+        endif
+        return 0
+    endif
+
+    if uMsg == WM_MDIACTIVATE
+        if lParam == hwnd
+            let hSciAct = GetDlgItem(hwnd, SCI_CTRL_ID)
+            if hSciAct > 0
+                RtlZeroMemory(pFileWideW, 131072)
+                AvisRich_GetTextW(hSciAct, pFileWideW, 65000)
+                let hwndMain = GetParent(GetParent(hwnd))
+                Ide_ScanFunctionsToTreeW(hwndMain)
+            endif
+        endif
+        return 0
+    endif
+
+    return DefMDIChildProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+; ----------------------------------------------------------------------------
+; Main MDI Frame Window Procedure
+; ----------------------------------------------------------------------------
+wndproc MdiRichFrameProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        ; Menu Bar (File + Build MSVC + Window)
+        let hBar  = CreateMenu()
+        let hFile = CreatePopupMenu()
+        let hBld  = CreatePopupMenu()
+        let hWin  = CreatePopupMenu()
+
+        AppendMenuW(hFile, 0, IDM_FILE_NEW,  "New Document")
+        AppendMenuW(hFile, 0, IDM_FILE_SAVE, "Save Active Document")
+        AppendMenuW(hFile, 2048, 0, 0)
+        AppendMenuW(hFile, 0, IDM_FILE_EXIT, "Exit")
+
+        AppendMenuW(hBld, 0, IDM_BLD_EXE,  "Compile EXE (MSVC x64)")
+        AppendMenuW(hBld, 0, IDM_BLD_DLL,  "Compile DLL (MSVC x64)")
+        AppendMenuW(hBld, 2048, 0, 0)
+        AppendMenuW(hBld, 0, IDM_BLD_RUN,  "Build & Run")
+        AppendMenuW(hBld, 0, IDM_BLD_STOP, "Stop Target")
+
+        AppendMenuW(hWin, 0, IDM_WIN_CASC,  "Cascade")
+        AppendMenuW(hWin, 0, IDM_WIN_TILEH, "Tile Horizontal")
+        AppendMenuW(hWin, 0, IDM_WIN_TILEV, "Tile Vertical")
+
+        AppendMenuW(hBar, 16, hFile, "File")
+        AppendMenuW(hBar, 16, hBld,  "Build")
+        AppendMenuW(hBar, 16, hWin,  "Window")
+        SetMenu(hwnd, hBar)
+        DrawMenuBar(hwnd)
+
+        ; 1. MDIClient Workspace
+        let hMdi = AvisMdi_CreateClient(hwnd, 50000)
+
+        ; 2. Left File Explorer TreeView (created once via AvisTreeMod_Create)
+        let hTree = AvisTreeMod_Create(hwnd, 8, 8, 250, 500)
+        AvisTreeMod_LoadFromPhp(hTree, "Project1 (AVIS + MSVC)", "", "")
+        SetWindowPos(hTree, 0, 8, 8, 250, 500, 64)
+
+        ; 3. Right Function TreeView (native SysTreeView32 so it never conflicts with hTree)
+        let funcTvStyle = WS_CHILD | WS_VISIBLE | WS_VSCROLL | 39
+        let hFuncTv = CreateWindowExW(EX_CLIENTEDGE, "SysTreeView32", 0, funcTvStyle, 894, 8, 220, 500, hwnd, FUNC_TREE_ID, AVIS_HINST, 0)
+        SendMessageW(hFuncTv, 4381, 0, 1973790)
+        SendMessageW(hFuncTv, 4382, 0, 14474460)
+        SendMessageW(hFuncTv, 4392, 0, 5921370)
+
+        ; 4. Bottom MSVC Output Bar
+        let bldStyle = WS_CHILD | WS_VISIBLE | WS_VSCROLL | 4 | 64 | 2048
+        let hBldOut  = CreateWindowExW(EX_CLIENTEDGE, "EDIT", "AVIS MDI Rich Studio Ready — Double-click any file on the left.", bldStyle, 8, 516, 1106, 110, hwnd, BLD_OUT_ID, AVIS_HINST, 0)
+        AvisMsvcMod_Boot(hBldOut)
+        return 0
+    endif
+
+    let hMdi = GetDlgItem(hwnd, AVIS_MDI_ID)
+
+    if uMsg == MSG_SIZE
+        if wParam == SIZE_MINIMIZED
+            return 0
+        endif
+        let totalW = Avis_GetSizeWidth(lParam)
+        let totalH = Avis_GetSizeHeight(lParam)
+        if totalW > 0
+            if totalH > 0
+                let workH = totalH + -126
+                let mdiW  = totalW + -494
+                let funcX = totalW + -228
+                let outW  = totalW + -16
+                let outY  = workH + 16
+
+                SetWindowPos(GetDlgItem(hwnd, AVIS_TREE_ID), 0, 8,     8,    250,   workH, 64)
+                MoveWindow(hMdi,                                266,   8,    mdiW,  workH, 1)
+                SetWindowPos(GetDlgItem(hwnd, FUNC_TREE_ID), 0, funcX, 8,    220,   workH, 64)
+                MoveWindow(GetDlgItem(hwnd, BLD_OUT_ID),        8,     outY, outW,  102,   1)
+            endif
+        endif
+        return 0
+    endif
+
+    if uMsg == 78
+        let pCode  = lParam + 16
+        let nmCode = 0
+        RtlMoveMemory(&nmCode, pCode, 4)
+
+        if nmCode == 4294967293
+            let pFrom = 0
+            RtlMoveMemory(&pFrom, lParam, 8)
+            if pFrom == GetDlgItem(hwnd, AVIS_TREE_ID)
+                Ide_OpenTreeFileInMdi(hwnd)
+                return 0
+            endif
+            if pFrom == GetDlgItem(hwnd, FUNC_TREE_ID)
+                Ide_JumpToSelectedFuncTree(hwnd)
+                return 0
+            endif
+        endif
+        return 0
+    endif
+
+    if uMsg == 273
+        let hBldC = GetDlgItem(hwnd, BLD_OUT_ID)
+
+        if wParam == TREE_CMD_OPEN
+            Ide_OpenTreeFileInMdi(hwnd)
+            return 0
+        endif
+        if wParam == TREE_CMD_REFR
+            let hTreeR = GetDlgItem(hwnd, AVIS_TREE_ID)
+            AvisTreeMod_LoadFromPhp(hTreeR, "Project1 (AVIS + MSVC)", "", "")
+            return 0
+        endif
+        if wParam == IDM_FILE_NEW
+            Ide_CreateMdiChild(hMdi, "workspace\\untitled.c", 16, 16, 620, 440)
+            return 0
+        endif
+        if wParam == IDM_FILE_SAVE
+            Ide_SaveActiveMdiDoc(hwnd)
+            return 0
+        endif
+        if wParam == IDM_BLD_EXE
+            Ide_SaveActiveMdiDoc(hwnd)
+            AvisMsvcMod_BuildExe(hBldC, WORK_DIR, "app.exe")
+            return 0
+        endif
+        if wParam == IDM_BLD_DLL
+            Ide_SaveActiveMdiDoc(hwnd)
+            AvisMsvcMod_BuildDll(hBldC, WORK_DIR)
+            return 0
+        endif
+        if wParam == IDM_BLD_RUN
+            Ide_SaveActiveMdiDoc(hwnd)
+            if AvisMsvcMod_BuildExe(hBldC, WORK_DIR, "app.exe") == 0
+                AvisMsvcExMod_Start(hBldC, TARGET_EXE, "", WORK_DIR, 1)
+            endif
+            return 0
+        endif
+        if wParam == IDM_BLD_STOP
+            AvisMsvcExMod_Stop(hBldC)
+            return 0
+        endif
+        if wParam == IDM_WIN_CASC
+            SendMessageW(hMdi, WM_MDICASCADE, 0, 0)
+            return 0
+        endif
+        if wParam == IDM_WIN_TILEH
+            SendMessageW(hMdi, WM_MDITILE, 1, 0)
+            return 0
+        endif
+        if wParam == IDM_WIN_TILEV
+            SendMessageW(hMdi, WM_MDITILE, 0, 0)
+            return 0
+        endif
+        if wParam == IDM_FILE_EXIT
+            PostQuitMessage(0)
+            return 0
+        endif
+    endif
+
+    if uMsg == MSG_DESTROY
+        AvisMsvcEx_StopTarget()
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefFrameProcW(hwnd, hMdi, uMsg, wParam, lParam)
+endwndproc
+
+Avis_RegisterClass(FRAME_CLASS, MdiRichFrameProc, COLOR_APPWORKSPACE + 1)
+Avis_RegisterClass(CHILD_CLASS, MdiRichChildProc, COLOR_BTNFACE + 1)
+
+let winStyle = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE
+let hwndMain = CreateWindowExW(0, FRAME_CLASS, APP_TITLE, winStyle, 100, 100, 1200, 720, 0, 0, AVIS_HINST, 0)
+
+ShowWindow(hwndMain, SW_SHOW)
+UpdateWindow(hwndMain)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

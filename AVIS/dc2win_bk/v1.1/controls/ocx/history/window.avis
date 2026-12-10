@@ -1,0 +1,431 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\ocx\window.avis
+return new class {
+    public int $hwnd = 0;
+    public int $id   = 0;
+    public array $spec = [];
+    public string $loadedJsonPath = '';
+
+    private $dock       = null;
+    private $u32Ref     = null;
+    private $k32Ref     = null;
+    private $avisApi    = null;
+    private $toWideFn   = null;
+    private $clsName    = null;
+    private $wc         = null;
+
+    private bool $isTopLevel  = false;
+    private bool $isRunning   = true;
+    private bool $isBusy      = false;
+    private bool $isDestroyed = false;
+
+    private array $mounted   = [];
+    private array $defs      = [];
+    private array $listeners = [];
+    private string $logFile  = '';
+
+    private function logMsg(string $msg): void {
+        if ($this->logFile !== '') {
+            @file_put_contents($this->logFile, '[' . date('H:i:s') . '] ' . $msg . PHP_EOL, FILE_APPEND);
+        }
+    }
+
+    private function toInt($val): int {
+        if (is_int($val)) return $val;
+        if ($val instanceof FFI\CData) return (int)$val->cdata;
+        return (int)$val;
+    }
+
+    private function boot(string $v11Root): void {
+        if (!isset($GLOBALS['__avis_ocx_win_dock'])) {
+            require_once $v11Root . '\\controls\\ocx\\window_dock.avis';
+            $GLOBALS['__avis_ocx_win_dock'] = new \AvisOcxWindowDock();
+        }
+        $this->dock = $GLOBALS['__avis_ocx_win_dock'];
+
+        if (!isset($GLOBALS['__avis_ocx_win_api'])) {
+            $avisDll = $v11Root . '\\ext\\avis.dll';
+            $GLOBALS['__avis_ocx_win_api'] = FFI::cdef("
+                typedef struct { uintptr_t hwnd; uint32_t msg; uintptr_t wParam; intptr_t lParam; } AVIS_WIN_EVENT;
+                uintptr_t Avis_GetNativeWndProc(void);
+                int       Avis_PopWindowEvent(AVIS_WIN_EVENT* outEvt);
+                int       Avis_PumpEvents(uint32_t waitMs);
+            ", $avisDll);
+        }
+        $this->avisApi = $GLOBALS['__avis_ocx_win_api'];
+    }
+
+    public function resolveWinJsonPath(string $v11Root, string $jsonTarget = ''): string {
+        $winDir = $v11Root . '\\controls\\win';
+        if (!is_dir($winDir)) {
+            @mkdir($winDir, 0777, true);
+        }
+
+        $clean = trim($jsonTarget);
+        if ($clean !== '') {
+            if (file_exists($clean)) return $clean;
+            $relV11 = $v11Root . '\\' . ltrim(str_replace('/', '\\', $clean), '\\');
+            if (file_exists($relV11)) return $relV11;
+            $inWin = $winDir . '\\' . ltrim(str_replace('/', '\\', $clean), '\\');
+            if (file_exists($inWin)) return $inWin;
+            if (!str_ends_with(strtolower($inWin), '.json') && file_exists($inWin . '.json')) {
+                return $inWin . '.json';
+            }
+        }
+
+        $files = glob($winDir . '\\*.json') ?: [];
+        sort($files, SORT_NATURAL | SORT_FLAG_CASE);
+        return $files[0] ?? '';
+    }
+
+    public function mount($u32, $k32, callable $toWide, int $parentHwnd = 0, int|string $jsonOrX = '', ?int $y = null, ?int $w = null, ?int $h = null, ?int $id = null, string $target = ''): int {
+        $v11Root       = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1';
+        $this->logFile = $v11Root . '\\controls\\ocx\\window_ocx.log';
+
+        $isPositional = is_int($jsonOrX);
+        $jsonTarget   = $isPositional ? $target : (string)$jsonOrX;
+
+        $jsonPath = $this->resolveWinJsonPath($v11Root, $jsonTarget);
+        if ($jsonPath === '' || !file_exists($jsonPath)) {
+            $this->logMsg("[ERR] No JSON window file found (target='{$jsonTarget}')");
+            return 0;
+        }
+
+        $decoded = json_decode((string)file_get_contents($jsonPath), true);
+        if (!is_array($decoded)) {
+            $this->logMsg("[ERR] Invalid JSON syntax in: {$jsonPath}");
+            return 0;
+        }
+
+        $this->loadedJsonPath = $jsonPath;
+        if (!isset($decoded['window']) || !is_array($decoded['window'])) {
+            $decoded['window'] = [];
+        }
+        if ($isPositional) {
+            $decoded['window']['x'] = $jsonOrX;
+            if ($y !== null)  $decoded['window']['y']  = $y;
+            if ($w !== null)  $decoded['window']['w']  = $w;
+            if ($h !== null)  $decoded['window']['h']  = $h;
+            if ($id !== null) $decoded['window']['id'] = $id;
+        }
+
+        return $this->buildFromSpec($u32, $k32, $toWide, $parentHwnd, $decoded);
+    }
+
+    public function mountFromJsonFile($u32, $k32, callable $toWide, int $parentHwnd = 0, string $jsonTarget = ''): int {
+        return $this->mount($u32, $k32, $toWide, $parentHwnd, $jsonTarget);
+    }
+
+    public function mountFromJson($u32, $k32, callable $toWide, int $parentHwnd, array $windowSpec): int {
+        $v11Root = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1';
+        if ($this->logFile === '') {
+            $this->logFile = $v11Root . '\\controls\\ocx\\window_ocx.log';
+        }
+        if (empty($windowSpec['controls']) && !empty($windowSpec['json'])) {
+            return $this->mount($u32, $k32, $toWide, $parentHwnd, (string)$windowSpec['json']);
+        }
+        return $this->buildFromSpec($u32, $k32, $toWide, $parentHwnd, $windowSpec);
+    }
+
+    private function buildFromSpec($u32, $k32, callable $toWide, int $parentHwnd, array $windowSpec): int {
+        $v11Root = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1';
+        @set_time_limit(0);
+
+        try {
+            $this->boot($v11Root);
+            $this->isBusy   = true;
+            $this->u32Ref   = $u32;
+            $this->k32Ref   = $k32;
+            $this->toWideFn = $toWide;
+            $this->spec     = $windowSpec;
+
+            $winCfg   = is_array($windowSpec['window'] ?? null) ? $windowSpec['window'] : $windowSpec;
+            $this->id = (int)($winCfg['id'] ?? 5001);
+            $title    = (string)($winCfg['title'] ?? 'AVIS v1.1 Window');
+            $x        = (int)($winCfg['x'] ?? 180);
+            $y        = (int)($winCfg['y'] ?? 120);
+            $w        = (int)($winCfg['w'] ?? 680);
+            $h        = (int)($winCfg['h'] ?? 480);
+            $bgBrush  = (int)($winCfg['bg_brush'] ?? 6);
+
+            $this->isTopLevel = ($parentHwnd === 0);
+            $hInst = $this->toInt($k32->GetModuleHandleW(null));
+
+            $this->clsName = $toWide("AvisOcxWin_" . $this->id . "_" . getmypid());
+
+            $this->wc = $u32->new("WNDCLASSEXW");
+            $this->wc->cbSize        = FFI::sizeof($this->wc);
+            $this->wc->style         = 0x0003;
+            $this->wc->lpfnWndProc   = $u32->cast("WNDPROC", $this->avisApi->Avis_GetNativeWndProc());
+            $this->wc->hInstance     = $hInst;
+            $this->wc->hCursor       = $u32->LoadCursorW(0, 32512);
+            $this->wc->hbrBackground = $bgBrush;
+            $this->wc->lpszClassName = $u32->cast('const uint16_t*', $this->clsName);
+            $u32->RegisterClassExW(FFI::addr($this->wc));
+
+            $winStyle   = $this->isTopLevel ? 0x12CF0000 : 0x52000000;
+            $this->hwnd = $this->toInt($u32->CreateWindowExW(
+                0, $this->clsName, $toWide($title), $winStyle,
+                $x, $y, $w, $h, $parentHwnd, $this->isTopLevel ? 0 : $this->id, $hInst, null
+            ));
+
+            if ($this->hwnd === 0) {
+                $this->isBusy = false;
+                return 0;
+            }
+
+            $defaultBin = $v11Root . '\\controls\\ocx\\common.bin';
+            foreach ($windowSpec['controls'] ?? [] as $idx => $ctrlSpec) {
+                $cid = (int)($ctrlSpec['id'] ?? (1000 + $idx));
+                $ctrlSpec['id'] = $cid;
+                $this->defs[$cid] = $ctrlSpec;
+
+                $binRel  = trim((string)($ctrlSpec['bin'] ?? ''));
+                $binPath = ($binRel !== '')
+                    ? ($v11Root . '\\' . ltrim(str_replace('/', '\\', $binRel), '\\'))
+                    : $defaultBin;
+
+                if (!file_exists($binPath)) {
+                    $this->logMsg("[ERR] Missing control bin for id={$cid}: {$binPath}");
+                    continue;
+                }
+
+                $ocx = avis_load_bin($binPath);
+                if (!is_object($ocx)) {
+                    $this->logMsg("[ERR] avis_load_bin failed for id={$cid}: {$binPath}");
+                    continue;
+                }
+
+                // Bubble child OCX events (on_navigate, on_ready, on_message, etc.) up to the window bus
+                if (method_exists($ocx, 'on')) {
+                    $ocx->on('*', function ($child, array $args): void {
+                        $evt = (string)($args['event'] ?? '');
+                        $act = (string)($args['action'] ?? '');
+                        if ($evt !== '') $this->emit($evt, $args);
+                        if ($act !== '' && $act !== $evt) $this->emit($act, $args);
+                    });
+                }
+
+                if (method_exists($ocx, 'mountFromJson')) {
+                    $ocx->mountFromJson($u32, $k32, $toWide, $this->hwnd, $ctrlSpec);
+                } elseif (method_exists($ocx, 'mount')) {
+                    $ocx->mount(
+                        $u32, $k32, $toWide, $this->hwnd,
+                        (int)($ctrlSpec['x'] ?? 0), (int)($ctrlSpec['y'] ?? 0),
+                        (int)($ctrlSpec['w'] ?? 120), (int)($ctrlSpec['h'] ?? 32),
+                        $cid, (string)($ctrlSpec['caption'] ?? ($ctrlSpec['target'] ?? ''))
+                    );
+                }
+
+                $this->mounted[$cid] = $ocx;
+            }
+
+            $rc = $u32->new("RECT");
+            $u32->GetClientRect($this->hwnd, FFI::addr($rc));
+            $this->dock->apply($u32, max(1, (int)$rc->right - (int)$rc->left), max(1, (int)$rc->bottom - (int)$rc->top), $this->defs, $this->mounted);
+
+            $this->isBusy = false;
+            $u32->ShowWindow($this->hwnd, 5);
+            $u32->UpdateWindow($this->hwnd);
+            $this->drainNativeEvents();
+            return $this->hwnd;
+        } catch (\Throwable $e) {
+            $this->isBusy = false;
+            $this->logMsg("[BUILD ERR] " . $e->getMessage());
+            return 0;
+        }
+    }
+
+    private function drainNativeEvents(): void {
+        if ($this->avisApi === null || $this->isBusy) return;
+        $evt    = $this->avisApi->new("AVIS_WIN_EVENT");
+        $evtPtr = FFI::addr($evt);
+
+        while ($this->avisApi->Avis_PopWindowEvent($evtPtr) > 0) {
+            $msg    = (int)$evt->msg;
+            $wParam = (int)$evt->wParam;
+            $lParam = (int)$evt->lParam;
+
+            if ($msg === 0x0111) {
+                $ctrlId     = $wParam & 0xFFFF;
+                $notifyCode = ($wParam >> 16) & 0xFFFF;
+                if ($notifyCode !== 0x0400) {
+                    $this->handleCommand($ctrlId, $notifyCode);
+                }
+            } elseif ($msg === 0x0113) {
+                $this->emit('on_timer', ['event' => 'on_timer', 'timer_id' => $wParam]);
+            } elseif ($msg === 0x0114 || $msg === 0x0115) {
+                $this->handleScroll($lParam);
+            } elseif ($msg === 0x0005) {
+                $this->handleResize($lParam & 0xFFFF, ($lParam >> 16) & 0xFFFF);
+            } elseif ($msg === 0x0002 && $this->isTopLevel) {
+                $this->onTopLevelDestroy($this->u32Ref, $this->k32Ref);
+                break;
+            }
+        }
+    }
+
+    public function on(string $eventOrAction, callable $handler): void {
+        $this->listeners[strtolower(trim($eventOrAction))][] = $handler;
+    }
+
+    private function emit(string $key, array $args): void {
+        $k = strtolower(trim($key));
+        if ($k === '') return;
+        foreach ($this->listeners[$k] ?? [] as $fn) $fn($this, $args);
+        foreach ($this->listeners['*'] ?? [] as $fn) $fn($this, $args);
+    }
+
+    public function getControl(int $id) {
+        return $this->mounted[$id] ?? null;
+    }
+
+    public function getValue(int $id) {
+        $ctrl = $this->mounted[$id] ?? null;
+        return (is_object($ctrl) && method_exists($ctrl, 'getValue')) ? $ctrl->getValue() : null;
+    }
+
+    public function setValue(int $id, $value): void {
+        $ctrl = $this->mounted[$id] ?? null;
+        if (is_object($ctrl) && method_exists($ctrl, 'setValue')) {
+            $ctrl->setValue($value);
+        }
+    }
+
+    public function applyControlJson(int $id, array $patch): void {
+        $ctrl = $this->mounted[$id] ?? null;
+        if (is_object($ctrl) && method_exists($ctrl, 'applyJson')) {
+            $ctrl->applyJson($patch);
+        }
+    }
+
+    public function invoke(string $method, array $args = []) {
+        $m = strtolower(trim($method));
+        if ($m === 'set_title' && $this->hwnd !== 0 && $this->u32Ref !== null && $this->toWideFn !== null) {
+            $this->u32Ref->SetWindowTextW($this->hwnd, ($this->toWideFn)((string)($args['title'] ?? ($args['value'] ?? ''))));
+            return true;
+        }
+        if ($m === 'show' && $this->hwnd !== 0 && $this->u32Ref !== null) {
+            $this->u32Ref->ShowWindow($this->hwnd, 5);
+            return true;
+        }
+        if ($m === 'hide' && $this->hwnd !== 0 && $this->u32Ref !== null) {
+            $this->u32Ref->ShowWindow($this->hwnd, 0);
+            return true;
+        }
+        if (($m === 'close' || $m === 'destroy') && $this->hwnd !== 0 && $this->u32Ref !== null) {
+            $this->u32Ref->DestroyWindow($this->hwnd);
+            return true;
+        }
+        if ($m === 'set_value') {
+            $this->setValue((int)($args['target_id'] ?? ($args['id'] ?? 0)), $args['value'] ?? '');
+            return true;
+        }
+        if ($m === 'apply_json') {
+            $this->applyControlJson((int)($args['target_id'] ?? ($args['id'] ?? 0)), (array)($args['patch'] ?? $args));
+            return true;
+        }
+        $targetId = (int)($args['target_id'] ?? ($args['id'] ?? 0));
+        $ctrl     = $this->mounted[$targetId] ?? null;
+        if (is_object($ctrl) && method_exists($ctrl, 'invoke')) {
+            return $ctrl->invoke($m, $args);
+        }
+        return null;
+    }
+
+    public function handleCommand(int $ctrlId, int $notifyCode): void {
+        if (($this->defs[$ctrlId]['type'] ?? '') === 'webview') {
+            return;
+        }
+        $ctrl = $this->mounted[$ctrlId] ?? null;
+        if (is_object($ctrl) && method_exists($ctrl, 'onCommand')) {
+            $args = $ctrl->onCommand($this->u32Ref, $this->toWideFn, $notifyCode);
+            if (is_array($args) && !empty($args['event'])) {
+                $this->emit($args['event'], $args);
+                if (!empty($args['action'])) {
+                    $this->emit($args['action'], $args);
+                }
+            }
+        }
+    }
+
+    public function handleScroll(int $sliderHwnd): void {
+        foreach ($this->mounted as $cid => $ctrl) {
+            if (is_object($ctrl) && ($ctrl->hwnd ?? 0) === $sliderHwnd && method_exists($ctrl, 'onScroll')) {
+                $args = $ctrl->onScroll();
+                if (is_array($args) && !empty($args['event'])) {
+                    $this->emit($args['event'], $args);
+                    if (!empty($args['action'])) {
+                        $this->emit($args['action'], $args);
+                    }
+                }
+                return;
+            }
+        }
+    }
+
+    public function handleResize(int $nw, int $nh): void {
+        if ($nw > 16 && $nh > 16 && $this->dock !== null && $this->u32Ref !== null) {
+            $this->dock->apply($this->u32Ref, $nw, $nh, $this->defs, $this->mounted);
+        }
+    }
+
+    public function onTopLevelDestroy($u32, $k32): void {
+        if ($this->isDestroyed) return;
+        $this->isDestroyed = true;
+        $this->isBusy      = true;
+        if ($this->hwnd !== 0) {
+            $u32->KillTimer($this->hwnd, 7701);
+        }
+        $this->cleanupControls($u32, $k32);
+        $this->hwnd      = 0;
+        $this->isRunning = false;
+    }
+
+    public function runMessageLoop(): void {
+        if (!$this->isTopLevel || $this->u32Ref === null || $this->avisApi === null) return;
+        @set_time_limit(0);
+        gc_disable();
+        try {
+            while ($this->isRunning && $this->avisApi->Avis_PumpEvents(25) > 0) {
+                $this->drainNativeEvents();
+            }
+        } finally {
+            gc_enable();
+        }
+        $this->destroy($this->u32Ref, $this->k32Ref);
+    }
+
+    public function resize($u32, int $x, int $y, int $w, int $h): void {
+        if ($this->hwnd !== 0) {
+            $u32->SetWindowPos($this->hwnd, 0, $x, $y, $w, $h, 0x0004);
+        }
+    }
+
+    private function cleanupControls($u32, $k32): void {
+        foreach ($this->mounted as $ctrl) {
+            if (is_object($ctrl) && method_exists($ctrl, 'destroy')) {
+                $ctrl->destroy($u32, $k32);
+            }
+        }
+        $this->mounted = [];
+        $this->defs    = [];
+    }
+
+    public function destroy($u32, $k32): void {
+        $this->isBusy = true;
+        if (!$this->isDestroyed) {
+            $this->isDestroyed = true;
+            $this->cleanupControls($u32, $k32);
+            if ($this->hwnd !== 0) {
+                $u32->DestroyWindow($this->hwnd);
+                $this->hwnd = 0;
+            }
+        }
+        if ($this->clsName !== null) {
+            $u32->UnregisterClassW($this->clsName, $this->toInt($k32->GetModuleHandleW(null)));
+            $this->clsName = null;
+        }
+        $this->wc = null;
+    }
+};

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>*.avis Reference Manual — Phase Selector &amp; Reference Frame</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 28px 20px 60px;
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+      background: #0d1117;
+      color: #e6edf3;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.65rem;
+      color: #58a6ff;
+    }
+
+    .subtitle {
+      margin: 0 0 20px;
+      color: #8b949e;
+      font-size: 0.95rem;
+    }
+
+    .selector-bar {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .selector-bar label {
+      font-weight: 600;
+      color: #e6edf3;
+    }
+
+    select#phaseSelect {
+      flex: 1 1 320px;
+      background: #0d1117;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 9px 12px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    select#phaseSelect:focus {
+      outline: none;
+      border-color: #58a6ff;
+    }
+
+    .nav-buttons {
+      display: flex;
+      gap: 8px;
+    }
+
+    button.step-btn {
+      background: #21262d;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 9px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.step-btn:hover {
+      border-color: #58a6ff;
+      color: #58a6ff;
+    }
+
+    div#referenceFrame {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 22px 24px;
+      min-height: 260px;
+    }
+
+    .frame-header {
+      margin: 0 0 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #30363d;
+      font-size: 1.25rem;
+      color: #58a6ff;
+    }
+
+    p {
+      margin: 0 0 12px;
+    }
+
+    ul, ol {
+      margin: 0 0 14px;
+      padding-left: 24px;
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    code {
+      font-family: Consolas, monospace;
+      background: #0d1117;
+      color: #79c0ff;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.92em;
+    }
+
+    pre {
+      margin: 12px 0 14px;
+      padding: 14px 16px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      font-family: Consolas, monospace;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: #e6edf3;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>*.avis Reference Manual</h1>
+    <p class="subtitle">Pick a phase from the drop-down menu to load its full reference into the frame below.</p>
+
+    <div class="selector-bar">
+      <label for="phaseSelect">Select Phase:</label>
+      <select id="phaseSelect">
+        <option value="0">Phase 1: File Format &amp; Line Rules</option>
+        <option value="1">Phase 2: Comments, @avis/@end &amp; include</option>
+        <option value="2">Phase 3: Directives (import, header, php)</option>
+        <option value="3">Phase 4: Variables &amp; Literals</option>
+        <option value="4">Phase 5: Built-In &amp; Header Constants</option>
+        <option value="5">Phase 6: Structs, Fields &amp; &amp;Address</option>
+        <option value="6">Phase 7: Calling Functions</option>
+        <option value="7">Phase 8: Conditionals &amp; Loops</option>
+        <option value="8">Phase 9: Window Event Blocks (on_paint &amp; on_command)</option>
+        <option value="9">Phase 10: How to Write &amp; Run an *.avis File</option>
+      </select>
+      <div class="nav-buttons">
+        <button type="button" class="step-btn" id="prevPhaseBtn">Previous</button>
+        <button type="button" class="step-btn" id="nextPhaseBtn">Next</button>
+      </div>
+    </div>
+
+    <div id="referenceFrame" role="region" aria-live="polite"></div>
+  </div>
+
+  <script>
+    (function () {
+      var phases = [
+        {
+          title: "Phase 1: File Format & Line Rules",
+          html:
+            "<p>Save AVIS scripts as plain text files with the <code>.avis</code> extension (for example, <code>hello.avis</code>, <code>window.avis</code>, or <code>tools.avis</code>).</p>" +
+            "<ul>" +
+              "<li>Write one statement, directive, block header, or call per line.</li>" +
+              "<li>Leading and trailing spaces, tabs (<code>\\t</code>), carriage returns (<code>\\r</code>), and line feeds (<code>\\n</code>) on each line are trimmed before execution.</li>" +
+              "<li>Blank and whitespace-only lines are ignored safely.</li>" +
+              "<li>Maximum line length: <code>1023</code> characters (<code>1024</code> buffer size).</li>" +
+              "<li>Maximum total lines per run (including all <code>include</code>d files): <code>8192</code> lines.</li>" +
+            "</ul>" +
+            "<p>Execution runs sequentially from top to bottom after <code>include</code> files are expanded. Event blocks (<code>on_paint</code> and <code>on_command</code>) register when reached and execute later when matching window messages arrive.</p>"
+        },
+        {
+          title: "Phase 2: Comments, @avis/@end & include",
+          html:
+            "<p>Use comments to document your script, optional wrappers around setup lines, and <code>include</code> to split scripts across multiple <code>.avis</code> files.</p>" +
+            "<ul>" +
+              "<li><strong>Comments:</strong> Any line whose trimmed text starts with <code>#</code> or <code>//</code> is ignored completely. Put comment markers at the start of their own line.</li>" +
+              "<li><strong>Optional block wrappers:</strong> Standalone <code>@avis</code> and <code>@end</code> lines are treated as no-op markers so scripts with or without <code>@avis ... @end</code> run cleanly.</li>" +
+              "<li><strong>File includes:</strong> <code>include \"&lt;path&gt;\"</code> inserts another <code>.avis</code> file inline during script loading (up to <code>8</code> nested include levels). Paths are checked relative to the AVIS root directory, then the current working directory, or as an explicit path.</li>" +
+            "</ul>" +
+            "<pre># Full-line comment with #\n// Full-line comment with //\n\n@avis\n    include \"common_imports.avis\"\n@end</pre>"
+        },
+        {
+          title: "Phase 3: Directives (import, header, php)",
+          html:
+            "<p>Directives load external DLLs, header metadata, or PHP macro scripts so your <code>.avis</code> file can call APIs and work with structures.</p>" +
+            "<ul>" +
+              "<li><code>import \"&lt;dllPath&gt;\"</code> — Loads a DLL (such as <code>\"user32.dll\"</code>, <code>\"kernel32.dll\"</code>, <code>\"gdi32.dll\"</code>, or <code>\"ext\\avis_fio.dll\"</code>) so its exported functions can be called.</li>" +
+              "<li><code>header \"&lt;hdrDllPath&gt;\"</code> — Loads a header DLL (such as <code>\"ext\\windows_hdr.dll\"</code>) that provides constant values, struct sizes, and struct field offsets/widths.</li>" +
+              "<li><code>php \"&lt;scriptPath&gt;\"</code> — Binds a PHP script path for PHP macro hot-wiring when <code>avis_macro.dll</code> is available.</li>" +
+            "</ul>" +
+            "<pre>header \"ext\\windows_hdr.dll\"\nimport \"kernel32.dll\"\nimport \"user32.dll\"\nimport \"gdi32.dll\"\nphp \"scripts\\hook.php\"</pre>"
+        },
+        {
+          title: "Phase 4: Variables & Literals",
+          html:
+            "<p>Assign values to variables using <code>name = value</code>. Up to <code>512</code> variables can exist during a script run, with variable names up to <code>127</code> characters.</p>" +
+            "<ul>" +
+              "<li><strong>String literals:</strong> Double-quoted text like <code>\"Hello World\"</code>. Strings are converted to wide strings (<code>LPCWSTR</code>) using a rotating pool of <code>16</code> buffers (up to <code>1023</code> wide characters each).</li>" +
+              "<li><strong>Hexadecimal literals:</strong> Prefixed with <code>0x</code> or <code>0X</code> (for example, <code>0x40</code>, <code>0x80000000</code>), stored as pointer-sized integers (<code>INT_PTR</code>).</li>" +
+              "<li><strong>Decimal literals:</strong> Signed or unsigned integers (for example, <code>0</code>, <code>640</code>, <code>480</code>, <code>-1</code>), stored as <code>INT_PTR</code>.</li>" +
+            "</ul>" +
+            "<pre>title = \"AVIS Diagnostic\"\nmsg = \"Hello from a variable\"\nflags = 0x40\ncount = 3\n\nMessageBoxW(NULL, msg, title, flags)</pre>"
+        },
+        {
+          title: "Phase 5: Built-In & Header Constants",
+          html:
+            "<p>Constants can be passed directly into function calls, stored in variables, or checked in <code>if</code> and <code>while</code> conditions.</p>" +
+            "<p><strong>Built-in constants available directly:</strong></p>" +
+            "<ul>" +
+              "<li><code>NULL</code>, <code>FALSE</code>, <code>TRUE</code>, <code>INVALID_HANDLE_VALUE</code></li>" +
+              "<li><code>SW_HIDE</code>, <code>SW_SHOWNORMAL</code>, <code>SW_NORMAL</code>, <code>SW_SHOW</code></li>" +
+              "<li><code>WS_OVERLAPPED</code>, <code>WS_CAPTION</code>, <code>WS_SYSMENU</code>, <code>WS_THICKFRAME</code>, <code>WS_SIZEBOX</code>, <code>WS_MINIMIZEBOX</code>, <code>WS_MAXIMIZEBOX</code>, <code>WS_VISIBLE</code>, <code>WS_CHILD</code>, <code>WS_OVERLAPPEDWINDOW</code>, <code>CW_USEDEFAULT</code></li>" +
+              "<li><code>WM_DESTROY</code>, <code>WM_PAINT</code>, <code>WM_COMMAND</code>, <code>WM_CLOSE</code>, <code>COLOR_WINDOW</code>, <code>IDC_ARROW</code>, <code>IDI_APPLICATION</code>, <code>MB_OK</code>, <code>MB_ICONINFORMATION</code></li>" +
+            "</ul>" +
+            "<p>Any constant exported by a loaded header DLL (such as <code>ext\\windows_hdr.dll</code>) is also resolved automatically.</p>"
+        },
+        {
+          title: "Phase 6: Structs, Fields & &Address",
+          html:
+            "<p>Win32 and extension APIs frequently require pointers to C structs. Use <code>struct</code>, dot field access (<code>.</code>), and address-of (<code>&amp;</code>).</p>" +
+            "<ul>" +
+              "<li><strong>Declare a struct:</strong> <code>struct &lt;StructType&gt; &lt;varName&gt;</code> (for example, <code>struct RECT rc</code> or <code>struct WNDCLASSEXW wc</code>).</li>" +
+              "<li><strong>Write or read a field:</strong> <code>varName.fieldName = value</code> writes at the field's byte offset and size; <code>x = varName.fieldName</code> reads the field value.</li>" +
+              "<li><strong>Pass a pointer:</strong> <code>&amp;varName</code> passes the pointer to the struct memory; <code>&amp;varName.fieldName</code> passes the pointer to an individual field.</li>" +
+            "</ul>" +
+            "<pre>struct RECT rc\nrc.left = 0\nrc.top = 0\nrc.right = 800\nrc.bottom = 600\n\nAdjustWindowRect(&amp;rc, WS_OVERLAPPEDWINDOW, FALSE)</pre>"
+        },
+        {
+          title: "Phase 7: Calling Functions",
+          html:
+            "<p>Call any resolved function by name with comma-separated arguments in parentheses: <code>FuncName(arg1, arg2, ...)</code> (up to <code>16</code> arguments).</p>" +
+            "<ul>" +
+              "<li>Function names are case-sensitive and must match the exported symbol name (for example, <code>MessageBoxW</code>, <code>CreateWindowExW</code>, <code>GetMessageW</code>).</li>" +
+              "<li>Default system DLLs searched automatically during lookup include <code>user32.dll</code>, <code>kernel32.dll</code>, <code>gdi32.dll</code>, <code>shell32.dll</code>, and <code>advapi32.dll</code>. Other DLLs should be loaded with <code>import</code>.</li>" +
+              "<li>Keep arguments and expressions focused on literals, constants, variables, <code>var.field</code>, <code>&amp;var</code>, <code>&amp;var.field</code>, and function calls rather than multi-operator inline math.</li>" +
+            "</ul>" +
+            "<pre>hInst = GetModuleHandleW(NULL)\nBeep(750, 120)\nMessageBoxW(NULL, \"Function call finished\", \"AVIS\", 0x40)</pre>"
+        },
+        {
+          title: "Phase 8: Conditionals & Loops",
+          html:
+            "<p>Control execution flow with <code>if / else / end</code> and <code>while / end</code> blocks.</p>" +
+            "<ul>" +
+              "<li><strong>Comparison operators:</strong> <code>==</code>, <code>!=</code>, <code>&gt;=</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&lt;</code>.</li>" +
+              "<li>String comparisons compare wide strings; numeric/handle comparisons compare integer/pointer values. A standalone expression without an operator is true when non-zero.</li>" +
+              "<li><strong>Loop safety limit:</strong> Each <code>while</code> loop entry is capped at <code>100,000</code> iterations to prevent runaway infinite loops.</li>" +
+              "<li>Every <code>if</code> and <code>while</code> block must end with its own <code>end</code> line.</li>" +
+            "</ul>" +
+            "<pre>if hInst == NULL\n    MessageBoxW(NULL, \"GetModuleHandleW failed\", \"Error\", 0x10)\nelse\n    MessageBoxW(NULL, \"GetModuleHandleW succeeded\", \"OK\", 0x40)\nend\n\nstruct MSG msg\nwhile GetMessageW(&amp;msg, NULL, 0, 0) &gt; 0\n    TranslateMessage(&amp;msg)\n    DispatchMessageW(&amp;msg)\nend</pre>"
+        },
+        {
+          title: "Phase 9: Window Event Blocks (on_paint & on_command)",
+          html:
+            "<p>Register script blocks that run automatically when a window managed by AVIS receives <code>WM_PAINT</code> or <code>WM_COMMAND</code>.</p>" +
+            "<ul>" +
+              "<li><code>on_paint &lt;hwndExpr&gt; ... end</code> — Runs when <code>WM_PAINT</code> arrives for <code>hwnd</code> (or for any window if <code>&lt;hwndExpr&gt;</code> evaluates to <code>NULL</code>).</li>" +
+              "<li><code>on_command &lt;idExpr&gt; ... end</code> — Runs when <code>WM_COMMAND</code> arrives with <code>LOWORD(wParam)</code> equal to <code>&lt;idExpr&gt;</code>.</li>" +
+              "<li>When the last window receives <code>WM_DESTROY</code>, AVIS posts a quit message so a <code>GetMessageW</code> loop exits cleanly.</li>" +
+            "</ul>" +
+            "<pre>on_paint hwnd\n    struct PAINTSTRUCT ps\n    hdc = BeginPaint(hwnd, &amp;ps)\n    TextOutW(hdc, 24, 24, \"Hello from on_paint\", 19)\n    EndPaint(hwnd, &amp;ps)\nend\n\non_command 1001\n    MessageBoxW(NULL, \"Command 1001 clicked\", \"Event\", 0x40)\nend</pre>"
+        },
+        {
+          title: "Phase 10: How to Write & Run an *.avis File",
+          html:
+            "<p>Follow this workflow to write your own <code>.avis</code> script and execute it:</p>" +
+            "<ol>" +
+              "<li>Create a plain-text file and save it with the <code>.avis</code> extension (for example, <code>my_app.avis</code>).</li>" +
+              "<li>Add <code>header</code> and <code>import</code> lines at the top, followed by your variables, structs, event blocks, and API calls.</li>" +
+              "<li>Run the script by double-clicking it (if associated) or running <code>rundll32.exe</code> from Command Prompt:</li>" +
+            "</ol>" +
+            "<pre>rundll32.exe \"C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\avis.dll\",AvisRunDllW \"C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\my_app.avis\"</pre>" +
+            "<p><strong>Complete Window Example (<code>my_app.avis</code>):</strong></p>" +
+            "<pre>@avis\n    header \"ext\\windows_hdr.dll\"\n    import \"kernel32.dll\"\n    import \"user32.dll\"\n    import \"gdi32.dll\"\n@end\n\nhInst = GetModuleHandleW(NULL)\nclsName = \"AvisAppClass\"\nwinTitle = \"My AVIS Window\"\n\nstruct WNDCLASSEXW wc\nwc.cbSize = 80\nwc.style = 3\nwc.lpfnWndProc = 0\nwc.hInstance = hInst\nwc.hCursor = LoadCursorW(NULL, IDC_ARROW)\nwc.hbrBackground = COLOR_WINDOW\nwc.lpszClassName = clsName\n\nRegisterClassExW(&amp;wc)\n\nhwnd = CreateWindowExW(0, clsName, winTitle, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 640, 480, NULL, NULL, hInst, NULL)\nShowWindow(hwnd, SW_SHOW)\nUpdateWindow(hwnd)\n\non_paint hwnd\n    struct PAINTSTRUCT ps\n    hdc = BeginPaint(hwnd, &amp;ps)\n    TextOutW(hdc, 20, 20, \"Running *.avis!\", 15)\n    EndPaint(hwnd, &amp;ps)\nend\n\nstruct MSG msg\nwhile GetMessageW(&amp;msg, NULL, 0, 0) &gt; 0\n    TranslateMessage(&amp;msg)\n    DispatchMessageW(&amp;msg)\nend</pre>"
+        }
+      ];
+
+      var selectEl = document.getElementById("phaseSelect");
+      var frameEl = document.getElementById("referenceFrame");
+      var prevBtn = document.getElementById("prevPhaseBtn");
+      var nextBtn = document.getElementById("nextPhaseBtn");
+
+      function renderPhase(index) {
+        var idx = Math.max(0, Math.min(phases.length - 1, index));
+        selectEl.value = String(idx);
+        var p = phases[idx];
+        frameEl.innerHTML = "<h2 class=\"frame-header\">" + p.title + "</h2>" + p.html;
+      }
+
+      selectEl.addEventListener("change", function () {
+        renderPhase(parseInt(selectEl.value, 10));
+      });
+
+      prevBtn.addEventListener("click", function () {
+        renderPhase(parseInt(selectEl.value, 10) - 1);
+      });
+
+      nextBtn.addEventListener("click", function () {
+        renderPhase(parseInt(selectEl.value, 10) + 1);
+      });
+
+      renderPhase(0);
+    })();
+  </script>
+</body>
+</html>

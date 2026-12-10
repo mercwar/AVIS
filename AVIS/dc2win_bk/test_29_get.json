@@ -1,0 +1,15 @@
+{
+  "args": {
+    "engine": "AVIS",
+    "token": "AVIS_2026_TOKEN"
+  },
+  "headers": {
+    "Accept": "*/*",
+    "Accept-Encoding": "identity",
+    "Host": "httpbin.org",
+    "User-Agent": "AVIS-WS2-Audit/2.9"
+  },
+  "method": "GET",
+  "origin": "2607:fb92:d87:a75c:19a:4a50:b186:fc7e",
+  "url": "https://httpbin.org/get?token=AVIS_2026_TOKEN&engine=AVIS"
+}

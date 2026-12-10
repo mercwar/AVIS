@@ -1,0 +1,189 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\apps\mod\MsvcIde\ide_ffi.avis
+if (!class_exists('AvisIdeFfi', false)) {
+    class AvisIdeFfi {
+        public $k32     = null;
+        public $tracker = null;
+        public $root    = null;
+        public $fio     = null;
+        public $csv     = null;
+        public $json    = null;
+        public $ini     = null;
+        public $xml     = null;
+        public $dos     = null;
+        public $con     = null;
+        public $ws2     = null;
+        public array $warnings = [];
+
+        public function init(string $v11Root): void {
+            if (!isset($GLOBALS['__avis_ide_k32'])) {
+                $GLOBALS['__avis_ide_k32'] = FFI::cdef("
+                    uintptr_t LoadLibraryW(const uint16_t* lpLibFileName);
+                    int       SetDllDirectoryW(const uint16_t* lpPathName);
+                    int       MultiByteToWideChar(uint32_t CodePage, uint32_t dwFlags, const char* lpMultiByteStr, int cbMultiByte, uint16_t* lpWideCharStr, int cchWideChar);
+                    int       WideCharToMultiByte(uint32_t CodePage, uint32_t dwFlags, const uint16_t* lpWideCharStr, int cchWideChar, char* lpMultiByteStr, int cbMultiByte, const char* lpDefaultChar, int* lpUsedDefaultChar);
+                ", "kernel32.dll");
+            }
+            $this->k32 = $GLOBALS['__avis_ide_k32'];
+            $extDir    = $v11Root . '\\ext';
+
+            $toWideK = function (string $s): FFI\CData {
+                $len = (int)$this->k32->MultiByteToWideChar(65001, 0, $s, -1, null, 0);
+                if ($len <= 0) $len = 1;
+                $buf = $this->k32->new("uint16_t[$len]");
+                $this->k32->MultiByteToWideChar(65001, 0, $s, -1, $buf, $len);
+                return $buf;
+            };
+
+            $this->k32->SetDllDirectoryW($toWideK($extDir));
+
+            if (!isset($GLOBALS['__avis_ide_tracker']) && file_exists($extDir . '\\avis_tracker.dll')) {
+                $h = (int)$this->k32->LoadLibraryW($toWideK($extDir . '\\avis_tracker.dll'));
+                if ($h !== 0) $GLOBALS['__avis_ide_tracker'] = $h;
+            }
+
+            $this->bindDll($extDir, $toWideK, '__avis_ide_root', 'avis_root.dll', "
+                int AvisRoot_GetRootDirW(uint16_t* outBuf, int maxChars);
+                int AvisRoot_GetWorkDirW(uint16_t* outBuf, int maxChars);
+                int AvisRoot_SetWorkDirW(const uint16_t* wDir);
+                int AvisRoot_MakePathW(const uint16_t* wBase, const uint16_t* wSub, uint16_t* outBuf, int maxChars);
+                int AvisRoot_EnsureDirW(const uint16_t* wDirPath);
+                int AvisRoot_DirExistsW(const uint16_t* wDirPath);
+                int AvisRoot_ListFolderW(const uint16_t* wDirPath, const uint16_t* wPattern, uint16_t* outBuf, int maxChars);
+            ");
+
+            $this->bindDll($extDir, $toWideK, '__avis_ide_fio', 'avis_fio.dll', "
+                uint64_t AvisFio_OpenReadW(const uint16_t* wFilePath);
+                uint64_t AvisFio_OpenWriteW(const uint16_t* wFilePath, int appendMode);
+                uint64_t AvisFio_GetSize(uint64_t hFile);
+                int      AvisFio_Close(uint64_t hFile);
+                int      AvisFio_ReadAllWideW(const uint16_t* wFilePath, uint16_t* outWideBuf, int maxChars);
+                int      AvisFio_WriteAllWideW(const uint16_t* wFilePath, const uint16_t* wText);
+                int      AvisFio_FileExistsW(const uint16_t* wFilePath);
+                int      AvisFio_DeleteFileW(const uint16_t* wFilePath);
+            ");
+
+            $this->bindDll($extDir, $toWideK, '__avis_ide_csv', 'avis_csv.dll', "
+                uint64_t AvisCsv_OpenFileW(const uint16_t* wFilePath, int hasHeader);
+                uint64_t AvisCsv_Create(int hasHeader);
+                int      AvisCsv_SaveFileW(uint64_t hCsv, const uint16_t* wOutFilePath);
+                void     AvisCsv_Close(uint64_t hCsv);
+                int      AvisCsv_GetRowCount(uint64_t hCsv);
+                int      AvisCsv_GetCellW(uint64_t hCsv, int rowIndex, int colIndex, uint16_t* outBuf, int maxChars);
+                int      AvisCsv_AddRowW(uint64_t hCsv, const uint16_t* wPipeSeparatedFields);
+                int      AvisCsv_AppendRowToFileW(const uint16_t* wFilePath, const uint16_t* wPipeSeparatedFields);
+            ");
+
+            $this->bindDll($extDir, $toWideK, '__avis_ide_json', 'avis_json.dll', "
+                int      AvisJson_IsReady(void);
+                uint64_t AvisJson_ParseFileW(const uint16_t* wFilePath);
+                uint64_t AvisJson_ParseStringW(const uint16_t* wJsonText);
+                int      AvisJson_SaveFileW(uint64_t hJson, const uint16_t* wFilePath, int formatted);
+                void     AvisJson_Free(uint64_t hJson);
+            ");
+
+            $this->bindDll($extDir, $toWideK, '__avis_ide_ini', 'avis_ini.dll', "
+                int     AvisIni_ReadStrW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey, const uint16_t* wDefault, uint16_t* outBuf, int maxChars);
+                int32_t AvisIni_ReadIntW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey, int32_t defaultVal);
+                int     AvisIni_WriteStrW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey, const uint16_t* wValue);
+                int     AvisIni_WriteIntW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey, int32_t value);
+                int     AvisIni_DeleteKeyW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey);
+                int     AvisIni_DeleteSectionW(const uint16_t* wFilePath, const uint16_t* wSection);
+            ");
+
+            $this->bindDll($extDir, $toWideK, '__avis_ide_xml', 'avis_xml.dll', "
+                int      AvisXml_ReadTagTextW(const uint16_t* wFilePath, const uint16_t* wTagName, uint16_t* outBuf, int maxChars);
+                int      AvisXml_ListElementsW(const uint16_t* wFilePath, uint16_t* outBuf, int maxChars);
+                uint64_t AvisXml_CreateFileW(const uint16_t* wOutFilePath, const uint16_t* wRootElement);
+                int      AvisXml_BeginElementW(uint64_t hWriter, const uint16_t* wTagName);
+                int      AvisXml_WriteAttrW(uint64_t hWriter, const uint16_t* wAttrName, const uint16_t* wValue);
+                int      AvisXml_WriteTextW(uint64_t hWriter, const uint16_t* wText);
+                int      AvisXml_WriteTagValueW(uint64_t hWriter, const uint16_t* wTagName, const uint16_t* wText);
+                int      AvisXml_EndElement(uint64_t hWriter);
+                int      AvisXml_CloseFile(uint64_t hWriter);
+            ");
+
+            $this->bindDll($extDir, $toWideK, '__avis_ide_dos', 'avis_dos.dll', "
+                int AvisDos_RegWriteStrW(uint64_t hRootKey, const uint16_t* wSubKey, const uint16_t* wValueName, const uint16_t* wData);
+                int AvisDos_RegReadStrW(uint64_t hRootKey, const uint16_t* wSubKey, const uint16_t* wValueName, uint16_t* outBuf, int maxChars);
+                int AvisDos_RegisterFileAssocW(const uint16_t* wExt, const uint16_t* wProgId, const uint16_t* wDescription, const uint16_t* wExePath, const uint16_t* wIconPath);
+                int AvisDos_RegisterUriProtocolW(const uint16_t* wScheme, const uint16_t* wDescription, const uint16_t* wExePath);
+                int AvisDos_ExecCmdW(const uint16_t* wDosCmd, uint16_t* outCaptureBuf, int maxChars);
+                int AvisDos_ExecBatchFileW(const uint16_t* wBatPath, const uint16_t* wArgs, uint16_t* outCaptureBuf, int maxChars);
+                int AvisDos_CompileScriptToExeW(const uint16_t* wScriptPath, const uint16_t* wOutExePath, const uint16_t* wIconPath);
+            ");
+
+            $this->bindDll($extDir, $toWideK, '__avis_ide_con', 'avis_console.dll', "
+                int       DC_DispatchSync(const char* mode, const char* path, const char* name, const char* extension);
+                int       DC_Execute(const char* mode, const char* path, const char* name, const char* extension);
+                int       AvisCon_ExecuteW(const uint16_t* wMode, const uint16_t* wPath, const uint16_t* wName, const uint16_t* wExt);
+                int       AvisCon_FindTrackedModuleSlotW(const uint16_t* wBaseName);
+                uintptr_t AvisCon_GetSlotHwnd(int slot);
+                void      AvisCon_UnloadAllTrackedAssets(void);
+            ");
+
+            $this->bindDll($extDir, $toWideK, '__avis_ide_ws2', 'avis_ws2.dll', "
+                int  AvisWs2_IsReady(void);
+                int  AvisWs2_Init(void);
+                void AvisWs2_Cleanup(void);
+                int  AvisWs2_DownloadW(const uint16_t* wUrl, const uint16_t* wDestPath, const uint16_t* wUserAgent);
+                int  AvisWs2_FetchToWideW(const uint16_t* wUrl, const uint16_t* wUserAgent, uint16_t* outWideBuf, int maxChars);
+            ", static function ($ws2): void {
+                $ws2->AvisWs2_Init();
+            });
+
+            foreach (['tracker', 'root', 'fio', 'csv', 'json', 'ini', 'xml', 'dos', 'con', 'ws2'] as $prop) {
+                $this->$prop = $GLOBALS['__avis_ide_' . $prop] ?? null;
+            }
+        }
+
+        private function bindDll(string $extDir, callable $toWideK, string $gKey, string $dllName, string $cdef, ?callable $onInit = null): void {
+            if (isset($GLOBALS[$gKey])) return;
+            $path = $extDir . '\\' . $dllName;
+            if (!file_exists($path)) return;
+            $this->k32->LoadLibraryW($toWideK($path));
+            try {
+                $obj = FFI::cdef($cdef, $path);
+                if ($onInit !== null) $onInit($obj);
+                $GLOBALS[$gKey] = $obj;
+            } catch (\Throwable $e) {
+                $this->warnings[] = "{$dllName}: " . $e->getMessage();
+            }
+        }
+
+        public function wide($ffiObj, string $utf8): FFI\CData {
+            $len = (int)$this->k32->MultiByteToWideChar(65001, 0, $utf8, -1, null, 0);
+            if ($len <= 0) $len = 1;
+$kBuf = $this->k32->new("uint16_t[$len]");
+$this->k32->MultiByteToWideChar(65001, 0, $utf8, -1, $kBuf, $len);
+$tBuf = $ffiObj->new("uint16_t[$len]");
+FFI::memcpy($tBuf, $kBuf, $len * 2);
+return $tBuf;
+}
+public function utf8(FFI\CData $wBuf): string {
+$bytes = (int)$this->k32->WideCharToMultiByte(65001, 0, $wBuf, -1, null, 0, null, null);
+if ($bytes <= 1) return '';
+$uBuf = $this->k32->new("char[$bytes]");
+$this->k32->WideCharToMultiByte(65001, 0, $wBuf, -1, $uBuf, $bytes, null, null);
+return FFI::string($uBuf, $bytes - 1);
+}
+public function activeList(): array {
+$out = [];
+foreach (['tracker', 'root', 'fio', 'csv', 'json', 'ini', 'xml', 'dos', 'con', 'ws2'] as $k) {
+if ($this->$k !== null) $out[] = "avis_{$k}.dll";
+}
+return $out;
+}
+public function shutdown(): void {
+if ($this->ws2 !== null) {
+$this->ws2->AvisWs2_Cleanup();
+unset($GLOBALS['__avis_ide_ws2']);
+$this->ws2 = null;
+}
+if ($this->con !== null) {
+$this->con->AvisCon_UnloadAllTrackedAssets();
+}
+}
+}
+}
+return new AvisIdeFfi();

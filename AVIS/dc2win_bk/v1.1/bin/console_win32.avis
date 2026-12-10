@@ -1,0 +1,131 @@
+<?php
+// bin/console_win32.avis
+
+return new class {
+    private ?FFI $k32 = null;
+    private mixed $hOut = null;
+    private mixed $hIn  = null;
+    private bool $ansiEnabled = false;
+
+    public function __construct() {
+        if (PHP_OS_FAMILY === 'Windows' && class_exists('FFI')) {
+            $this->k32 = FFI::cdef("
+                typedef struct { int16_t X; int16_t Y; } COORD;
+                typedef struct { int16_t Left; int16_t Top; int16_t Right; int16_t Bottom; } SMALL_RECT;
+                typedef struct {
+                    COORD      dwSize;
+                    COORD      dwCursorPosition;
+                    uint16_t   wAttributes;
+                    SMALL_RECT srWindow;
+                    COORD      dwMaximumWindowSize;
+                } CONSOLE_SCREEN_BUFFER_INFO;
+
+                int   AllocConsole(void);
+                void* GetStdHandle(uint32_t nStdHandle);
+                int   GetConsoleMode(void* hConsoleHandle, uint32_t* lpMode);
+                int   SetConsoleMode(void* hConsoleHandle, uint32_t dwMode);
+                int   SetConsoleTitleA(const char* lpConsoleTitle);
+                int   SetConsoleOutputCP(uint32_t wCodePageID);
+                int   SetConsoleCP(uint32_t wCodePageID);
+                int   GetConsoleScreenBufferInfo(void* hConsoleOutput, CONSOLE_SCREEN_BUFFER_INFO* lpConsoleScreenBufferInfo);
+                int   FillConsoleOutputCharacterA(void* hConsoleOutput, char cCharacter, uint32_t nLength, COORD dwWriteCoord, uint32_t* lpNumberOfCharsWritten);
+                int   SetConsoleCursorPosition(void* hConsoleOutput, COORD dwCursorPosition);
+                int   WriteConsoleA(void* hConsoleOutput, const char* lpBuffer, uint32_t nNumberOfCharsToWrite, uint32_t* lpNumberOfCharsWritten, void* lpReserved);
+                int   ReadConsoleA(void* hConsoleInput, char* lpBuffer, uint32_t nNumberOfCharsToRead, uint32_t* lpNumberOfCharsRead, void* pInputControl);
+            ", "kernel32.dll");
+
+            // STD_OUTPUT_HANDLE = 4294967285 (-11), STD_INPUT_HANDLE = 4294967286 (-10)
+            $this->hOut = $this->k32->GetStdHandle(4294967285);
+            $this->hIn  = $this->k32->GetStdHandle(4294967286);
+
+            $mode = $this->k32->new('uint32_t');
+            if ($this->hOut === null || !$this->k32->GetConsoleMode($this->hOut, FFI::addr($mode))) {
+                $this->k32->AllocConsole();
+                $this->hOut = $this->k32->GetStdHandle(4294967285);
+                $this->hIn  = $this->k32->GetStdHandle(4294967286);
+            }
+
+            $this->k32->SetConsoleOutputCP(65001);
+            $this->k32->SetConsoleCP(65001);
+
+            if ($this->hOut !== null && $this->k32->GetConsoleMode($this->hOut, FFI::addr($mode))) {
+                $newMode = $mode->cdata | 0x0004; // ENABLE_VIRTUAL_TERMINAL_PROCESSING
+                if ($this->k32->SetConsoleMode($this->hOut, $newMode)) {
+                    $this->ansiEnabled = true;
+                }
+            }
+        }
+    }
+
+    public function write(string $text): void {
+        if ($text === '') return;
+        if ($this->k32 !== null && $this->hOut !== null) {
+            $written = $this->k32->new('uint32_t');
+            $this->k32->WriteConsoleA($this->hOut, $text, strlen($text), FFI::addr($written), null);
+            return;
+        }
+        echo $text;
+    }
+
+    public function setTitle(string $title): void {
+        if ($this->k32 !== null) {
+            $this->k32->SetConsoleTitleA($title);
+        }
+    }
+
+    public function getSize(): array {
+        if ($this->k32 !== null && $this->hOut !== null) {
+            $info = $this->k32->new('CONSOLE_SCREEN_BUFFER_INFO');
+            if ($this->k32->GetConsoleScreenBufferInfo($this->hOut, FFI::addr($info))) {
+                $cols = ($info->srWindow->Right - $info->srWindow->Left) + 1;
+                $rows = ($info->srWindow->Bottom - $info->srWindow->Top) + 1;
+                return ['cols' => max(60, (int)$cols), 'rows' => max(20, (int)$rows)];
+            }
+        }
+        return ['cols' => 110, 'rows' => 30];
+    }
+
+    public function clear(): void {
+        if ($this->ansiEnabled) {
+            $this->write("\033[2J\033[H");
+            return;
+        }
+        if ($this->k32 !== null && $this->hOut !== null) {
+            $info = $this->k32->new('CONSOLE_SCREEN_BUFFER_INFO');
+            if ($this->k32->GetConsoleScreenBufferInfo($this->hOut, FFI::addr($info))) {
+                $cells   = $info->dwSize->X * $info->dwSize->Y;
+                $origin  = $this->k32->new('COORD');
+                $origin->X = 0;
+                $origin->Y = 0;
+                $written = $this->k32->new('uint32_t');
+                $this->k32->FillConsoleOutputCharacterA($this->hOut, ' ', $cells, $origin, FFI::addr($written));
+                $this->k32->SetConsoleCursorPosition($this->hOut, $origin);
+            }
+        }
+    }
+
+    public function style(string $text, string $code): string {
+        return $this->ansiEnabled ? "\033[{$code}m{$text}\033[0m" : $text;
+    }
+
+    public function readLine(string $prompt): ?string {
+        $this->write($prompt);
+
+        if ($this->k32 !== null && $this->hIn !== null) {
+            $buf  = $this->k32->new('char[4096]');
+            $read = $this->k32->new('uint32_t');
+            $ok   = $this->k32->ReadConsoleA($this->hIn, $buf, 4095, FFI::addr($read), null);
+            if (!$ok || $read->cdata === 0) {
+                return null;
+            }
+            $str = FFI::string($buf, $read->cdata);
+            return rtrim($str, "\r\n");
+        }
+
+        if (defined('STDIN') && is_resource(STDIN)) {
+            $line = fgets(STDIN);
+            return $line === false ? null : rtrim($line, "\r\n");
+        }
+        return null;
+    }
+};

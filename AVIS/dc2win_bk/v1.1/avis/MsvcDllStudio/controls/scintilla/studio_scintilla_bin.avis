@@ -1,0 +1,128 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\avis\MsvcDllStudio\controls\scintilla\studio_scintilla_bin.avis
+return new class {
+    private $env;
+    public string $binDir     = '';
+    public string $jsonDir    = '';
+    public string $configBin  = '';
+    public string $configJson = '';
+    public array  $config     = array();
+
+    public function bind($env): self {
+        $this->env        = $env;
+        $ds               = DIRECTORY_SEPARATOR;
+        $avisRoot         = dirname($this->env->v11Root);
+
+        $this->binDir     = $this->env->v11Root . $ds . 'bin' . $ds . 'MsvcDllStudio' . $ds . 'controls' . $ds . 'scintilla';
+        $this->jsonDir    = $avisRoot . $ds . 'apps' . $ds . 'MsvcDllStudio' . $ds . 'controls' . $ds . 'scintilla' . $ds . 'json';
+
+        @mkdir($this->binDir, 0777, true);
+        @mkdir($this->jsonDir, 0777, true);
+
+        $this->configBin  = $this->binDir . $ds . 'scintilla_config.bin';
+        $this->configJson = $this->jsonDir . $ds . 'scintilla_config.json';
+        return $this;
+    }
+
+    public function defaultConfig(): array {
+        return array(
+            'code_editor' => array(
+                'id'                => 2002,
+                'x'                 => 296,
+                'y'                 => 62,
+                'width'             => 1094,
+                'height'            => 530,
+                'default_lexer'     => 'cpp',
+                'font_size_pt'      => 10,
+                'show_line_numbers' => 1,
+                'read_only'         => 0,
+                'max_chars'         => 262144,
+                'welcome_text'      => "// Double-click a file in the TreeView to open it.\r\n",
+                'path_edit_id'      => 2005,
+                'header_label_id'   => 3002,
+                'header_format'     => 'Scintilla [{lexer}] — {filename}',
+            ),
+            'console_log' => array(
+                'id'                => 2003,
+                'x'                 => 8,
+                'y'                 => 628,
+                'width'             => 1382,
+                'height'            => 222,
+                'default_lexer'     => 'props',
+                'font_size_pt'      => 9,
+                'show_line_numbers' => 0,
+                'read_only'         => 1,
+                'timestamp_format'  => 'H:i:s',
+            ),
+            'lexers' => array(
+                'c'    => 'cpp',
+                'cpp'  => 'cpp',
+                'cc'   => 'cpp',
+                'cxx'  => 'cpp',
+                'h'    => 'cpp',
+                'hpp'  => 'cpp',
+                'def'  => 'cpp',
+                'avis' => 'php',
+                'php'  => 'php',
+                'json' => 'json',
+                'ini'  => 'props',
+                'txt'  => 'props',
+                'log'  => 'props',
+            ),
+            'default_lexer' => 'props',
+        );
+    }
+
+    public function compileJsonToBin(): array {
+        if (!file_exists($this->configJson)) {
+            $def = $this->defaultConfig();
+            file_put_contents($this->configJson, json_encode($def, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        }
+
+        $cfg = json_decode((string)file_get_contents($this->configJson), true);
+        if (!is_array($cfg)) {
+            $cfg = $this->defaultConfig();
+        }
+        $this->config = $cfg;
+
+        $payload = json_encode($cfg, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($payload === false) $payload = '{}';
+
+        $crc = crc32($payload);
+        $len = strlen($payload);
+        $hdr = pack('a4VV', 'AVSC', $len, $crc);
+        file_put_contents($this->configBin, $hdr . $payload);
+
+        return $this->config;
+    }
+
+    public function loadBin(bool $forceRebuild = false): array {
+        if ($forceRebuild || !file_exists($this->configBin)) {
+            return $this->compileJsonToBin();
+        }
+
+        $raw = (string)file_get_contents($this->configBin);
+        if (strlen($raw) < 12) {
+            return $this->compileJsonToBin();
+        }
+
+        $hdr = unpack('a4magic/Vlen/Vcrc', substr($raw, 0, 12));
+        if (($hdr['magic'] ?? '') !== 'AVSC') {
+            return $this->compileJsonToBin();
+        }
+
+        $json = substr($raw, 12, (int)$hdr['len']);
+        if (strlen($json) !== (int)$hdr['len'] || (crc32($json) & 0xFFFFFFFF) !== ((int)$hdr['crc'] & 0xFFFFFFFF)) {
+            return $this->compileJsonToBin();
+        }
+
+        $cfg = json_decode($json, true);
+        if (!is_array($cfg)) {
+            return $this->compileJsonToBin();
+        }
+
+        $this->config = $cfg;
+        return $this->config;
+    }
+};
+

@@ -1,0 +1,16 @@
+LIBRARY avis_msvc
+EXPORTS
+    AvisMsvc_Init               @1
+    AvisMsvc_IsReady            @2
+    AvisMsvc_GetInfoW           @3
+    AvisMsvc_CompileExeW        @4
+    AvisMsvc_CompileDllW        @5
+    AvisMsvc_CompileObjW        @6
+    AvisMsvc_CompileRcW         @7
+    AvisMsvc_RunNmakeW          @8
+    AvisMsvc_RunToolW           @9
+    AvisMsvc_GetLastOutputW     @10
+    AvisMsvc_GetLastExitCode    @11
+    AvisMsvc_GetDiagCount       @12
+    AvisMsvc_GetDiag            @13
+    AvisMsvc_Shutdown           @14

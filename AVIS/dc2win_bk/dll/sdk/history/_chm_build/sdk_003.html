@@ -1,0 +1,185 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><title>Module 3 - avis_fio.dll</title><style>body{background:#11161d;color:#e6edf3;font-family:Segoe UI,Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5;margin:0;padding:18px}h1{color:#58a6ff;font-size:20px;margin:0 0 6px 0;border-bottom:1px solid #30363d;padding-bottom:8px}h2{color:#79c0ff;font-size:17px;margin:22px 0 8px 0}h3{color:#8b949e;font-size:13px;text-transform:uppercase;margin:16px 0 6px 0}.badge{display:inline-block;background:#1f2937;color:#58a6ff;border:1px solid #388bfd;padding:2px 8px;font-family:Consolas,monospace;font-size:12px;margin-bottom:10px}.box{background:#161b22;border:1px solid #30363d;padding:12px 14px;margin-bottom:14px}.meta{font-family:Consolas,monospace;font-size:12px;color:#c9d1d9;margin:4px 0}.dep{display:inline-block;background:#1f242c;border:1px solid #30363d;color:#3fb950;font-family:Consolas,monospace;font-size:12px;padding:2px 7px;margin:2px 4px 2px 0}table{width:100%;border-collapse:collapse;margin:6px 0 12px 0;font-size:13px}th,td{border:1px solid #30363d;padding:7px 9px;text-align:left;vertical-align:top}th{background:#1f242c;color:#8b949e}.mono{font-family:Consolas,monospace;color:#ffa657}.type{font-family:Consolas,monospace;color:#58a6ff}.fn{background:#161b22;border:1px solid #30363d;padding:12px;margin-bottom:12px}.fn-title{font-family:Consolas,monospace;font-size:15px;font-weight:bold;color:#d2a8ff}.fn-cc{font-family:Consolas,monospace;font-size:11px;color:#8b949e;margin-left:8px}.sig{background:#0d1117;border:1px solid #30363d;color:#58a6ff;font-family:Consolas,monospace;font-size:13px;padding:7px 10px;margin:8px 0}.ret{background:#122117;border-left:3px solid #3fb950;padding:6px 10px;margin-top:8px;font-size:13px}pre{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;font-family:Consolas,monospace;font-size:12px;padding:12px;white-space:pre-wrap}</style></head><body>
+<div class="badge">Module 3 of 12 - sdk_003.xml</div>
+<h1>Module 3 - avis_fio.dll</h1>
+<div class="box" id="avis_fio_dll">
+  <h2 style="margin-top:0;">avis_fio.dll </h2>
+  <p>Tracked Win32 file I/O engine that registers active file handles in avis_tracker (FG_NS_KERNEL) and provides whole-file UTF-8/UTF-16 read and write utilities.</p>
+  <div class="meta"><b>DEF:</b> ext\avis_fio.def</div>
+  <div class="meta"><b>Header:</b> projects\fio\avis_fio.h</div>
+  <h3>Dependencies</h3><div>
+    <span class="dep">ext\windows_hdr.dll</span>
+    <span class="dep">ext\avis_root.dll</span>
+    <span class="dep">ext\avis_tracker.dll</span>
+  </div>
+  <h3>Structures</h3>
+  <div class="meta"><b>struct AVIS_FIO_RECORD</b> (544 bytes)</div>
+  <table><tr><th>Field</th><th>Type</th><th>Offset</th><th>Description</th></tr>
+    <tr><td class="mono">hWin32File</td><td class="type">uint64_t</td><td class="mono">0</td><td>Underlying Win32 HANDLE value.</td></tr>
+    <tr><td class="mono">fileSize</td><td class="type">uint64_t</td><td class="mono">8</td><td>Current file size in bytes.</td></tr>
+    <tr><td class="mono">accessMode</td><td class="type">uint32_t</td><td class="mono">16</td><td>1 = Read, 2 = Write, 3 = ReadWrite.</td></tr>
+    <tr><td class="mono">isOpen</td><td class="type">uint32_t</td><td class="mono">20</td><td>1 while open; 0 after close.</td></tr>
+    <tr><td class="mono">filePath</td><td class="type">AVIS_WCHAR[260]</td><td class="mono">24</td><td>Wide-character path of the open file.</td></tr>
+  </table>
+  <h3>Exported Functions</h3>
+<div class="fn" id="AvisFio_OpenReadW">
+  <div><span class="fn-title">AvisFio_OpenReadW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_FILE_HANDLE AvisFio_OpenReadW(const AVIS_WCHAR* wFilePath)</div>
+  <div>Opens an existing file for reading and registers an AVIS_FIO_RECORD in avis_tracker (FG_NS_KERNEL).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wide-character path to the target file.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Tracked file handle, or 0 if the file could not be opened.</div>
+</div>
+<div class="fn" id="AvisFio_OpenWriteW">
+  <div><span class="fn-title">AvisFio_OpenWriteW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_FILE_HANDLE AvisFio_OpenWriteW(const AVIS_WCHAR* wFilePath, int appendMode)</div>
+  <div>Creates or opens a file for writing (truncating when appendMode is 0, or seeking to EOF when appendMode is 1) and tracks it in FG_NS_KERNEL.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wide-character destination file path.</td></tr>
+    <tr><td class="mono">appendMode</td><td class="type">int</td><td class="mono">in</td><td>0 = overwrite/create new; 1 = open existing and append.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Tracked file handle, or 0 on failure.</div>
+</div>
+<div class="fn" id="AvisFio_GetSize">
+  <div><span class="fn-title">AvisFio_GetSize</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">uint64_t AvisFio_GetSize(AVIS_FILE_HANDLE hFile)</div>
+  <div>Returns the current size in bytes of an open tracked file handle.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hFile</td><td class="type">uint64_t</td><td class="mono">in</td><td>Handle returned by AvisFio_OpenReadW or AvisFio_OpenWriteW.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: File size in bytes, or 0 if invalid.</div>
+</div>
+<div class="fn" id="AvisFio_ReadBytes">
+  <div><span class="fn-title">AvisFio_ReadBytes</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">uint32_t AvisFio_ReadBytes(AVIS_FILE_HANDLE hFile, void* outBuf, uint32_t bytesToRead)</div>
+  <div>Reads up to bytesToRead raw bytes from an open file handle into outBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hFile</td><td class="type">uint64_t</td><td class="mono">in</td><td>Open read file handle.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">void*</td><td class="mono">out</td><td>Destination memory buffer.</td></tr>
+    <tr><td class="mono">bytesToRead</td><td class="type">uint32_t</td><td class="mono">in</td><td>Number of bytes to read.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint32_t)</span>: Actual number of bytes read.</div>
+</div>
+<div class="fn" id="AvisFio_WriteBytes">
+  <div><span class="fn-title">AvisFio_WriteBytes</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">uint32_t AvisFio_WriteBytes(AVIS_FILE_HANDLE hFile, const void* inBuf, uint32_t bytesToWrite)</div>
+  <div>Writes bytesToWrite raw bytes from inBuf to an open write handle and updates its tracked fileSize record.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hFile</td><td class="type">uint64_t</td><td class="mono">in</td><td>Open write file handle.</td></tr>
+    <tr><td class="mono">inBuf</td><td class="type">const void*</td><td class="mono">in</td><td>Source byte buffer.</td></tr>
+    <tr><td class="mono">bytesToWrite</td><td class="type">uint32_t</td><td class="mono">in</td><td>Number of bytes to write.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint32_t)</span>: Actual number of bytes written.</div>
+</div>
+<div class="fn" id="AvisFio_Close">
+  <div><span class="fn-title">AvisFio_Close</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisFio_Close(AVIS_FILE_HANDLE hFile)</div>
+  <div>Removes the file handle from avis_tracker (FG_NS_KERNEL) and closes the underlying OS file handle.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hFile</td><td class="type">uint64_t</td><td class="mono">in</td><td>Open tracked file handle.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisFio_ReadAllUtf8W">
+  <div><span class="fn-title">AvisFio_ReadAllUtf8W</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">char* AvisFio_ReadAllUtf8W(const AVIS_WCHAR* wFilePath, uint32_t* outBytes)</div>
+  <div>Allocates a null-terminated heap buffer containing the entire UTF-8 contents of wFilePath. Caller must free with AvisFio_FreeBuffer.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wide-character source file path.</td></tr>
+    <tr><td class="mono">outBytes</td><td class="type">uint32_t*</td><td class="mono">out</td><td>Optional pointer receiving total byte length read (excluding null terminator).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(char*)</span>: Pointer to heap-allocated UTF-8 buffer, or NULL on error.</div>
+</div>
+<div class="fn" id="AvisFio_FreeBuffer">
+  <div><span class="fn-title">AvisFio_FreeBuffer</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void AvisFio_FreeBuffer(void* ptr)</div>
+  <div>Releases a heap buffer allocated by AvisFio_ReadAllUtf8W.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">ptr</td><td class="type">void*</td><td class="mono">in</td><td>Buffer pointer returned by AvisFio_ReadAllUtf8W.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void)</span>: None.</div>
+</div>
+<div class="fn" id="AvisFio_ReadAllWideW">
+  <div><span class="fn-title">AvisFio_ReadAllWideW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisFio_ReadAllWideW(const AVIS_WCHAR* wFilePath, AVIS_WCHAR* outWideBuf, int maxChars)</div>
+  <div>Reads a UTF-8 file and converts its full contents directly into a wide-character buffer.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Source file path.</td></tr>
+    <tr><td class="mono">outWideBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Destination UTF-16 buffer.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum wide character capacity of outWideBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Number of wide characters written (excluding null terminator), or 0 on failure.</div>
+</div>
+<div class="fn" id="AvisFio_WriteAllUtf8W">
+  <div><span class="fn-title">AvisFio_WriteAllUtf8W</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisFio_WriteAllUtf8W(const AVIS_WCHAR* wFilePath, const char* utf8Data, uint32_t byteLen)</div>
+  <div>Writes a UTF-8 byte buffer to wFilePath in a single call (pass byteLen = 0 to auto-measure a null-terminated string).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Destination file path.</td></tr>
+    <tr><td class="mono">utf8Data</td><td class="type">const char*</td><td class="mono">in</td><td>UTF-8 byte buffer to write.</td></tr>
+    <tr><td class="mono">byteLen</td><td class="type">uint32_t</td><td class="mono">in</td><td>Exact byte count, or 0 for null-terminated length.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisFio_WriteAllWideW">
+  <div><span class="fn-title">AvisFio_WriteAllWideW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisFio_WriteAllWideW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wText)</div>
+  <div>Converts a wide-character string to UTF-8 and writes it to wFilePath.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Destination file path.</td></tr>
+    <tr><td class="mono">wText</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Null-terminated wide string to save.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisFio_FileExistsW">
+  <div><span class="fn-title">AvisFio_FileExistsW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisFio_FileExistsW(const AVIS_WCHAR* wFilePath)</div>
+  <div>Checks whether wFilePath exists on disk and is a regular file (not a directory).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>File path to check.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if the file exists; 0 otherwise.</div>
+</div>
+<div class="fn" id="AvisFio_DeleteFileW">
+  <div><span class="fn-title">AvisFio_DeleteFileW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisFio_DeleteFileW(const AVIS_WCHAR* wFilePath)</div>
+  <div>Deletes a file from disk.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>File path to remove.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if deleted; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisFio_GetTrackedRecord">
+  <div><span class="fn-title">AvisFio_GetTrackedRecord</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisFio_GetTrackedRecord(AVIS_FILE_HANDLE hFile, AVIS_FIO_RECORD* outRec)</div>
+  <div>Copies the active AVIS_FIO_RECORD metadata for hFile out of avis_tracker (FG_NS_KERNEL).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hFile</td><td class="type">uint64_t</td><td class="mono">in</td><td>Open tracked file handle.</td></tr>
+    <tr><td class="mono">outRec</td><td class="type">AVIS_FIO_RECORD*</td><td class="mono">out</td><td>544-byte buffer receiving the file metadata record.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if the record exists; 0 otherwise.</div>
+</div>
+</div>
+<div class="box"><h2 style="margin-top:0; color:#3fb950;">.avis Script Example</h2>
+<p>Complete .avis script writing, reading, checking, and appending files via avis_fio.dll.</p>
+<pre>use_header &quot;ext\windows_hdr.dll&quot;
+load_dll &quot;ext\avis_root.dll&quot;
+load_dll &quot;ext\avis_tracker.dll&quot;
+load_dll &quot;ext\avis_fio.dll&quot;
+
+// 1. Write a UTF-16 string directly to a UTF-8 file
+AvisFio_WriteAllWideW(&quot;logs\session.txt&quot;, &quot;AVIS Runtime Initialized&quot;)
+
+// 2. Append additional lines using a tracked write handle
+hLog = AvisFio_OpenWriteW(&quot;logs\session.txt&quot;, 1)
+AvisFio_WriteBytes(hLog, &quot;\r\nModule Chain Verified\r\n&quot;, 25)
+AvisFio_Close(hLog)
+
+// 3. Verify existence and read full contents back into a wide buffer
+if (AvisFio_FileExistsW(&quot;logs\session.txt&quot;)) {
+    textBuf = alloc(8192)
+    charsRead = AvisFio_ReadAllWideW(&quot;logs\session.txt&quot;, textBuf, 4096)
+}</pre>
+</div>
+</body></html>

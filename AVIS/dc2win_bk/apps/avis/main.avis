@@ -1,0 +1,539 @@
+; ============================================================================
+; avis/apps/avis/main.avis — Single-MDI VB6 + Scintilla + WV2 + WS2 + MSVC IDE
+; ============================================================================
+
+include "ext\avis_root.dll"
+include "ext\avis_fio.dll"
+include "ext\avis_ws2.dll"
+include "ext\avis_wv2_ui.dll"
+
+include "apps\avis\mods\avis_common.avis"
+include "apps\avis\mods\avis_mdi_mod.avis"
+include "apps\avis\mods\avis_tree_mod.avis"
+include "apps\avis\mods\avis_toolbox_mod.avis"
+include "apps\avis\mods\avis_scintilla_mod.avis"
+include "apps\avis\mods\avis_msvc_mod.avis"
+include "apps\avis\mods\avis_msvcex_mod.avis"
+include "apps\avis\mods\avis_symbols_mod.avis"
+include "apps\avis\mods\avis_ide_mod.avis"
+include "apps\avis\mods\avis_net_mod.avis"
+include "apps\avis\mods\avis_context_mod.avis"
+
+let APP_TITLE      = "AVIS Studio — VB6 / MSVC x64 Visual IDE"
+let FRAME_CLASS    = "AvisMainMdiFrame"
+let CHILD_CLASS    = "AvisEditorChild"
+let WORK_DIR       = "apps\\avis\\workspace"
+let TARGET_EXE     = "apps\\avis\\workspace\\app.exe"
+let MSG_NOTIFY     = 78
+let MSG_TIMER      = 275
+let WM_MDIDESTROY  = 545
+let WM_MDIACTIVATE = 546
+let IDT_WV_SYNC    = 9001
+
+let g_hSciMod      = LoadLibraryW("C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\ext\\Scintilla.dll")
+let g_hLexMod      = LoadLibraryW("C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\ext\\Lexilla.dll")
+
+; Helper: Reads UTF-8 file via Cobj + FIO into Scintilla (or fallback EDIT)
+proc Main_DirectLoadFileW(hSci, pathW, hOut)
+    if hSci == 0
+        return 0
+    endif
+
+    AvisCobj_LoadFileToScintillaW(hSci, pathW)
+    let lenCobj = SendMessageA(hSci, 2183, 0, 0)
+    if lenCobj > 0
+        return 1
+    endif
+
+    let exists = AvisFio_FileExistsW(pathW)
+    if exists == 0
+        if hOut > 0
+            SetWindowTextW(hOut, pathW)
+        endif
+        return 0
+    endif
+
+    let pUtf8 = AvisFio_ReadAllUtf8W(pathW, 0)
+    if pUtf8 == 0
+        return 0
+    endif
+
+    SendMessageA(hSci, 2171, 0, 0)
+    SendMessageA(hSci, 2181, 0, pUtf8)
+
+    let sciLen = SendMessageA(hSci, 2183, 0, 0)
+    if sciLen == 0
+        SetWindowTextA(hSci, pUtf8)
+    endif
+
+    AvisFio_FreeBuffer(pUtf8)
+    return 1
+endproc
+
+; Helper: Enforces strictly ONE MDI child window inside hMdi at all times
+proc Main_OpenSingleEditorFromTree(hwndMain)
+    let hTree = GetPropW(hwndMain, "AVIS_HTREE")
+    if hTree == 0
+        let hTree = GetDlgItem(hwndMain, AVIS_TREE_ID)
+    endif
+    let hMdi = GetPropW(hwndMain, "AVIS_HMDI")
+    if hMdi == 0
+        let hMdi = GetDlgItem(hwndMain, AVIS_MDI_ID)
+    endif
+    let hOut = GetDlgItem(hwndMain, AVIS_OUT_ID)
+
+    if hTree == 0
+        MessageBoxW(hwndMain, "hTree == 0", "Tree Debug", 64)
+        return 0
+    endif
+    if hMdi == 0
+        MessageBoxW(hwndMain, "hMdi == 0", "Tree Debug", 64)
+        return 0
+    endif
+
+    let hSel = AvisTree_GetSelectedItem(hTree)
+    if hSel == 0
+        MessageBoxW(hwndMain, "hSel == 0 (no selected item)", "Tree Debug", 64)
+        return 0
+    endif
+
+    let isFolder = AvisTree_IsItemFolder(hTree, hSel)
+    if isFolder == 1
+        return 0
+    endif
+
+    RtlZeroMemory(pIdeLabelW, 512)
+    let tagLen = AvisTree_GetItemTagW(hTree, hSel, pIdeLabelW, 250)
+    if tagLen == 0
+        AvisTree_GetItemTextW(hTree, hSel, pIdeLabelW, 250)
+    endif
+
+    if lstrcmpW(pIdeLabelW, "__placeholder__") == 0
+        return 0
+    endif
+
+    RtlZeroMemory(pRootBaseW, 1024)
+    AvisRoot_GetRootDirW(pRootBaseW, 500)
+
+    RtlZeroMemory(pAppDirW, 1024)
+    AvisRoot_MakePathW(pRootBaseW, "apps\\avis", pAppDirW, 500)
+
+    RtlZeroMemory(pIdePathW, 1024)
+    AvisRoot_MakePathW(pAppDirW, pIdeLabelW, pIdePathW, 500)
+
+    ; Show MessageBoxW with the exact resolved file path
+    MessageBoxW(hwndMain, pIdePathW, "Tree File Clicked", 64)
+
+    if hOut > 0
+        SetWindowTextW(hOut, pIdePathW)
+    endif
+
+    ; Reuse existing single MDI editor if open
+    let hExisting = GetPropW(hMdi, "AVIS_SINGLE_MDI")
+    if hExisting > 0
+        let isAlive = IsWindow(hExisting)
+        if isAlive == 1
+            let hSciEx = GetDlgItem(hExisting, AVIS_EDITOR_ID)
+            if hSciEx > 0
+                SetWindowTextW(hExisting, pIdeLabelW)
+                Main_DirectLoadFileW(hSciEx, pIdePathW, hOut)
+                ShowWindow(hExisting, SW_SHOW)
+                SendMessageW(hMdi, WM_MDIACTIVATE, hExisting, 0)
+                BringWindowToTop(hExisting)
+                SetFocus(hSciEx)
+                SendMessageA(hSciEx, 2400, 0, 0)
+                AvisSymbols_LoadForFile(hwndMain, pIdePathW)
+                return 1
+            endif
+            DestroyWindow(hExisting)
+        endif
+        RemovePropW(hMdi, "AVIS_SINGLE_MDI")
+    endif
+
+    let hChild = AvisMdi_LoadChild(hMdi, CHILD_CLASS, pIdeLabelW, 16, 16, 680, 460)
+    if hChild == 0
+        let fallbackMdi = WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME
+        let hChild = CreateWindowExW(0, CHILD_CLASS, pIdeLabelW, fallbackMdi, 16, 16, 680, 460, hMdi, 50001, AVIS_HINST, 0)
+    endif
+    if hChild == 0
+        return 0
+    endif
+
+    SetPropW(hMdi, "AVIS_SINGLE_MDI", hChild)
+
+    let hSci = GetDlgItem(hChild, AVIS_EDITOR_ID)
+    if hSci > 0
+        Main_DirectLoadFileW(hSci, pIdePathW, hOut)
+        ShowWindow(hChild, SW_SHOW)
+        SendMessageW(hMdi, WM_MDIACTIVATE, hChild, 0)
+        BringWindowToTop(hChild)
+        SetFocus(hSci)
+        SendMessageA(hSci, 2400, 0, 0)
+    endif
+
+    AvisSymbols_LoadForFile(hwndMain, pIdePathW)
+    return 1
+endproc
+
+; Helper: Closes any existing editor MDI child before opening the single WebView2 MDI window
+proc Main_OpenSingleBrowser(hMdi, hOut, mode)
+    if hMdi == 0
+        return 0
+    endif
+
+    let hExisting = GetPropW(hMdi, "AVIS_SINGLE_MDI")
+    if hExisting > 0
+        let isAlive = IsWindow(hExisting)
+        if isAlive == 1
+            let hBrEx = GetPropW(hExisting, "AVIS_HBR")
+            if hBrEx == 0
+                DestroyWindow(hExisting)
+                RemovePropW(hMdi, "AVIS_SINGLE_MDI")
+            endif
+        endif
+    endif
+
+    if mode == 1
+        AvisNet_OpenHome(hMdi, hOut)
+    endif
+    if mode == 2
+        AvisNet_OpenDocs(hMdi, hOut)
+    endif
+    if mode == 3
+        AvisNet_PreviewActiveInWebView(hMdi, hOut)
+    endif
+
+    let hWv = GetPropW(hMdi, "AVIS_WV_CHILD")
+    if hWv > 0
+        SetPropW(hMdi, "AVIS_SINGLE_MDI", hWv)
+        ShowWindow(hWv, SW_SHOW)
+        SendMessageW(hMdi, WM_MDIACTIVATE, hWv, 0)
+        BringWindowToTop(hWv)
+        AvisNet_LayoutChild(hWv, 0, 0)
+        UpdateWindow(hWv)
+        SetTimer(hWv, IDT_WV_SYNC, 350, 0)
+    endif
+    return 1
+endproc
+
+; 1. MDI Child Scintilla Window Procedure
+wndproc ChildFormProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let edStyle = WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_VSCROLL | WS_HSCROLL
+        let hSci = CreateWindowExW(0, "Scintilla", 0, edStyle, 0, 0, 680, 460, hwnd, AVIS_EDITOR_ID, g_hSciMod, 0)
+        if hSci == 0
+            let hSci = CreateWindowExW(0, "Scintilla", 0, edStyle, 0, 0, 680, 460, hwnd, AVIS_EDITOR_ID, AVIS_HINST, 0)
+        endif
+        if hSci == 0
+            let editFallback = edStyle | 4292
+            CreateWindowExW(EX_CLIENTEDGE, "EDIT", 0, editFallback, 0, 0, 680, 460, hwnd, AVIS_EDITOR_ID, AVIS_HINST, 0)
+            return 0
+        endif
+        AvisSci_InitDarkC(hSci)
+        return 0
+    endif
+
+    if uMsg == MSG_SIZE
+        if wParam == SIZE_MINIMIZED
+            return 0
+        endif
+        let hEd = GetDlgItem(hwnd, AVIS_EDITOR_ID)
+        let cw  = Avis_GetSizeWidth(lParam)
+        let ch  = Avis_GetSizeHeight(lParam)
+        if hEd > 0
+            MoveWindow(hEd, 0, 0, cw, ch, 1)
+        endif
+        return 0
+    endif
+
+    if uMsg == MSG_DESTROY
+        let hMdiParent = GetParent(hwnd)
+        if hMdiParent > 0
+            RemovePropW(hMdiParent, "AVIS_SINGLE_MDI")
+        endif
+        return 0
+    endif
+
+    return DefMDIChildProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+; 2. MDI Child WebView2 Browser Window Procedure (Strictly Inside MDI Client)
+wndproc WebViewChildProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        AvisNet_CreateChildToolbar(hwnd)
+        return 0
+    endif
+
+    if uMsg == MSG_TIMER
+        if wParam == IDT_WV_SYNC
+            KillTimer(hwnd, IDT_WV_SYNC)
+            AvisNet_LayoutChild(hwnd, 0, 0)
+            return 0
+        endif
+    endif
+
+    if uMsg == MSG_SIZE
+        if wParam == SIZE_MINIMIZED
+            return 0
+        endif
+        let cw = Avis_GetSizeWidth(lParam)
+        let ch = Avis_GetSizeHeight(lParam)
+        AvisNet_LayoutChild(hwnd, cw, ch)
+        return 0
+    endif
+    if uMsg == 78
+        let pCode  = lParam + 16
+        let nmCode = 0
+        RtlMoveMemory(&nmCode, pCode, 4)
+
+        if nmCode == 4294967293
+            MessageBoxW(hwnd, "WM_NOTIFY NM_DBLCLK fired!", "AVIS Tree Event", 64)
+            Main_OpenSingleEditorFromTree(hwnd)
+            return 0
+        endif
+        return 0
+    endif
+
+    if uMsg == 273
+        let hOut = GetDlgItem(hwnd, AVIS_OUT_ID)
+
+        if wParam == 3101
+            MessageBoxW(hwnd, "WM_COMMAND 3101 fired!", "AVIS Tree Event", 64)
+            Main_OpenSingleEditorFromTree(hwnd)
+            return 0
+        endif
+
+
+    if uMsg == MSG_DESTROY
+        KillTimer(hwnd, IDT_WV_SYNC)
+        let hMdiParent = GetParent(hwnd)
+        if hMdiParent > 0
+            RemovePropW(hMdiParent, "AVIS_WV_CHILD")
+            RemovePropW(hMdiParent, "AVIS_SINGLE_MDI")
+        endif
+        let hBr = GetPropW(hwnd, "AVIS_HBR")
+        if hBr > 0
+            RemovePropW(hwnd, "AVIS_HBR")
+            AvisBrowser_Close(hBr)
+        endif
+        return 0
+    endif
+
+    return DefMDIChildProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+; 3. Main IDE Frame Window Procedure
+wndproc MainWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        AvisIde_CreateMenuBar(hwnd)
+        AvisToolbox_Create(hwnd)
+
+        let hMdi = AvisMdi_CreateClient(hwnd, 50000)
+        SetPropW(hwnd, "AVIS_HMDI", hMdi)
+
+        let hTree = AvisTreeMod_Create(hwnd, 980, 0, AVIS_RIGHT_WIDTH, 280)
+        SetPropW(hwnd, "AVIS_HTREE", hTree)
+        AvisTreeMod_LoadFromPhp(hTree, "Project1 (AVIS + MSVC)", "", "")
+
+        let hOut = AvisIde_CreateDocks(hwnd)
+        AvisMsvcMod_Boot(hOut)
+        AvisNet_Boot(hOut)
+
+        DrawMenuBar(hwnd)
+        SetWindowPos(hTree, 0, 980, 0, AVIS_RIGHT_WIDTH, 280, 64)
+        return 0
+    endif
+
+    let hTree = GetPropW(hwnd, "AVIS_HTREE")
+    let hMdi  = GetPropW(hwnd, "AVIS_HMDI")
+
+
+    if uMsg == MSG_SIZE
+        AvisIde_ResizeLayout(hwnd, hTree, hMdi, wParam, lParam)
+        return 0
+    endif
+
+
+
+    if uMsg == 273
+        let hOut = GetDlgItem(hwnd, AVIS_OUT_ID)
+
+        if wParam == TREE_CMD_OPEN
+            Main_OpenSingleEditorFromTree(hwnd)
+            return 0
+        endif
+
+        let hActiveSci = AvisIde_GetActiveScintilla(hMdi)
+        if hActiveSci > 0
+            if wParam > 1000
+                if wParam < 1100
+                    let tbxOk = AvisToolbox_InsertSnippet(hActiveSci, wParam)
+                    if tbxOk == 1
+                        return 0
+                    endif
+                endif
+            endif
+        endif
+
+        if wParam == TREE_CMD_REFR
+            AvisTreeMod_LoadFromPhp(hTree, "Project1 (AVIS + MSVC)", "", "")
+            return 0
+        endif
+        if wParam == TREE_CMD_NEWF
+            AvisCtx_ExecuteAction(hTree, hMdi, CHILD_CLASS, TREE_CMD_NEWF)
+            return 0
+        endif
+        if wParam == TREE_CMD_NEWD
+            AvisCtx_ExecuteAction(hTree, hMdi, CHILD_CLASS, TREE_CMD_NEWD)
+            return 0
+        endif
+        if wParam == TREE_CMD_RENAME
+            AvisCtx_ExecuteAction(hTree, hMdi, CHILD_CLASS, TREE_CMD_RENAME)
+            return 0
+        endif
+        if wParam == TREE_CMD_DELETE
+            AvisCtx_ExecuteAction(hTree, hMdi, CHILD_CLASS, TREE_CMD_DELETE)
+            return 0
+        endif
+        if wParam == TREE_CMD_COPY
+            AvisCtx_ExecuteAction(hTree, hMdi, CHILD_CLASS, TREE_CMD_COPY)
+            return 0
+        endif
+        if wParam == IDM_FILE_NEW_C
+            let hExC = GetPropW(hMdi, "AVIS_SINGLE_MDI")
+            if hExC > 0
+                if IsWindow(hExC) == 1
+                    DestroyWindow(hExC)
+                endif
+                RemovePropW(hMdi, "AVIS_SINGLE_MDI")
+            endif
+            AvisCtx_ExecuteAction(hTree, hMdi, CHILD_CLASS, CTX_NEW_C_FORM)
+            let hNewC = SendMessageW(hMdi, WM_MDIGETACTIVE, 0, 0)
+            if hNewC > 0
+                SetPropW(hMdi, "AVIS_SINGLE_MDI", hNewC)
+            endif
+            return 0
+        endif
+        if wParam == IDM_FILE_NEW_RC
+            let hExRc = GetPropW(hMdi, "AVIS_SINGLE_MDI")
+            if hExRc > 0
+                if IsWindow(hExRc) == 1
+                    DestroyWindow(hExRc)
+                endif
+                RemovePropW(hMdi, "AVIS_SINGLE_MDI")
+            endif
+            AvisCtx_ExecuteAction(hTree, hMdi, CHILD_CLASS, CTX_NEW_RC_SCRIPT)
+            let hNewRc = SendMessageW(hMdi, WM_MDIGETACTIVE, 0, 0)
+            if hNewRc > 0
+                SetPropW(hMdi, "AVIS_SINGLE_MDI", hNewRc)
+            endif
+            return 0
+        endif
+        if wParam == IDM_FILE_SAVE
+            AvisIde_SaveActiveDocument(hMdi, hOut)
+            return 0
+        endif
+        if wParam == IDM_BUILD_COMPILE
+            AvisIde_SaveActiveDocument(hMdi, hOut)
+            AvisMsvcMod_BuildExe(hOut, WORK_DIR, "app.exe")
+            return 0
+        endif
+        if wParam == IDM_BUILD_DLL
+            AvisIde_SaveActiveDocument(hMdi, hOut)
+            AvisMsvcMod_BuildDll(hOut, WORK_DIR)
+            return 0
+        endif
+        if wParam == IDM_BUILD_RUN
+            AvisIde_SaveActiveDocument(hMdi, hOut)
+            let rcBuild = AvisMsvcMod_BuildExe(hOut, WORK_DIR, "app.exe")
+            if rcBuild == 0
+                AvisMsvcExMod_Start(hOut, TARGET_EXE, "", WORK_DIR, 1)
+            endif
+            return 0
+        endif
+        if wParam == IDM_BUILD_STOP
+            AvisMsvcExMod_Stop(hOut)
+            return 0
+        endif
+        if wParam == IDM_BUILD_DBGLOG
+            AvisMsvcExMod_PollLog(hOut)
+            return 0
+        endif
+        if wParam == IDM_NET_BROWSER
+            Main_OpenSingleBrowser(hMdi, hOut, 1)
+            return 0
+        endif
+        if wParam == IDM_NET_DOCS
+            Main_OpenSingleBrowser(hMdi, hOut, 2)
+            return 0
+        endif
+        if wParam == IDM_NET_PREVIEW_HTML
+            Main_OpenSingleBrowser(hMdi, hOut, 3)
+            return 0
+        endif
+        if wParam == IDM_NET_WS2_FETCH
+            let hExWs = GetPropW(hMdi, "AVIS_SINGLE_MDI")
+            if hExWs > 0
+                if IsWindow(hExWs) == 1
+                    DestroyWindow(hExWs)
+                endif
+                RemovePropW(hMdi, "AVIS_SINGLE_MDI")
+            endif
+            AvisNet_Ws2FetchToNewTab(hMdi, CHILD_CLASS, hOut)
+            let hNewWs = SendMessageW(hMdi, WM_MDIGETACTIVE, 0, 0)
+            if hNewWs > 0
+                SetPropW(hMdi, "AVIS_SINGLE_MDI", hNewWs)
+            endif
+            return 0
+        endif
+        if wParam == IDC_WV_RELOAD
+            let hWvChild = GetPropW(hMdi, "AVIS_WV_CHILD")
+            if hWvChild > 0
+                let hBrMain = GetPropW(hWvChild, "AVIS_HBR")
+                if hBrMain > 0
+                    AvisBrowser_Reload(hBrMain)
+                endif
+            endif
+            return 0
+        endif
+        if wParam == IDM_WIN_CASCADE
+            SendMessageW(hMdi, WM_MDICASCADE, 0, 0)
+            return 0
+        endif
+        if wParam == IDM_WIN_TILE_H
+            SendMessageW(hMdi, WM_MDITILE, 1, 0)
+            return 0
+        endif
+        if wParam == IDM_WIN_TILE_V
+            SendMessageW(hMdi, WM_MDITILE, 0, 0)
+            return 0
+        endif
+        if wParam == IDM_FILE_EXIT
+            PostQuitMessage(0)
+            return 0
+        endif
+    endif
+
+    if uMsg == MSG_DESTROY
+        RemovePropW(hwnd, "AVIS_HTREE")
+        RemovePropW(hwnd, "AVIS_HMDI")
+        AvisMsvcEx_StopTarget()
+        AvisNet_Shutdown()
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefFrameProcW(hwnd, hMdi, uMsg, wParam, lParam)
+endwndproc
+
+; 4. Register Classes & Launch Main IDE Frame
+Avis_RegisterClass(FRAME_CLASS, MainWndProc, COLOR_APPWORKSPACE + 1)
+Avis_RegisterClass(CHILD_CLASS, ChildFormProc, COLOR_BTNFACE + 1)
+Avis_RegisterClass(WEBVIEW_CLASS, WebViewChildProc, COLOR_WINDOW + 1)
+
+let frameStyle = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE
+let hwndMain   = CreateWindowExW(0, FRAME_CLASS, APP_TITLE, frameStyle, CW_USEDEFAULT, CW_USEDEFAULT, 1280, 800, 0, 0, AVIS_HINST, 0)
+
+ShowWindow(hwndMain, SW_SHOW)
+UpdateWindow(hwndMain)
+AvisMdi_RunLoop(hwndMain)

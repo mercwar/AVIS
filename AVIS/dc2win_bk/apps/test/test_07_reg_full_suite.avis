@@ -1,0 +1,197 @@
+; ============================================================================
+; test_07_reg_full_suite.avis — Win32 API + DOS reg.exe Export + Shell Assoc
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "ext\avis_reg.dll"
+
+let APP_TITLE    = "AVIS Test #7 — Full Registry Suite (Win32 + DOS + Shell)"
+let CLASS_NAME   = "AvisRegistrySuite07"
+
+let HKCU         = -2147483647
+let REG_SUBKEY   = "Software\Mercwar\AVIS_Test06"
+let DOS_KEY_PATH = "HKCU\Software\Mercwar\AVIS_Test06"
+let EXPORT_FILE  = "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\test_07_backup.reg"
+
+let ID_EDIT_NAME = 7001
+let ID_EDIT_MODE = 7002
+let ID_BTN_SAVE  = 7003
+let ID_BTN_LOAD  = 7004
+let ID_BTN_EXP   = 7005
+let ID_BTN_SHELL = 7006
+let ID_BTN_WIPE  = 7007
+let ID_LIST_LOG  = 7008
+
+let hInst        = GetModuleHandleW(0)
+let hEditName    = 0
+let hEditMode    = 0
+let hListLog     = 0
+
+_FG_LetEx(0, 701, 512)
+let pNameBuf     = _FG_GetEx(0, 701)
+
+_FG_LetEx(0, 702, 512)
+let pModeBuf     = _FG_GetEx(0, 702)
+
+_FG_LetEx(0, 703, 512)
+let pReadBuf     = _FG_GetEx(0, 703)
+
+proc LogReg(msgText)
+    SendMessageW(hListLog, 384, 0, msgText)
+endproc
+
+proc SaveRegistryProfile(hwnd)
+    GetWindowTextW(hEditName, pNameBuf, 250)
+    GetWindowTextW(hEditMode, pModeBuf, 250)
+
+    let ok1 = AvisReg_WriteStrW(HKCU, REG_SUBKEY, "OperatorName", pNameBuf)
+    let ok2 = AvisReg_WriteStrW(HKCU, REG_SUBKEY, "EngineMode", pModeBuf)
+    let ok3 = AvisReg_WriteDwordW(HKCU, REG_SUBKEY, "VerifiedFlag", 1)
+
+    if ok1 == 0
+        LogReg("[ERROR] Failed writing OperatorName to HKCU.")
+        return 0
+    endif
+
+    LogReg("[WIN32 REG] Saved OperatorName, EngineMode & VerifiedFlag=1.")
+    return 1
+endproc
+
+proc LoadRegistryProfile(hwnd)
+    let exists = AvisReg_KeyExistsW(HKCU, REG_SUBKEY)
+    if exists == 0
+        LogReg("[WARN] Key does not exist yet. Click Save first.")
+        return 0
+    endif
+
+    let len1 = AvisReg_ReadStrW(HKCU, REG_SUBKEY, "OperatorName", pReadBuf, 250)
+    if len1 > 0
+        SetWindowTextW(hEditName, pReadBuf)
+        LogReg("[WIN32 REG] OperatorName:")
+        LogReg(pReadBuf)
+    endif
+
+    let len2 = AvisReg_ReadStrW(HKCU, REG_SUBKEY, "EngineMode", pReadBuf, 250)
+    if len2 > 0
+        SetWindowTextW(hEditMode, pReadBuf)
+        LogReg("[WIN32 REG] EngineMode:")
+        LogReg(pReadBuf)
+    endif
+
+    let flagVal = AvisReg_ReadDwordW(HKCU, REG_SUBKEY, "VerifiedFlag", 0)
+    if flagVal == 1
+        LogReg("[WIN32 REG] VerifiedFlag == 1 (ACTIVE)")
+    endif
+    return 1
+endproc
+
+proc ExportViaDos(hwnd)
+    let ok = AvisRegDos_ExportRegFileW(DOS_KEY_PATH, EXPORT_FILE)
+    if ok == 0
+        LogReg("[DOS REG] Export failed (save key first).")
+        return 0
+    endif
+    LogReg("[DOS REG] Exported key via reg.exe to test_07_backup.reg")
+    return 1
+endproc
+
+proc RegisterShellAssoc(hwnd)
+    let ok = AvisRegWin_RegisterAvisDefaultW("C:\Mercwar-AI\dc2win\dc2win_bk\AVIS")
+    if ok == 0
+        LogReg("[WIN SHELL] Failed to register .avis file association.")
+        return 0
+    endif
+    LogReg("[WIN SHELL] Registered .avis -> Mercwar.AvisScript & refreshed Explorer.")
+    return 1
+endproc
+
+proc WipeRegistryProfile(hwnd)
+    let delOk = AvisReg_DeleteKeyW(HKCU, REG_SUBKEY)
+    SetWindowTextW(hEditName, "")
+    SetWindowTextW(hEditMode, "")
+    LogReg("[WIN32 REG] Deleted HKCU\\Software\\Mercwar\\AVIS_Test06.")
+    return delOk
+endproc
+
+wndproc RegSuiteWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let lblStyle  = WS_CHILD | WS_VISIBLE
+        let editStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL
+        let btnStyle  = WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON
+        let listStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | LBS_NOTIFY
+
+        CreateWindowExW(0, "STATIC", "Operator Name (REG_SZ):", lblStyle, 20, 14, 220, 20, hwnd, 0, hInst, 0)
+        let hEditName = CreateWindowExW(0, "EDIT", "Mercwar", editStyle, 20, 36, 250, 28, hwnd, ID_EDIT_NAME, hInst, 0)
+
+        CreateWindowExW(0, "STATIC", "Engine Mode (REG_SZ):", lblStyle, 290, 14, 220, 20, hwnd, 0, hInst, 0)
+        let hEditMode = CreateWindowExW(0, "EDIT", "CYBERPUNK_X64", editStyle, 290, 36, 250, 28, hwnd, ID_EDIT_MODE, hInst, 0)
+
+        CreateWindowExW(0, "BUTTON", "Save HKCU", btnStyle, 20, 76, 100, 32, hwnd, ID_BTN_SAVE, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Load HKCU", btnStyle, 125, 76, 100, 32, hwnd, ID_BTN_LOAD, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "DOS Export", btnStyle, 230, 76, 100, 32, hwnd, ID_BTN_EXP, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Reg .avis", btnStyle, 335, 76, 100, 32, hwnd, ID_BTN_SHELL, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Delete Key", btnStyle, 440, 76, 100, 32, hwnd, ID_BTN_WIPE, hInst, 0)
+
+        let hListLog = CreateWindowExW(0, "LISTBOX", "", listStyle, 20, 120, 520, 200, hwnd, ID_LIST_LOG, hInst, 0)
+
+        LogReg("[BOOT] Loaded ext\\avis_reg.dll (Win32 + DOS + Shell ready).")
+        SetFocus(hEditName)
+        return 0
+    endif
+
+    if uMsg == WM_COMMAND
+        if wParam == ID_BTN_SAVE
+            SaveRegistryProfile(hwnd)
+            return 0
+        endif
+        if wParam == ID_BTN_LOAD
+            LoadRegistryProfile(hwnd)
+            return 0
+        endif
+        if wParam == ID_BTN_EXP
+            ExportViaDos(hwnd)
+            return 0
+        endif
+        if wParam == ID_BTN_SHELL
+            RegisterShellAssoc(hwnd)
+            return 0
+        endif
+        if wParam == ID_BTN_WIPE
+            WipeRegistryProfile(hwnd)
+            return 0
+        endif
+    endif
+
+    if uMsg == WM_DESTROY
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = RegSuiteWndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = CLASS_NAME
+
+RegisterClassExW(&wc)
+
+let winStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE
+let hMain    = CreateWindowExW(0, CLASS_NAME, APP_TITLE, winStyle, CW_USEDEFAULT, CW_USEDEFAULT, 575, 375, 0, 0, hInst, 0)
+
+ShowWindow(hMain, SW_SHOW)
+UpdateWindow(hMain)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

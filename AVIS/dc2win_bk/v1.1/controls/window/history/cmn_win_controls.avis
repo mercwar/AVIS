@@ -1,0 +1,266 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\window\cmn_win_controls.avis
+class AvisCmnWinControls {
+    private function toInt($val): int {
+        if (is_int($val)) return $val;
+        if ($val instanceof FFI\CData) return (int)$val->cdata;
+        return (int)$val;
+    }
+
+    private function ensureFfi(): void {
+        if (!isset($GLOBALS['__avis_cmnwin_u32'])) {
+            $GLOBALS['__avis_cmnwin_u32'] = FFI::cdef("
+                intptr_t SendMessageW(uintptr_t hWnd, uint32_t Msg, uintptr_t wParam, intptr_t lParam);
+                int      EnableWindow(uintptr_t hWnd, int bEnable);
+                int      GetWindowTextLengthW(uintptr_t hWnd);
+                int      GetWindowTextW(uintptr_t hWnd, uint16_t* lpString, int nMaxCount);
+            ", "user32.dll");
+        }
+        if (!isset($GLOBALS['__avis_cmnwin_k32'])) {
+            $GLOBALS['__avis_cmnwin_k32'] = FFI::cdef("
+                int WideCharToMultiByte(uint32_t CodePage, uint32_t dwFlags, const uint16_t* lpWideCharStr, int cchWideChar, char* lpMultiByteStr, int cbMultiByte, const char* lpDefaultChar, int* lpUsedDefaultChar);
+            ", "kernel32.dll");
+        }
+        if (!isset($GLOBALS['__avis_cmnwin_comctl'])) {
+            $comctl = FFI::cdef("
+                typedef struct { uint32_t dwSize; uint32_t dwICC; } INITCOMMONCONTROLSEX;
+                int InitCommonControlsEx(const INITCOMMONCONTROLSEX* picce);
+            ", "comctl32.dll");
+            $icc = $comctl->new("INITCOMMONCONTROLSEX");
+            $icc->dwSize = FFI::sizeof($icc);
+            $icc->dwICC  = 0x0000FFFF;
+            $comctl->InitCommonControlsEx(FFI::addr($icc));
+            $GLOBALS['__avis_cmnwin_comctl'] = $comctl;
+        }
+    }
+
+    public function sendMsg(int $hwnd, int $msg, int $wParam = 0, int $lParam = 0): int {
+        $this->ensureFfi();
+        return $this->toInt($GLOBALS['__avis_cmnwin_u32']->SendMessageW($hwnd, $msg, $wParam, $lParam));
+    }
+
+    public function sendStrMsg(int $hwnd, int $msg, int $wParam, FFI\CData $wideBuf): int {
+        $this->ensureFfi();
+        $u32    = $GLOBALS['__avis_cmnwin_u32'];
+        $ptrVal = $this->toInt($u32->cast('intptr_t', $wideBuf));
+        return $this->toInt($u32->SendMessageW($hwnd, $msg, $wParam, $ptrVal));
+    }
+
+    public function getText(int $hwnd): string {
+        if ($hwnd === 0) return '';
+        $this->ensureFfi();
+        $u32   = $GLOBALS['__avis_cmnwin_u32'];
+        $k32   = $GLOBALS['__avis_cmnwin_k32'];
+        $chars = (int)$u32->GetWindowTextLengthW($hwnd);
+        if ($chars <= 0) return '';
+        $wBuf = $u32->new("uint16_t[" . ($chars + 2) . "]");
+        $u32->GetWindowTextW($hwnd, FFI::addr($wBuf[0]), $chars + 1);
+        $bytes = (int)$k32->WideCharToMultiByte(65001, 0, FFI::addr($wBuf[0]), -1, null, 0, null, null);
+        if ($bytes <= 1) return '';
+        $uBuf = $k32->new("char[$bytes]");
+        $k32->WideCharToMultiByte(65001, 0, FFI::addr($wBuf[0]), -1, FFI::addr($uBuf[0]), $bytes, null, null);
+        return FFI::string($uBuf, $bytes - 1);
+    }
+
+    public function getSelectedIndex(int $hwnd, string $type): int {
+        if ($hwnd === 0) return -1;
+        return $this->sendMsg($hwnd, ($type === 'listbox') ? 0x0188 : 0x0147, 0, 0);
+    }
+
+    public function getTrackbarPos(int $hwnd): int {
+        return ($hwnd === 0) ? 0 : $this->sendMsg($hwnd, 0x0400, 0, 0);
+    }
+
+    public function setEnabled(int $hwnd, bool $enabled): void {
+        if ($hwnd === 0) return;
+        $this->ensureFfi();
+        $GLOBALS['__avis_cmnwin_u32']->EnableWindow($hwnd, $enabled ? 1 : 0);
+    }
+
+    public function resolveOcxBinPath(string $v11Root, array $spec, string $defaultMode = 'ocx'): string {
+        $ocxDir = $v11Root . '\\controls\\ocx';
+        $type   = strtolower(trim((string)($spec['type'] ?? 'button')));
+        $rawBin = trim((string)($spec['bin'] ?? ''));
+
+        // Explicit native mode requested on this node (when no explicit 'bin' is set)
+        $nodeMode = strtolower(trim((string)($spec['mode'] ?? '')));
+        if ($rawBin === '' && ($nodeMode === 'native' || $nodeMode === 'win32' || (isset($spec['ocx']) && !$spec['ocx']))) {
+            return '';
+        }
+        if ($rawBin === '' && strtolower(trim($defaultMode)) === 'native' && $nodeMode !== 'ocx' && empty($spec['ocx'])) {
+            // Still auto-load OCX if controls\ocx\<type>.bin exists (e.g. wv2.bin, window.bin, etc.)
+            $aliases = ($type === 'webview') ? ['wv2', 'webview'] : (($type === 'child_window') ? ['window'] : [$type]);
+            foreach ($aliases as $alias) {
+                $autoBin = $ocxDir . '\\' . $alias . '.bin';
+                if (file_exists($autoBin)) {
+                    return $autoBin;
+                }
+            }
+            return '';
+        }
+
+        // 1. Explicit 'bin' attribute in JSON (supports "wv2.bin", "ocx/wv2.bin", "controls/ocx/wv2.bin", or full path)
+        if ($rawBin !== '') {
+            $norm = str_replace('/', '\\', $rawBin);
+            foreach ([
+                $norm,
+                $v11Root . '\\' . ltrim($norm, '\\'),
+                $ocxDir . '\\' . ltrim($norm, '\\'),
+            ] as $cand) {
+                if ($cand !== '' && file_exists($cand)) {
+                    return $cand;
+                }
+            }
+        }
+
+        // 2. Match any precompiled OCX in controls\ocx\<type>.bin (e.g. wv2.bin, window.bin, custom.bin)
+        $typeAliases = ($type === 'webview') ? ['wv2', 'webview'] : (($type === 'child_window') ? ['window'] : [$type]);
+        foreach ($typeAliases as $alias) {
+            if ($alias !== '') {
+                $directOcx = $ocxDir . '\\' . $alias . '.bin';
+                if (file_exists($directOcx)) {
+                    return $directOcx;
+                }
+            }
+        }
+
+        // 3. Default standard controls to precompiled controls\ocx\common.bin
+        $commonBin = $ocxDir . '\\common.bin';
+        return file_exists($commonBin) ? $commonBin : '';
+    }
+
+    public function createControl(
+        $u32, $k32, callable $toWide,
+        int $parentHwnd, int $hInst, int $hFont,
+        string $v11Root, array $spec, string $defaultMode = 'ocx'
+    ) {
+        $this->ensureFfi();
+
+        $cid        = (int)($spec['id'] ?? 1000);
+        $spec['id'] = $cid;
+        $type       = strtolower(trim((string)($spec['type'] ?? 'button')));
+        $x          = (int)($spec['x'] ?? 0);
+        $y          = (int)($spec['y'] ?? 0);
+        $w          = (int)($spec['w'] ?? 120);
+        $h          = (int)($spec['h'] ?? 32);
+
+        // 1. Load precompiled OCX from controls\ocx\ (or custom path)
+        $binPath = $this->resolveOcxBinPath($v11Root, $spec, $defaultMode);
+        if ($binPath !== '') {
+            $ocx = avis_load_bin($binPath);
+            if (is_object($ocx)) {
+                if (method_exists($ocx, 'mountFromJson')) {
+                    $ocx->mountFromJson($u32, $k32, $toWide, $parentHwnd, $spec);
+                } elseif (method_exists($ocx, 'mount')) {
+                    $caption = (string)($spec['caption'] ?? ($spec['target'] ?? ''));
+                    $ocx->mount($u32, $k32, $toWide, $parentHwnd, $x, $y, $w, $h, $cid, $caption);
+                }
+                return $ocx;
+            }
+        }
+
+        // 2. Native Win32 Common Controls fallback ("mode": "native")
+        $baseStyle = 0x40000000; // WS_CHILD
+        if (($spec['visible'] ?? true) !== false) $baseStyle |= 0x10000000;
+        if (($spec['enabled'] ?? true) === false) $baseStyle |= 0x08000000;
+        if (($spec['tabstop'] ?? true) !== false) $baseStyle |= 0x00010000;
+        if (!empty($spec['group']))               $baseStyle |= 0x00020000;
+
+        $hwnd = 0;
+        if ($type === 'edit' || $type === 'textbox') {
+            $style = $baseStyle | 0x0080;
+            if (!empty($spec['multiline'])) $style = ($style & ~0x0080) | 0x0004 | 0x0040 | 0x00200000;
+            if (!empty($spec['password']))  $style |= 0x0020;
+            if (!empty($spec['readonly']))  $style |= 0x0800;
+            $text = (string)($spec['text'] ?? ($spec['caption'] ?? ''));
+            $hwnd = $this->toInt($u32->CreateWindowExW(
+                0x00000200, $toWide("EDIT"), $toWide($text), $style,
+                $x, $y, $w, $h, $parentHwnd, $cid, $hInst, null
+            ));
+        } elseif ($type === 'label' || $type === 'static') {
+            $style = ($baseStyle & ~0x00010000) | 0x00000100;
+            $align = strtolower((string)($spec['align_h'] ?? 'left'));
+            if ($align === 'center')     $style |= 0x0001;
+            elseif ($align === 'right')  $style |= 0x0002;
+            $text = (string)($spec['caption'] ?? ($spec['text'] ?? ''));
+            $hwnd = $this->toInt($u32->CreateWindowExW(
+                0, $toWide("STATIC"), $toWide($text), $style,
+                $x, $y, $w, $h, $parentHwnd, $cid, $hInst, null
+            ));
+        } elseif ($type === 'combobox' || $type === 'dropdown') {
+            $modeStr = strtolower((string)($spec['dropdown_style'] ?? 'droplist'));
+            $style   = $baseStyle | 0x00200000 | ($modeStr === 'dropdown' ? 0x0002 : 0x0003);
+            $dropH   = (int)($spec['dropdown_height'] ?? max($h, 180));
+            $hwnd    = $this->toInt($u32->CreateWindowExW(
+                0, $toWide("COMBOBOX"), $toWide(""), $style,
+                $x, $y, $w, $dropH, $parentHwnd, $cid, $hInst, null
+            ));
+            if ($hwnd !== 0) {
+                foreach ($spec['items'] ?? [] as $itemText) {
+                    $this->sendStrMsg($hwnd, 0x0143, 0, $toWide((string)$itemText));
+                }
+                $sel = (int)($spec['selected_index'] ?? 0);
+                if ($sel >= 0) $this->sendMsg($hwnd, 0x014E, $sel, 0);
+            }
+        } elseif ($type === 'listbox') {
+            $style = $baseStyle | 0x0001 | 0x00200000 | 0x00800000;
+            $hwnd  = $this->toInt($u32->CreateWindowExW(
+                0x00000200, $toWide("LISTBOX"), $toWide(""), $style,
+                $x, $y, $w, $h, $parentHwnd, $cid, $hInst, null
+            ));
+            if ($hwnd !== 0) {
+                foreach ($spec['items'] ?? [] as $itemText) {
+                    $this->sendStrMsg($hwnd, 0x0180, 0, $toWide((string)$itemText));
+                }
+                if (isset($spec['selected_index'])) {
+                    $this->sendMsg($hwnd, 0x0186, (int)$spec['selected_index'], 0);
+                }
+            }
+        } elseif ($type === 'progressbar') {
+            $style = ($baseStyle & ~0x00010000) | (!empty($spec['smooth']) ? 0x01 : 0x00);
+            $hwnd  = $this->toInt($u32->CreateWindowExW(
+                0, $toWide("msctls_progress32"), $toWide(""), $style,
+                $x, $y, $w, $h, $parentHwnd, $cid, $hInst, null
+            ));
+            if ($hwnd !== 0) {
+                $this->sendMsg($hwnd, 0x0406, (int)($spec['min'] ?? 0), (int)($spec['max'] ?? 100));
+                $this->sendMsg($hwnd, 0x0402, (int)($spec['value'] ?? 0), 0);
+            }
+        } elseif ($type === 'trackbar' || $type === 'slider') {
+            $style = $baseStyle | 0x0001;
+            if (strtolower((string)($spec['orientation'] ?? 'horizontal')) === 'vertical') $style |= 0x0002;
+            $hwnd = $this->toInt($u32->CreateWindowExW(
+                0, $toWide("msctls_trackbar32"), $toWide(""), $style,
+                $x, $y, $w, $h, $parentHwnd, $cid, $hInst, null
+            ));
+            if ($hwnd !== 0) {
+                $this->sendMsg($hwnd, 0x0407, 1, (int)($spec['min'] ?? 0));
+                $this->sendMsg($hwnd, 0x0408, 1, (int)($spec['max'] ?? 100));
+                $this->sendMsg($hwnd, 0x0405, 1, (int)($spec['value'] ?? 0));
+            }
+        } else {
+            $style = $baseStyle | 0x00004000;
+            $bType = strtolower((string)($spec['button_type'] ?? $type));
+            $bsMap = [
+                'push' => 0x0, 'button' => 0x0, 'defpush' => 0x1,
+                'checkbox' => 0x2, 'autocheckbox' => 0x3, 'radio' => 0x4,
+                '3state' => 0x5, 'auto3state' => 0x6, 'groupbox' => 0x7, 'autoradio' => 0x9,
+            ];
+            if (!empty($spec['default']) && ($bType === 'push' || $bType === 'button')) $bType = 'defpush';
+            $style |= ($bsMap[$bType] ?? 0x0);
+            $text   = (string)($spec['caption'] ?? ($spec['text'] ?? 'Button'));
+            $hwnd   = $this->toInt($u32->CreateWindowExW(
+                0, $toWide("BUTTON"), $toWide($text), $style,
+                $x, $y, $w, $h, $parentHwnd, $cid, $hInst, null
+            ));
+            if ($hwnd !== 0 && array_key_exists('checked', $spec)) {
+                $this->sendMsg($hwnd, 0x00F1, (int)$spec['checked'], 0);
+            }
+        }
+
+        if ($hwnd !== 0 && $hFont !== 0) {
+            $this->sendMsg($hwnd, 0x0030, $hFont, 1);
+        }
+        return $hwnd;
+    }
+}

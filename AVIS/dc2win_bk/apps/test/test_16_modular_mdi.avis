@@ -1,0 +1,56 @@
+; ============================================================================
+; test_16_modular_mdi.avis — Includes Modules From avis\apps\avis\mods\
+; ============================================================================
+
+include "avis\apps\avis\mods\avis_common.avis"
+include "avis\apps\avis\mods\avis_mdi_mod.avis"
+
+let FRAME_CLASS = "MainMDIFrame"
+let CHILD_CLASS = "ChildFormClass"
+
+wndproc ChildFormProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        CreateWindowExW(0, "BUTTON", "Click Me", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 20, 20, 100, 30, hwnd, 101, AVIS_HINST, 0)
+        return 0
+    endif
+
+    if uMsg == MSG_COMMAND
+        if wParam == 101
+            MessageBoxW(hwnd, "Button inside modular child form clicked!", "Form Event", 0)
+        endif
+        return 0
+    endif
+
+    return DefMDIChildProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+wndproc MainWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let hMdi = AvisMdi_CreateClient(hwnd, 50000)
+        AvisMdi_LoadChild(hMdi, CHILD_CLASS, "Form 1", 20, 20, 400, 300)
+        return 0
+    endif
+
+    if uMsg == MSG_SIZE
+        AvisMdi_Resize(hwnd, wParam, lParam, 0)
+        return 0
+    endif
+
+    if uMsg == MSG_DESTROY
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    let hMdiDef = GetDlgItem(hwnd, AVIS_MDI_ID)
+    return DefFrameProcW(hwnd, hMdiDef, uMsg, wParam, lParam)
+endwndproc
+
+Avis_RegisterClass(FRAME_CLASS, MainWndProc, COLOR_APPWORKSPACE + 1)
+Avis_RegisterClass(CHILD_CLASS, ChildFormProc, COLOR_BTNFACE + 1)
+
+let frameStyle = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE
+let hwndMain   = CreateWindowExW(0, FRAME_CLASS, "MDI Main Frame (Modular)", frameStyle, CW_USEDEFAULT, CW_USEDEFAULT, 900, 650, 0, 0, AVIS_HINST, 0)
+
+ShowWindow(hwndMain, SW_SHOW)
+UpdateWindow(hwndMain)
+AvisMdi_RunLoop(hwndMain)

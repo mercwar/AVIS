@@ -1,0 +1,58 @@
+{
+    "formName": "Form1",
+    "caption": "HelloAvis - Built with AVIS RAD Studio",
+    "width": 640,
+    "height": 420,
+    "controls": [
+        {
+            "id": 101,
+            "type": "Label",
+            "name": "lblHeader",
+            "x": 24,
+            "y": 20,
+            "w": 380,
+            "h": 24,
+            "text": "Welcome to HelloAvis (AVIS Visual Studio RAD)"
+        },
+        {
+            "id": 102,
+            "type": "TextBox",
+            "name": "txtInput",
+            "x": 24,
+            "y": 54,
+            "w": 320,
+            "h": 28,
+            "text": "Type pilot callsign..."
+        },
+        {
+            "id": 103,
+            "type": "CommandButton",
+            "name": "btnAction",
+            "x": 356,
+            "y": 54,
+            "w": 130,
+            "h": 28,
+            "text": "Execute"
+        },
+        {
+            "id": 104,
+            "type": "ListBox",
+            "name": "lstLog",
+            "x": 24,
+            "y": 96,
+            "w": 462,
+            "h": 220,
+            "text": ""
+        },
+        {
+            "id": 105,
+            "type": null,
+            "name": "ctrl_105",
+            "x": 24,
+            "y": 168,
+            "w": null,
+            "h": null,
+            "text": "ctrl_105"
+        }
+    ]
+}

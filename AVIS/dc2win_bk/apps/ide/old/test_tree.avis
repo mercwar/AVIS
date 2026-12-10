@@ -1,0 +1,93 @@
+@avis
+    header "ext\windows_hdr.dll"
+    import "kernel32.dll"
+    import "user32.dll"
+    import "gdi32.dll"
+    import "dwmapi.dll"
+    import "ext\avis_root.dll"
+    import "ext\avis_fio.dll"
+    import "ext\avis_rich.dll"
+    import "ext\avis_tree.dll"
+    import "avis_php.dll"
+@end
+
+hInst   = GetModuleHandleW(NULL)
+clsName = "AvisTreeTestFrameClass"
+
+# 0x0040 = GPTR
+rootDir  = GlobalAlloc(0x0040, 512)
+treeSpec = GlobalAlloc(0x0040, 65536)
+tagBuf   = GlobalAlloc(0x0040, 1024)
+codeBuf  = GlobalAlloc(0x0040, 131072)
+dwmFlag  = GlobalAlloc(0x0040, 16)
+
+AvisRoot_GetRootDirW(rootDir, 512)
+AvisRoot_SetWorkDirW(rootDir)
+
+hBrDark = CreateSolidBrush(0x001E1E1E)
+
+struct WNDCLASSEXW wc
+wc.cbSize        = 80
+wc.style         = 3
+wc.lpfnWndProc   = AvisWndProc
+wc.hInstance     = hInst
+wc.hCursor       = LoadCursorW(NULL, IDC_ARROW)
+wc.hbrBackground = hBrDark
+wc.lpszClassName = clsName
+RegisterClassExW(&wc)
+
+hwnd = CreateWindowExW(0, clsName, "AVIS Studio Control #1 — Dark TreeView + Scintilla Explorer (apps\\ide)", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1120, 720, NULL, NULL, hInst, NULL)
+
+poke_u32(dwmFlag, 0, 1)
+DwmSetWindowAttribute(hwnd, 20, dwmFlag, 4)
+
+# 1. Create Dark SysTreeView32 on the left (ID = 3010)
+hTree = AvisTree_CreateW(hwnd, 3010, 8, 8, 280, 660, 1)
+
+# 2. Create Dark Scintilla Editor on the right (ID = 3011)
+hSci = AvisRich_CreateW(hwnd, 3011, 296, 8, 796, 660, "c")
+AvisRich_ApplyDarkTheme(hSci, 11, 1)
+
+# 3. Ask PHP 8.5.9 to scan apps\ide and populate the TreeView
+AvisPhp_InitAppW("php-ext\\php.ini", NULL)
+AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/tree_loader.php'; echo AvisTreeBuilder::scanDirectory($r, 'apps/ide', 0, 3);", "")
+AvisPhp_StreamReadW(treeSpec, 65536)
+
+AvisTree_LoadSpecW(hTree, treeSpec)
+
+lastSel = 0
+
+ShowWindow(hwnd, SW_SHOW)
+UpdateWindow(hwnd)
+
+struct MSG msg
+while GetMessageW(&msg, NULL, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+
+    # Check if user clicked a new node in hTree and load its file into Scintilla
+    curSel = AvisTree_GetSelectedItem(hTree)
+    if curSel != 0
+        if curSel != lastSel
+            lastSel = curSel
+            AvisTree_GetItemTagW(hTree, curSel, tagBuf, 1024)
+            attr = GetFileAttributesW(tagBuf)
+            if attr != -1
+                isDir = attr & 16
+                if isDir == 0
+                    AvisFio_ReadAllWideW(tagBuf, codeBuf, 65536)
+                    AvisRich_SetTextW(hSci, codeBuf)
+                    SetWindowTextW(hwnd, tagBuf)
+                end
+            end
+        end
+    end
+end
+
+AvisPhp_ShutdownApp()
+DeleteObject(hBrDark)
+GlobalFree(rootDir)
+GlobalFree(treeSpec)
+GlobalFree(tagBuf)
+GlobalFree(codeBuf)
+GlobalFree(dwmFlag)

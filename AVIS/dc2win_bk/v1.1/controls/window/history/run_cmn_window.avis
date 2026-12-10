@@ -1,0 +1,186 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\window\run_cmn_window.avis
+error_reporting(E_ALL);
+@ini_set('display_errors', '0');
+@ini_set('max_execution_time', '0');
+@set_time_limit(0);
+
+$v11Root = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1';
+$winDir  = $v11Root . '\\controls\\window';
+
+$k32 = FFI::cdef("
+    uintptr_t GetModuleHandleW(const uint16_t* lpModuleName);
+    uintptr_t GetCommandLineW(void);
+    int       MultiByteToWideChar(uint32_t CodePage, uint32_t dwFlags, const char* lpMultiByteStr, int cbMultiByte, uint16_t* lpWideCharStr, int cchWideChar);
+    int       WideCharToMultiByte(uint32_t CodePage, uint32_t dwFlags, const uint16_t* lpWideCharStr, int cchWideChar, char* lpMultiByteStr, int cbMultiByte, const char* lpDefaultChar, int* lpUsedDefaultChar);
+", "kernel32.dll");
+
+$u32 = FFI::cdef("
+    typedef intptr_t (*WNDPROC)(uintptr_t hwnd, uint32_t msg, uintptr_t wParam, intptr_t lParam);
+    typedef struct { uint32_t cbSize; uint32_t style; WNDPROC lpfnWndProc; int32_t cbClsExtra; int32_t cbWndExtra; uintptr_t hInstance; uintptr_t hIcon; uintptr_t hCursor; uintptr_t hbrBackground; const uint16_t* lpszMenuName; const uint16_t* lpszClassName; uintptr_t hIconSm; } WNDCLASSEXW;
+    typedef struct { int32_t left; int32_t top; int32_t right; int32_t bottom; } RECT;
+    uint16_t  RegisterClassExW(const WNDCLASSEXW* lpwcx);
+    int       UnregisterClassW(const uint16_t* lpClassName, uintptr_t hInstance);
+    uintptr_t CreateWindowExW(uint32_t dwExStyle, const uint16_t* lpClassName, const uint16_t* lpWindowName, uint32_t dwStyle, int x, int y, int nWidth, int nHeight, uintptr_t hWndParent, uintptr_t hMenu, uintptr_t hInstance, void* lpParam);
+    int       DestroyWindow(uintptr_t hWnd);
+    int       GetClientRect(uintptr_t hWnd, RECT* lpRect);
+    int       ShowWindow(uintptr_t hWnd, int nCmdShow);
+    int       UpdateWindow(uintptr_t hWnd);
+    int       SetWindowTextW(uintptr_t hWnd, const uint16_t* lpString);
+    int       SetWindowPos(uintptr_t hWnd, uintptr_t hWndInsertAfter, int X, int Y, int cx, int cy, uint32_t uFlags);
+    uintptr_t LoadCursorW(uintptr_t hInstance, uintptr_t lpCursorName);
+    int       MessageBoxW(uintptr_t hWnd, const uint16_t* lpText, const uint16_t* lpCaption, uint32_t uType);
+", "user32.dll");
+
+$widePool = [];
+$wideIdx  = 0;
+$toWide = static function (string $utf8) use ($k32, &$widePool, &$wideIdx): FFI\CData {
+    $len = $k32->MultiByteToWideChar(65001, 0, $utf8, -1, null, 0);
+    if ($len <= 0) $len = 1;
+    $buf = $k32->new("uint16_t[$len]");
+    $k32->MultiByteToWideChar(65001, 0, $utf8, -1, FFI::addr($buf[0]), $len);
+    $widePool[$wideIdx] = $buf;
+    $wideIdx = ($wideIdx + 1) & 15;
+    return FFI::addr($buf[0]);
+};
+
+// Extract passed arguments after run_cmn_window.avis from the Windows process command line
+$cmdPtr = $k32->cast("const uint16_t*", $k32->GetCommandLineW());
+$cmdLen = (int)$k32->WideCharToMultiByte(65001, 0, $cmdPtr, -1, null, 0, null, null);
+$rawCmd = '';
+if ($cmdLen > 1) {
+    $cmdBuf = $k32->new("char[$cmdLen]");
+    $k32->WideCharToMultiByte(65001, 0, $cmdPtr, -1, FFI::addr($cmdBuf[0]), $cmdLen, null, null);
+    $rawCmd = FFI::string($cmdBuf, $cmdLen - 1);
+}
+
+preg_match_all('/"([^"]*)"|(\S+)/', $rawCmd, $matches);
+$passedArgs  = [];
+$afterScript = false;
+foreach ($matches[0] as $i => $tok) {
+    $val = ($matches[1][$i] !== '') ? $matches[1][$i] : $matches[2][$i];
+    if ($afterScript) {
+        $passedArgs[] = $val;
+    } elseif (stripos($val, 'run_cmn_window.avis') !== false) {
+        $afterScript = true;
+    }
+}
+
+$jsonArg    = trim((string)($passedArgs[0] ?? ''));
+$nodeSwitch = trim((string)($passedArgs[1] ?? ''));
+
+if ($jsonArg === '') {
+    $u32->MessageBoxW(
+        0,
+        $toWide("No JSON file name passed.\n\nUsage:\nrundll32.exe \"{$v11Root}\\ext\\avis.dll\",Avis_Entry \"{$winDir}\\run_cmn_window.avis\" \"your_file.json\" [node_name]"),
+        $toWide("AVIS Window — Missing JSON Argument"),
+        0x30
+    );
+    exit(1);
+}
+
+$fileOnly   = $jsonArg;
+$inlineNode = '';
+if (str_contains($jsonArg, '#')) {
+    [$fileOnly, $inlineNode] = explode('#', $jsonArg, 2);
+}
+$activeNode = ($inlineNode !== '') ? $inlineNode : $nodeSwitch;
+
+$foundFile = '';
+$norm = str_replace('/', '\\', $fileOnly);
+foreach ([
+    $norm,
+    $winDir . '\\' . ltrim($norm, '\\'),
+    $v11Root . '\\controls\\win\\' . ltrim($norm, '\\'),
+    $v11Root . '\\' . ltrim($norm, '\\'),
+] as $cand) {
+    if (file_exists($cand)) {
+        $foundFile = $cand;
+        break;
+    }
+    if (!str_ends_with(strtolower($cand), '.json') && file_exists($cand . '.json')) {
+        $foundFile = $cand . '.json';
+        break;
+    }
+}
+
+if ($foundFile === '') {
+    $u32->MessageBoxW(
+        0,
+        $toWide("Passed JSON file not found: '{$fileOnly}'\nSearched:\n- {$winDir}\n- {$v11Root}\\controls\\win\n- {$v11Root}"),
+        $toWide("AVIS Window Error"),
+        0x10
+    );
+    exit(1);
+}
+
+$targetJson = $foundFile . ($activeNode !== '' ? ('#' . $activeNode) : '');
+
+try {
+    $binFile = $winDir . '\\cmn_window.bin';
+    if (!file_exists($binFile)) {
+        $u32->MessageBoxW(0, $toWide("Missing compiled module:\n" . $binFile), $toWide("AVIS Window Error"), 0x10);
+        exit(1);
+    }
+
+    $win = avis_load_bin($binFile);
+    if (!is_object($win)) {
+        $u32->MessageBoxW(0, $toWide("avis_load_bin failed for:\n" . $binFile), $toWide("AVIS Window Error"), 0x10);
+        exit(1);
+    }
+
+    $hwnd = $win->mountFromJsonFile($u32, $k32, $toWide, 0, $targetJson);
+    if ($hwnd === 0) {
+        $detail = ($win->lastError ?? '') !== '' ? ("\nReason: " . $win->lastError) : '';
+        $u32->MessageBoxW(0, $toWide("mountFromJsonFile failed for:\n" . $targetJson . $detail), $toWide("AVIS Window Error"), 0x10);
+        exit(1);
+    }
+
+    $wv = $win->getControl(6001);
+
+    if (is_object($wv) && method_exists($wv, 'on')) {
+        $wv->on('on_navigate', static function ($ctrl, array $args) use ($win): void {
+            $url = (string)($args['url'] ?? '');
+            if ($url !== '' && $url !== 'about:blank' && $url !== 'about:srcdoc') {
+                $win->setControlValue(2002, $url);
+            }
+        });
+    }
+
+    $win->on('slider_moved', static function ($w, array $args): void {
+        $w->setControlValue(2007, (int)($args['value'] ?? 0));
+    });
+
+    $win->on('toggle_input', static function ($w, array $args): void {
+        $w->applyControlJson(2002, ['enabled' => (($args['checked'] ?? 0) === 1)]);
+    });
+
+    $win->on('combo_changed', static function ($w, array $args) use ($wv): void {
+        $url = trim((string)($args['text'] ?? ''));
+        if ($url !== '') {
+            $w->setControlValue(2002, $url);
+            if (is_object($wv) && method_exists($wv, 'navigate')) {
+                $wv->navigate($url, 0);
+            }
+        }
+    });
+
+    $win->on('nav_go', static function ($w) use ($wv): void {
+        $url = trim((string)$w->getControlValue(2002));
+        if ($url !== '' && is_object($wv) && method_exists($wv, 'navigate')) {
+            $resolved = $wv->navigate($url, 0);
+            $w->setControlValue(2002, $resolved);
+        }
+    });
+
+    $win->on('close_window', static function ($w) use ($u32): void {
+        if ($w->hwnd !== 0) {
+            $u32->DestroyWindow($w->hwnd);
+        }
+    });
+
+    $win->runMessageLoop();
+} catch (\Throwable $e) {
+    $u32->MessageBoxW(0, $toWide("Exception in run_cmn_window.avis:\n" . $e->getMessage() . "\nLine: " . $e->getLine()), $toWide("AVIS Runtime Error"), 0x10);
+    exit(1);
+}

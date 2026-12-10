@@ -1,0 +1,114 @@
+<?php
+// bin/console_fs.avis
+
+return new class {
+    public function changeDir(string $arg, object $win32): void {
+        if ($arg === '') {
+            $win32->write((getcwd() ?: '') . "\n");
+            return;
+        }
+        $target = trim($arg, "\"'");
+        if (!is_dir($target) || !@chdir($target)) {
+            $win32->write($win32->style("[ERR] Directory not found: {$target}\n", '31'));
+            return;
+        }
+        $win32->write($win32->style((getcwd() ?: $target) . "\n", '36'));
+    }
+
+    public function listDir(string $arg, object $win32): void {
+        $dir = $arg !== '' ? trim($arg, "\"'") : (getcwd() ?: __DIR__);
+        if (!is_dir($dir)) {
+            $win32->write($win32->style("[ERR] Directory not found: {$dir}\n", '31'));
+            return;
+        }
+        $items = scandir($dir) ?: [];
+        $win32->write("\n" . $win32->style("DIRECTORY: " . (realpath($dir) ?: $dir), '1;36') . "\n");
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') continue;
+            $full = rtrim($dir, '\\/') . DIRECTORY_SEPARATOR . $item;
+            if (is_dir($full)) {
+                $win32->write("  " . $win32->style(str_pad("[{$item}]", 32), '1;34') . "\n");
+            } else {
+                $size  = number_format(filesize($full) / 1024, 1) . ' KB';
+                $color = str_ends_with(strtolower($item), '.avis') ? '1;32' : '37';
+                $win32->write("  " . $win32->style(str_pad($item, 32), $color) . $size . "\n");
+            }
+        }
+        $win32->write("\n");
+    }
+
+    public function readFile(string $arg, object $win32): void {
+        $path = trim($arg, "\"'");
+        if ($path === '' || !is_file($path)) {
+            $win32->write($win32->style("[ERR] File not found: {$path}\n", '31'));
+            return;
+        }
+        $content = file_get_contents($path);
+        $win32->write("\n" . $content . (str_ends_with($content, "\n") ? '' : "\n\n"));
+    }
+
+    public function manageEnv(string $arg, object $win32): void {
+        if ($arg !== '' && str_contains($arg, '=')) {
+            [$k, $v] = explode('=', $arg, 2);
+            $k = trim($k);
+            $v = trim($v);
+            putenv("{$k}={$v}");
+            $_ENV[$k] = $v;
+            $win32->write($win32->style("[OK] {$k}={$v}\n", '32'));
+            return;
+        }
+        if ($arg !== '') {
+            $val = getenv($arg);
+            $win32->write(($val === false ? "(not set)" : $val) . "\n");
+            return;
+        }
+        $win32->write("\n" . $win32->style("ENVIRONMENT VARIABLES", '1;36') . "\n");
+        foreach (getenv() as $k => $v) {
+            $win32->write("  " . $win32->style((string)$k, '33') . " = {$v}\n");
+        }
+        $win32->write("\n");
+    }
+
+    public function scanDlls(string $arg, object $win32): void {
+        $dir = $arg !== '' ? trim($arg, "\"'") : (realpath(__DIR__ . '\\..\\..\\ext') ?: __DIR__);
+        $win32->write("\n" . $win32->style("SCANNING DLLS IN: {$dir}", '1;36') . "\n");
+        if (!is_dir($dir)) {
+            $win32->write($win32->style("  Directory not found.\n\n", '31'));
+            return;
+        }
+        $files = glob(rtrim($dir, '\\/') . '\\*.{dll,def,lib,ini}', GLOB_BRACE) ?: [];
+        if (empty($files)) {
+            $win32->write("  No DLL/DEF/LIB/INI files found.\n\n");
+            return;
+        }
+        foreach ($files as $f) {
+            $size = number_format(filesize($f) / 1024, 1) . ' KB';
+            $name = str_pad(basename($f), 28);
+            $win32->write("  " . $win32->style($name, '32') . " " . str_pad($size, 12) . date('Y-m-d H:i:s', filemtime($f)) . "\n");
+        }
+        $win32->write("\n");
+    }
+
+    public function dumpIni(string $arg, object $win32): void {
+        $path = trim($arg, "\"'");
+        if ($path === '' || !is_file($path)) {
+            $win32->write($win32->style("[ERR] Provide a valid .ini file path.\n", '31'));
+            return;
+        }
+        $parsed = parse_ini_file($path, true, INI_SCANNER_RAW);
+        if (!is_array($parsed)) {
+            $win32->write($win32->style("[ERR] Unable to parse INI file.\n", '31'));
+            return;
+        }
+        $win32->write("\n" . $win32->style("INI DUMP: {$path}", '1;36') . "\n");
+        foreach ($parsed as $sec => $kv) {
+            $win32->write("  " . $win32->style("[{$sec}]", '1;33') . "\n");
+            if (is_array($kv)) {
+                foreach ($kv as $k => $v) {
+                    $win32->write("    {$k} = " . $win32->style((string)$v, '32') . "\n");
+                }
+            }
+        }
+        $win32->write("\n");
+    }
+};

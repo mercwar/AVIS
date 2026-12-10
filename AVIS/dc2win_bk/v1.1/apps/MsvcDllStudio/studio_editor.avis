@@ -1,0 +1,62 @@
+<?php
+return new class {
+    private $env;
+    private $win;
+    public string $activeFile = '';
+
+    public function bind($env, $win): self {
+        $this->env = $env;
+        $this->win = $win;
+        return $this;
+    }
+
+    public function log(string $msg): void {
+        if ($this->win->hLog === 0 || !$this->env->has('AvisRich_AppendTextW')) return;
+        $line = '[' . date('H:i:s') . "] {$msg}\r\n";
+        $this->env->AvisRich_SetReadOnly($this->win->hLog, 0);
+        $this->env->AvisRich_AppendTextW($this->win->hLog, $this->env->w($line));
+        $this->env->AvisRich_SetReadOnly($this->win->hLog, 1);
+    }
+
+    public function openFile(string $path): void {
+        if (!file_exists($path) || is_dir($path) || $this->win->hCode === 0) return;
+        $ext   = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $lexer = in_array($ext, ['c', 'cpp', 'h', 'hpp', 'def'], true) ? 'cpp'
+               : (in_array($ext, ['avis', 'php'], true) ? 'php'
+               : ($ext === 'json' ? 'json' : 'props'));
+
+        $this->env->AvisRich_SetLexerW($this->win->hCode, $this->env->w($lexer));
+        $crlf = str_replace(["\r\n", "\r", "\n"], "\r\n", (string)file_get_contents($path));
+        $this->env->AvisRich_SetTextW($this->win->hCode, $this->env->w($crlf));
+        $this->activeFile = $path;
+        $this->win->setText(2005, $path);
+        $this->win->setText(3002, "Scintilla [{$lexer}] — " . basename($path));
+    }
+
+    public function saveActive(): string {
+        $path = trim($this->win->getText(2005));
+        if ($path === '') $path = $this->activeFile;
+        if ($path === '' || $this->win->hCode === 0) return '';
+
+        $maxChars = 262144;
+        $buf      = $this->env->wBuf($maxChars);
+        $this->env->AvisRich_GetTextW($this->win->hCode, $buf, $maxChars);
+        $code = $this->env->u($buf, $maxChars);
+
+        @mkdir(dirname($path), 0777, true);
+        file_put_contents($path, $code);
+        $this->activeFile = $path;
+        $this->log("[SAVED] {$path}");
+        return $path;
+    }
+
+    public function openSibling(string $ext): void {
+        $ds  = DIRECTORY_SEPARATOR;
+        $cur = trim($this->win->getText(2005));
+        if ($cur === '') return;
+        $cand = dirname($cur) . $ds . pathinfo($cur, PATHINFO_FILENAME) . ".{$ext}";
+        if (file_exists($cand)) {
+            $this->openFile($cand);
+        }
+    }
+};

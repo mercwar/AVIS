@@ -1,0 +1,368 @@
+# test_tree_tabs.avis - Notepad++ Multi-Tab + Tracker Title Resolution + Separate Scintilla Editors
+@avis
+    header "ext\windows_hdr.dll"
+    import "kernel32.dll"
+    import "user32.dll"
+    import "gdi32.dll"
+    import "advapi32.dll"
+    import "dwmapi.dll"
+    import "ucrtbase.dll"
+    import "ext\avis_root.dll"
+    import "ext\avis_tracker.dll"
+    import "ext\avis_fio.dll"
+    import "ext\avis_rich.dll"
+    import "ext\avis_tree.dll"
+    import "ext\avis_tab.dll"
+    import "avis_php.dll"
+@end
+
+hInst   = GetModuleHandleW(NULL)
+clsName = "AvisTreeTabTestClass"
+
+# 0x0040 = GPTR
+rootDir      = GlobalAlloc(0x0040, 512)
+treeSpec     = GlobalAlloc(0x0040, 65536)
+tagBuf       = GlobalAlloc(0x0040, 1024)
+tabPath      = GlobalAlloc(0x0040, 1024)
+titleBuf     = GlobalAlloc(0x0040, 256)
+codeBuf      = GlobalAlloc(0x0040, 131072)
+lexBuf       = GlobalAlloc(0x0040, 32)
+phpCmd       = GlobalAlloc(0x0040, 4096)
+phpOut       = GlobalAlloc(0x0040, 4096)
+dwmFlag      = GlobalAlloc(0x0040, 16)
+regKeyOut    = GlobalAlloc(0x0040, 16)
+regSizeBuf   = GlobalAlloc(0x0040, 16)
+lastFile     = GlobalAlloc(0x0040, 1024)
+lastOpenPath = GlobalAlloc(0x0040, 1024)
+emptyW       = GlobalAlloc(0x0040, 8)
+rectBuf      = GlobalAlloc(0x0040, 32)
+
+AvisRoot_GetRootDirW(rootDir, 512)
+AvisRoot_SetWorkDirW(rootDir)
+InitTrackerEngine()
+
+hBrDark = CreateSolidBrush(0x001E1E1E)
+
+struct WNDCLASSEXW wc
+wc.cbSize        = 80
+wc.style         = 3
+wc.lpfnWndProc   = AvisWndProc
+wc.hInstance     = hInst
+wc.hCursor       = LoadCursorW(NULL, IDC_ARROW)
+wc.hbrBackground = hBrDark
+wc.lpszClassName = clsName
+RegisterClassExW(&wc)
+
+hwnd = CreateWindowExW(0, clsName, "AVIS Studio — Empty Workspace (Click a file in TreeView)", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1200, 740, NULL, NULL, hInst, NULL)
+
+poke_u32(dwmFlag, 0, 1)
+DwmSetWindowAttribute(hwnd, 20, dwmFlag, 4)
+
+# 1. Left Dark TreeView (ID = 3010)
+hTree = AvisTree_CreateW(hwnd, 3010, 8, 8, 270, 680, 1)
+
+# 2. Top Notepad++ Dark Tab Strip (ID = 3015)
+hTabs = AvisTab_CreateW(hwnd, 3015, 286, 8, 886, 32, 1)
+
+# Populate TreeView via PHP 8.5.9
+AvisPhp_InitAppW("php-ext\\php.ini", NULL)
+AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/tree_loader.php'; echo AvisTreeBuilder::scanDirectory($r, 'apps/ide', 0, 3);", "")
+AvisPhp_StreamReadW(treeSpec, 65536)
+AvisTree_LoadSpecW(hTree, treeSpec)
+
+nextEdId     = 14000
+nextTrkId    = 1
+lastOpenTick = 0
+
+# Read LastFile from Registry HKCU\Software\Mercwar\AvisStudio (HKEY_CURRENT_USER = 0x80000001)
+poke_u64(regKeyOut, 0, 0)
+RegCreateKeyExW(0x80000001, "Software\\Mercwar\\AvisStudio", 0, NULL, 0, 0x000F003F, NULL, regKeyOut, NULL)
+hReg = peek_u64(regKeyOut, 0)
+if hReg != 0
+    poke_u32(regSizeBuf, 0, 1000)
+    RegQueryValueExW(hReg, "LastFile", NULL, NULL, lastFile, regSizeBuf)
+    RegCloseKey(hReg)
+end
+
+# Auto-open only the Registry-saved LastFile with resolved filename & lexer
+if lstrlenW(lastFile) > 0
+    fAttr = GetFileAttributesW(lastFile)
+    if fAttr != -1
+        isDir0 = fAttr & 16
+        if isDir0 == 0
+            wsprintfW(phpCmd, "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/tab_tracker.php'; echo AvisTabTracker::formatMetaPipe(rawurldecode('%s'));", lastFile)
+            AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/tab_tracker.php'; $reg = trim(shell_exec('reg query HKCU\\Software\\Mercwar\\AvisStudio /v LastFile 2>nul')); if (preg_match('/LastFile\\s+REG_SZ\\s+(.+)/i', $reg, $m)) { echo AvisTabTracker::formatMetaPipe(trim($m[1])); }", "")
+            metaLen0 = AvisPhp_StreamReadW(phpOut, 2048)
+
+            lstrcpyW(titleBuf, "File")
+            lstrcpyW(lexBuf, "c")
+            if metaLen0 > 0
+                p1 = wcschr(phpOut, 124)
+                if p1 != 0
+                    poke_u16(p1, 0, 0)
+                    lstrcpyW(titleBuf, phpOut)
+                    p2 = wcschr(p1 + 2, 124)
+                    if p2 != 0
+                        poke_u16(p2, 0, 0)
+                        lstrcpyW(lexBuf, p1 + 2)
+                    end
+                end
+            end
+
+            nextEdId  = nextEdId + 1
+            nextTrkId = nextTrkId + 1
+            hEd0 = AvisRich_CreateW(hwnd, nextEdId, 286, 42, 886, 646, lexBuf)
+            AvisRich_ApplyDarkTheme(hEd0, 11, 1)
+            AvisFio_ReadAllWideW(lastFile, codeBuf, 65536)
+            AvisRich_SetTextW(hEd0, codeBuf)
+
+            AvisTab_AddTabW(hTabs, titleBuf, lastFile, hEd0)
+            AvisTrack_RegisterTab(hTabs, nextTrkId, hEd0, lastFile, titleBuf)
+            SetWindowTextW(hwnd, lastFile)
+        end
+    end
+end
+
+# 3010: Click any file in TreeView -> Surface exact filename via AvisTree_GetItemTextW + AvisTrack_RegisterTab
+on_command 3010
+    curSel = AvisTree_GetSelectedItem(hTree)
+    if curSel != 0
+        AvisTree_GetItemTagW(hTree, curSel, tagBuf, 1024)
+        if lstrlenW(tagBuf) > 0
+            nowTick = GetTickCount()
+            elapsed = nowTick - lastOpenTick
+            isDupClick = 0
+            if elapsed < 450
+                if _wcsicmp(tagBuf, lastOpenPath) == 0
+                    isDupClick = 1
+                end
+            end
+
+            if isDupClick == 0
+                lastOpenTick = nowTick
+                lstrcpyW(lastOpenPath, tagBuf)
+
+                attr = GetFileAttributesW(tagBuf)
+                if attr != -1
+                    isDir = attr & 16
+                    if isDir == 0
+                        existingIdx = AvisTab_FindByPathW(hTabs, tagBuf)
+                        isFound = 0
+                        if existingIdx >= 0
+                            if existingIdx < 64
+                                isFound = 1
+                            end
+                        end
+
+                        if isFound == 1
+                            AvisTab_SetCurSel(hTabs, existingIdx)
+                        else
+                            # Surface exact filename directly from the TreeView node label!
+                            poke_u16(titleBuf, 0, 0)
+                            AvisTree_GetItemTextW(hTree, curSel, titleBuf, 250)
+                            if lstrlenW(titleBuf) == 0
+                                lstrcpyW(titleBuf, "File")
+                            end
+
+                            lstrcpyW(lexBuf, "c")
+                            extPtr = wcsrchr(titleBuf, 46)
+                            if extPtr != 0
+                                if _wcsicmp(extPtr, ".php") == 0
+                                    lstrcpyW(lexBuf, "php")
+                                end
+                                if _wcsicmp(extPtr, ".avis") == 0
+                                    lstrcpyW(lexBuf, "avis")
+                                end
+                                if _wcsicmp(extPtr, ".json") == 0
+                                    lstrcpyW(lexBuf, "json")
+                                end
+                                if _wcsicmp(extPtr, ".avisproj") == 0
+                                    lstrcpyW(lexBuf, "json")
+                                end
+                                if _wcsicmp(extPtr, ".rc") == 0
+                                    lstrcpyW(lexBuf, "rc")
+                                end
+                                if _wcsicmp(extPtr, ".ini") == 0
+                                    lstrcpyW(lexBuf, "ini")
+                                end
+                            end
+
+                            GetClientRect(hwnd, rectBuf)
+                            cwNow = peek_u32(rectBuf, 8)
+                            chNow = peek_u32(rectBuf, 12)
+                            edW = cwNow - 294
+                            edH = chNow - 50
+
+                            nextEdId  = nextEdId + 1
+                            nextTrkId = nextTrkId + 1
+                            hNewEd = AvisRich_CreateW(hwnd, nextEdId, 286, 42, edW, edH, lexBuf)
+                            AvisRich_ApplyDarkTheme(hNewEd, 11, 1)
+                            AvisFio_ReadAllWideW(tagBuf, codeBuf, 65536)
+                            AvisRich_SetTextW(hNewEd, codeBuf)
+
+                            AvisTab_AddTabW(hTabs, titleBuf, tagBuf, hNewEd)
+                            AvisTrack_RegisterTab(hTabs, nextTrkId, hNewEd, tagBuf, titleBuf)
+                        end
+
+                        SetWindowTextW(hwnd, tagBuf)
+
+                        poke_u64(regKeyOut, 0, 0)
+                        RegCreateKeyExW(0x80000001, "Software\\Mercwar\\AvisStudio", 0, NULL, 0, 0x000F003F, NULL, regKeyOut, NULL)
+                        hRegW = peek_u64(regKeyOut, 0)
+                        if hRegW != 0
+                            bLen = (lstrlenW(tagBuf) + 1) * 2
+                            RegSetValueExW(hRegW, "LastFile", 0, 1, tagBuf, bLen)
+                            RegCloseKey(hRegW)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+# 3101..3107: TreeView Right-Click Context Menu Actions
+on_command 3101
+    lastOpenTick = 0
+    SendMessageW(hwnd, 0x0111, 3010, hTree)
+end
+
+on_command 3102
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; $f = $r . '/apps/ide/new_module_' . date('His') . '.avis'; file_put_contents($f, \"# New AVIS Module\\r\\n\"); require_once $r . '/apps/ide/php/tree_loader.php'; echo AvisTreeBuilder::scanDirectory($r, 'apps/ide', 0, 3);", "")
+    AvisPhp_StreamReadW(treeSpec, 65536)
+    AvisTree_LoadSpecW(hTree, treeSpec)
+end
+
+on_command 3103
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; $d = $r . '/apps/ide/folder_' . date('His'); if (!is_dir($d)) mkdir($d, 0777, true); require_once $r . '/apps/ide/php/tree_loader.php'; echo AvisTreeBuilder::scanDirectory($r, 'apps/ide', 0, 3);", "")
+    AvisPhp_StreamReadW(treeSpec, 65536)
+    AvisTree_LoadSpecW(hTree, treeSpec)
+end
+
+on_command 3106
+    curSel6 = AvisTree_GetSelectedItem(hTree)
+    if curSel6 != 0
+        AvisTree_GetItemTagW(hTree, curSel6, tagBuf, 1024)
+        SetWindowTextW(hwnd, tagBuf)
+    end
+end
+
+on_command 3107
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/tree_loader.php'; echo AvisTreeBuilder::scanDirectory($r, 'apps/ide', 0, 3);", "")
+    AvisPhp_StreamReadW(treeSpec, 65536)
+    AvisTree_LoadSpecW(hTree, treeSpec)
+end
+
+# 3204: Tab Context Menu -> Copy Full File Path
+on_command 3204
+    curTab4 = AvisTab_GetCurSel(hTabs)
+    if curTab4 >= 0
+        if curTab4 < 64
+            AvisTab_GetTabPathW(hTabs, curTab4, tabPath, 1024)
+            SetWindowTextW(hwnd, tabPath)
+        end
+    end
+end
+
+# 3015: Tab Strip Click, Middle-Click Close, 'x' Close, or Close All / Close Others
+on_command 3015
+    tabCnt = AvisTab_GetCount(hTabs)
+    if tabCnt == 0
+        SetWindowTextW(hwnd, "AVIS Studio — Empty Workspace (Click a file in TreeView)")
+        poke_u16(lastOpenPath, 0, 0)
+
+        poke_u64(regKeyOut, 0, 0)
+        RegCreateKeyExW(0x80000001, "Software\\Mercwar\\AvisStudio", 0, NULL, 0, 0x000F003F, NULL, regKeyOut, NULL)
+        hRegC = peek_u64(regKeyOut, 0)
+        if hRegC != 0
+            RegSetValueExW(hRegC, "LastFile", 0, 1, emptyW, 2)
+            RegCloseKey(hRegC)
+        end
+    else
+        curTab = AvisTab_GetCurSel(hTabs)
+        if curTab >= 0
+            if curTab < 64
+                AvisTab_GetTabPathW(hTabs, curTab, tabPath, 1024)
+                if lstrlenW(tabPath) > 0
+                    SetWindowTextW(hwnd, tabPath)
+
+                    poke_u64(regKeyOut, 0, 0)
+                    RegCreateKeyExW(0x80000001, "Software\\Mercwar\\AvisStudio", 0, NULL, 0, 0x000F003F, NULL, regKeyOut, NULL)
+                    hRegS = peek_u64(regKeyOut, 0)
+                    if hRegS != 0
+                        bLen2 = (lstrlenW(tabPath) + 1) * 2
+                        RegSetValueExW(hRegS, "LastFile", 0, 1, tabPath, bLen2)
+                        RegCloseKey(hRegS)
+                    end
+                end
+            end
+        end
+    end
+end
+
+lastW = 0
+lastH = 0
+
+ShowWindow(hwnd, SW_SHOW)
+UpdateWindow(hwnd)
+
+struct MSG msg
+while GetMessageW(&msg, NULL, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+
+    GetClientRect(hwnd, rectBuf)
+    cw = peek_u32(rectBuf, 8)
+    ch = peek_u32(rectBuf, 12)
+    needSz = 0
+    if cw != lastW
+        needSz = 1
+    end
+    if ch != lastH
+        needSz = 1
+    end
+    if needSz == 1
+        lastW = cw
+        lastH = ch
+        if cw > 400
+            if ch > 200
+                treeH  = ch - 16
+                rightW = cw - 294
+                sciH   = ch - 50
+                MoveWindow(hTree, 8, 8, 270, treeH, 1)
+                MoveWindow(hTabs, 286, 8, rightW, 32, 1)
+
+                tCount = AvisTab_GetCount(hTabs)
+                ti = 0
+                while ti < tCount
+                    hEdLoop = AvisTab_GetTabEditor(hTabs, ti)
+                    if hEdLoop != 0
+                        MoveWindow(hEdLoop, 286, 42, rightW, sciH, 1)
+                    end
+                    ti = ti + 1
+                end
+            end
+        end
+    end
+end
+
+AvisTab_ClearAll(hTabs)
+ShutdownTrackerEngine()
+AvisPhp_ShutdownApp()
+DeleteObject(hBrDark)
+GlobalFree(rootDir)
+GlobalFree(treeSpec)
+GlobalFree(tagBuf)
+GlobalFree(tabPath)
+GlobalFree(titleBuf)
+GlobalFree(codeBuf)
+GlobalFree(lexBuf)
+GlobalFree(phpCmd)
+GlobalFree(phpOut)
+GlobalFree(dwmFlag)
+GlobalFree(regKeyOut)
+GlobalFree(regSizeBuf)
+GlobalFree(lastFile)
+GlobalFree(lastOpenPath)
+GlobalFree(emptyW)
+GlobalFree(rectBuf)

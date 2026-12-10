@@ -1,0 +1,346 @@
+# workspace_tabs.avis - MDI Document Host Window for All Code Tabs + TreeView Explorer
+# 0x50000000 = WS_CHILD | WS_VISIBLE
+hDockExp = CreateWindowExW(0, dockClass, "Explorer", 0x50000000, 0, 0, 270, 24, hwndFrame, 9101, hInst, NULL)
+hLblExp  = CreateWindowExW(0, "STATIC", "  SOLUTION & FILE EXPLORER", 0x50000000, 0, 0, 270, 24, hDockExp, 9102, hInst, NULL)
+SendMessageW(hLblExp, 0x0030, hUiFont, 1)
+
+# 1. Dark SysTreeView32 on Left of Main Frame (ID = 3010)
+hTree = AvisTree_CreateW(hwndFrame, 3010, 4, 26, 262, 710, 1)
+BringWindowToTop(hTree)
+
+# 2. Dedicated MDI Child Window inside hwndMdiClient that holds ALL Open File Tabs + Scintilla Editors
+# 0x50CF0000 = WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW, 0x00000040 = WS_EX_MDICHILD
+hwndCodeDocMdi = CreateWindowExW(0x00000040, childClass, "Code Editor — Open Documents", 0x50CF0000, 8, 8, 810, 530, hwndMdiClient, 0, hInst, NULL)
+
+# 3. Notepad++ Dark Tab Strip inside hwndCodeDocMdi (ID = 3015)
+hTabs = AvisTab_CreateW(hwndCodeDocMdi, 3015, 2, 2, 790, 32, 1)
+
+# 4. Right Dock: Properties & Toolchain (Dark Scintilla)
+hSideOutline = CreateWindowExW(0, dockClass, "Properties", 0x50000000, 1114, 0, 250, 740, hwndFrame, 9104, hInst, NULL)
+hLblOut      = CreateWindowExW(0, "STATIC", "  PROPERTIES & TOOLCHAIN", 0x50000000, 0, 0, 250, 24, hSideOutline, 9105, hInst, NULL)
+SendMessageW(hLblOut, 0x0030, hUiFont, 1)
+hSciProps = AvisRich_CreateW(hSideOutline, 3011, 4, 26, 242, 710, "ini")
+AvisRich_ApplyDarkTheme(hSciProps, 10, 0)
+AvisMsvc_GetSummaryW(logBuf, 8192)
+AvisRich_SetTextW(hSciProps, logBuf)
+
+# 5. Bottom Dock: Build Output / Problems / Debug Log (Dark Scintilla)
+hBottomDock = CreateWindowExW(0, dockClass, "Output", 0x50000000, 274, 560, 836, 180, hwndFrame, 9106, hInst, NULL)
+hLblBot     = CreateWindowExW(0, "STATIC", "  BUILD OUTPUT / DIAGNOSTICS", 0x50000000, 0, 0, 836, 24, hBottomDock, 9107, hInst, NULL)
+SendMessageW(hLblBot, 0x0030, hUiFont, 1)
+hSciBottom = AvisRich_CreateW(hBottomDock, 3023, 4, 26, 828, 150, "avis")
+AvisRich_ApplyDarkTheme(hSciBottom, 10, 0)
+AvisRich_SetTextW(hSciBottom, "[AVIS Studio RAD] MDI Workspace Ready. Open files in the Code Editor MDI window, or open extra Tool/Form MDI windows via Window/Form menus.\r\n")
+
+# 6. Bottom Status Bar
+hStatusBar = CreateWindowExW(0, "STATIC", "  AVIS Studio RAD  |  MDI Multi-Tab Code Window Active  |  MSVC x64  |  PHP 8.5.9", 0x50000000, 0, 740, 1364, 24, hwndFrame, 9108, hInst, NULL)
+SendMessageW(hStatusBar, 0x0030, hUiFont, 1)
+
+# Populate TreeView via PHP 8.5.9
+AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/tree_loader.php'; echo AvisTreeBuilder::scanDirectory($r, 'apps/ide', 0, 3);", "")
+AvisPhp_StreamReadW(treeSpec, 65536)
+AvisTree_LoadSpecW(hTree, treeSpec)
+
+nextEdId     = 14000
+nextTrkId    = 1
+nextToolMdi  = 1
+lastOpenTick = 0
+lastW        = 0
+lastH        = 0
+lastDocW     = 0
+lastDocH     = 0
+docRectBuf   = GlobalAlloc(0x0040, 32)
+
+# Auto-open Registry-saved LastFile inside hwndCodeDocMdi
+if lstrlenW(lastFile) > 0
+    fAttr = GetFileAttributesW(lastFile)
+    if fAttr != -1
+        isDir0 = fAttr & 16
+        if isDir0 == 0
+            AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/tab_tracker.php'; $reg = trim(shell_exec('reg query HKCU\\Software\\Mercwar\\AvisStudio /v LastFile 2>nul')); if (preg_match('/LastFile\\s+REG_SZ\\s+(.+)/i', $reg, $m)) { echo AvisTabTracker::formatMetaPipe(trim($m[1])); }", "")
+            metaLen0 = AvisPhp_StreamReadW(phpOut, 2048)
+            lstrcpyW(titleBuf, "File")
+            lstrcpyW(lexBuf, "c")
+            if metaLen0 > 0
+                p1 = wcschr(phpOut, 124)
+                if p1 != 0
+                    poke_u16(p1, 0, 0)
+                    lstrcpyW(titleBuf, phpOut)
+                    p2 = wcschr(p1 + 2, 124)
+                    if p2 != 0
+                        poke_u16(p2, 0, 0)
+                        lstrcpyW(lexBuf, p1 + 2)
+                    end
+                end
+            end
+
+            GetClientRect(hwndCodeDocMdi, docRectBuf)
+            dw0 = peek_u32(docRectBuf, 8) - 4
+            dh0 = peek_u32(docRectBuf, 12) - 38
+            if dw0 < 200
+                dw0 = 790
+            end
+            if dh0 < 150
+                dh0 = 450
+            end
+
+            nextEdId  = nextEdId + 1
+            nextTrkId = nextTrkId + 1
+            hEd0 = AvisRich_CreateW(hwndCodeDocMdi, nextEdId, 2, 36, dw0, dh0, lexBuf)
+            AvisRich_ApplyDarkTheme(hEd0, 11, 1)
+            AvisFio_ReadAllWideW(lastFile, codeBuf, 65536)
+            AvisRich_SetTextW(hEd0, codeBuf)
+
+            AvisTab_AddTabW(hTabs, titleBuf, lastFile, hEd0)
+            AvisTrack_RegisterTab(hTabs, nextTrkId, hEd0, lastFile, titleBuf)
+            SetWindowTextW(hwndCodeDocMdi, lastFile)
+            SetWindowTextW(hStatusBar, lastFile)
+        end
+    end
+end
+
+# 3010: Click file in TreeView -> Open in NEW Tab + Separate Scintilla Editor inside hwndCodeDocMdi
+on_command 3010
+    curSel = AvisTree_GetSelectedItem(hTree)
+    if curSel != 0
+        AvisTree_GetItemTagW(hTree, curSel, tagBuf, 1024)
+        if lstrlenW(tagBuf) > 0
+            nowTick = GetTickCount()
+            elapsed = nowTick - lastOpenTick
+            isDupClick = 0
+            if elapsed < 450
+                if _wcsicmp(tagBuf, lastOpenPath) == 0
+                    isDupClick = 1
+                end
+            end
+
+            if isDupClick == 0
+                lastOpenTick = nowTick
+                lstrcpyW(lastOpenPath, tagBuf)
+
+                attr = GetFileAttributesW(tagBuf)
+                if attr != -1
+                    isDir = attr & 16
+                    if isDir == 0
+                        # Ensure Code Editor MDI window is visible & activated
+                        ShowWindow(hwndCodeDocMdi, 5)
+                        SendMessageW(hwndMdiClient, 0x0222, hwndCodeDocMdi, 0)
+
+                        existingIdx = AvisTab_FindByPathW(hTabs, tagBuf)
+                        isFound = 0
+                        if existingIdx >= 0
+                            if existingIdx < 64
+                                isFound = 1
+                            end
+                        end
+
+                        if isFound == 1
+                            AvisTab_SetCurSel(hTabs, existingIdx)
+                        else
+                            poke_u16(titleBuf, 0, 0)
+                            AvisTree_GetItemTextW(hTree, curSel, titleBuf, 250)
+                            if lstrlenW(titleBuf) == 0
+                                lstrcpyW(titleBuf, "File")
+                            end
+
+                            lstrcpyW(lexBuf, "c")
+                            extPtr = wcsrchr(titleBuf, 46)
+                            if extPtr != 0
+                                if _wcsicmp(extPtr, ".php") == 0
+                                    lstrcpyW(lexBuf, "php")
+                                end
+                                if _wcsicmp(extPtr, ".avis") == 0
+                                    lstrcpyW(lexBuf, "avis")
+                                end
+                                if _wcsicmp(extPtr, ".json") == 0
+                                    lstrcpyW(lexBuf, "json")
+                                end
+                                if _wcsicmp(extPtr, ".avisproj") == 0
+                                    lstrcpyW(lexBuf, "json")
+                                end
+                                if _wcsicmp(extPtr, ".rc") == 0
+                                    lstrcpyW(lexBuf, "rc")
+                                end
+                                if _wcsicmp(extPtr, ".ini") == 0
+                                    lstrcpyW(lexBuf, "ini")
+                                end
+                            end
+
+                            GetClientRect(hwndCodeDocMdi, docRectBuf)
+                            docCW = peek_u32(docRectBuf, 8)
+                            docCH = peek_u32(docRectBuf, 12)
+                            edW = docCW - 4
+                            edH = docCH - 38
+                            if edW < 150
+                                edW = 790
+                            end
+                            if edH < 120
+                                edH = 450
+                            end
+
+                            nextEdId  = nextEdId + 1
+                            nextTrkId = nextTrkId + 1
+                            hNewEd = AvisRich_CreateW(hwndCodeDocMdi, nextEdId, 2, 36, edW, edH, lexBuf)
+                            AvisRich_ApplyDarkTheme(hNewEd, 11, 1)
+                            AvisFio_ReadAllWideW(tagBuf, codeBuf, 65536)
+                            AvisRich_SetTextW(hNewEd, codeBuf)
+
+                            AvisTab_AddTabW(hTabs, titleBuf, tagBuf, hNewEd)
+                            AvisTrack_RegisterTab(hTabs, nextTrkId, hNewEd, tagBuf, titleBuf)
+                        end
+
+                        SetWindowTextW(hwndCodeDocMdi, tagBuf)
+                        SetWindowTextW(hStatusBar, tagBuf)
+
+                        poke_u64(regKeyOut, 0, 0)
+                        RegCreateKeyExW(0x80000001, "Software\\Mercwar\\AvisStudio", 0, NULL, 0, 0x000F003F, NULL, regKeyOut, NULL)
+                        hRegW = peek_u64(regKeyOut, 0)
+                        if hRegW != 0
+                            bLen = (lstrlenW(tagBuf) + 1) * 2
+                            RegSetValueExW(hRegW, "LastFile", 0, 1, tagBuf, bLen)
+                            RegCloseKey(hRegW)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+# 3015: Tab Click or Close inside hwndCodeDocMdi
+on_command 3015
+    tabCnt = AvisTab_GetCount(hTabs)
+    if tabCnt == 0
+        SetWindowTextW(hwndCodeDocMdi, "Code Editor — Empty (Select a file in Explorer)")
+        SetWindowTextW(hStatusBar, "  AVIS Studio RAD  |  No Open Tabs")
+        poke_u16(lastOpenPath, 0, 0)
+
+        poke_u64(regKeyOut, 0, 0)
+        RegCreateKeyExW(0x80000001, "Software\\Mercwar\\AvisStudio", 0, NULL, 0, 0x000F003F, NULL, regKeyOut, NULL)
+        hRegC = peek_u64(regKeyOut, 0)
+        if hRegC != 0
+            RegSetValueExW(hRegC, "LastFile", 0, 1, emptyW, 2)
+            RegCloseKey(hRegC)
+        end
+    else
+        curTab = AvisTab_GetCurSel(hTabs)
+        if curTab >= 0
+            if curTab < 64
+                AvisTab_GetTabPathW(hTabs, curTab, tabPath, 1024)
+                if lstrlenW(tabPath) > 0
+                    SetWindowTextW(hwndCodeDocMdi, tabPath)
+                    SetWindowTextW(hStatusBar, tabPath)
+
+                    poke_u64(regKeyOut, 0, 0)
+                    RegCreateKeyExW(0x80000001, "Software\\Mercwar\\AvisStudio", 0, NULL, 0, 0x000F003F, NULL, regKeyOut, NULL)
+                    hRegS = peek_u64(regKeyOut, 0)
+                    if hRegS != 0
+                        bLen2 = (lstrlenW(tabPath) + 1) * 2
+                        RegSetValueExW(hRegS, "LastFile", 0, 1, tabPath, bLen2)
+                        RegCloseKey(hRegS)
+                    end
+                end
+            end
+        end
+    end
+end
+
+# 3030: View -> Show / Focus Code Editor MDI Window
+on_command 3030
+    ShowWindow(hwndCodeDocMdi, 5)
+    SendMessageW(hwndMdiClient, 0x0222, hwndCodeDocMdi, 0)
+end
+
+# 3520: Form -> Open Visual Form Preview MDI Window (alongside the Code Editor MDI window!)
+on_command 3520
+    hFormMdi = CreateWindowExW(0x00000040, childClass, "Form1 [Design] — Visual Basic RAD Preview", 0x50CF0000, 48, 48, 520, 380, hwndMdiClient, 0, hInst, NULL)
+    if hFormMdi != 0
+        hFormSci = AvisRich_CreateW(hFormMdi, 15501, 4, 4, 496, 336, "json")
+        AvisRich_ApplyDarkTheme(hFormSci, 11, 1)
+        AvisFio_ReadAllWideW("apps\\ide\\projects\\HelloAvis\\form.json", codeBuf, 65536)
+        AvisRich_SetTextW(hFormSci, codeBuf)
+    end
+end
+
+# 8001 / 8002 / 8003 / 8004: Window Menu (Cascade, Tile Horizontal, Tile Vertical, Open New Tool/Scratch MDI Window)
+on_command 8001
+    SendMessageW(hwndMdiClient, 0x0227, 0, 0)
+end
+
+on_command 8002
+    SendMessageW(hwndMdiClient, 0x0226, 0, 0)
+end
+
+on_command 8003
+    SendMessageW(hwndMdiClient, 0x0226, 1, 0)
+end
+
+on_command 8004
+    nextToolMdi = nextToolMdi + 1
+    hToolMdi = CreateWindowExW(0x00000040, childClass, "Tool / Scratchpad MDI Window", 0x50CF0000, 64, 64, 540, 380, hwndMdiClient, 0, hInst, NULL)
+    if hToolMdi != 0
+        hToolSci = AvisRich_CreateW(hToolMdi, 16000 + nextToolMdi, 4, 4, 516, 336, "avis")
+        AvisRich_ApplyDarkTheme(hToolSci, 11, 1)
+        AvisRich_SetTextW(hToolSci, "# AVIS Studio Scratchpad / Tool MDI Window\r\n")
+    end
+end
+
+# Tree Context Menu (3101..3107) & Tab Copy Path (3204)
+on_command 3101
+    lastOpenTick = 0
+    SendMessageW(hwndFrame, 0x0111, 3010, hTree)
+end
+
+on_command 3102
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; $f = $r . '/apps/ide/new_module_' . date('His') . '.avis'; file_put_contents($f, \"# New AVIS Module\\r\\n\"); require_once $r . '/apps/ide/php/tree_loader.php'; echo AvisTreeBuilder::scanDirectory($r, 'apps/ide', 0, 3);", "")
+    AvisPhp_StreamReadW(treeSpec, 65536)
+    AvisTree_LoadSpecW(hTree, treeSpec)
+end
+
+on_command 3103
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; $d = $r . '/apps/ide/folder_' . date('His'); if (!is_dir($d)) mkdir($d, 0777, true); require_once $r . '/apps/ide/php/tree_loader.php'; echo AvisTreeBuilder::scanDirectory($r, 'apps/ide', 0, 3);", "")
+    AvisPhp_StreamReadW(treeSpec, 65536)
+    AvisTree_LoadSpecW(hTree, treeSpec)
+end
+
+on_command 3106
+    curSel6 = AvisTree_GetSelectedItem(hTree)
+    if curSel6 != 0
+        AvisTree_GetItemTagW(hTree, curSel6, tagBuf, 1024)
+        SetWindowTextW(hStatusBar, tagBuf)
+    end
+end
+
+on_command 3107
+    AvisPhp_CommandW("eval", "$r = 'C:/Mercwar-AI/dc2win/dc2win_bk/AVIS'; require_once $r . '/apps/ide/php/tree_loader.php'; echo AvisTreeBuilder::scanDirectory($r, 'apps/ide', 0, 3);", "")
+    AvisPhp_StreamReadW(treeSpec, 65536)
+    AvisTree_LoadSpecW(hTree, treeSpec)
+end
+
+on_command 3204
+    curTab4 = AvisTab_GetCurSel(hTabs)
+    if curTab4 >= 0
+        if curTab4 < 64
+            AvisTab_GetTabPathW(hTabs, curTab4, tabPath, 1024)
+            SetWindowTextW(hStatusBar, tabPath)
+        end
+    end
+end
+
+# 1004: File -> Save Active Tab
+on_command 1004
+    curTabS = AvisTab_GetCurSel(hTabs)
+    if curTabS >= 0
+        if curTabS < 64
+            hEdSave = AvisTab_GetTabEditor(hTabs, curTabS)
+            AvisTab_GetTabPathW(hTabs, curTabS, tabPath, 1024)
+            if hEdSave != 0
+                if lstrlenW(tabPath) > 0
+                    AvisRich_GetTextW(hEdSave, codeBuf, 65536)
+                    AvisFio_WriteAllWideW(tabPath, codeBuf)
+                    AvisRich_SetTextW(hSciBottom, "[AVIS Studio] Saved active tab to disk.\r\n")
+                end
+            end
+        end
+    end
+end

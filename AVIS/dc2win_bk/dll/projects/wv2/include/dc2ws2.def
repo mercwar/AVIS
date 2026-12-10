@@ -1,0 +1,5 @@
+LIBRARY dc2ws2
+EXPORTS
+    Dc2ws2Init          @1
+    Dc2ws2Cleanup       @2
+    Dc2ws2DownloadAsync @3

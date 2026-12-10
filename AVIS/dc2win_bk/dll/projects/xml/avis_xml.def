@@ -1,0 +1,13 @@
+LIBRARY avis_xml
+EXPORTS
+    AvisXml_ReadTagTextW
+    AvisXml_ReadTagAttrW
+    AvisXml_ReadMemTagTextW
+    AvisXml_ListElementsW
+    AvisXml_CreateFileW
+    AvisXml_BeginElementW
+    AvisXml_WriteAttrW
+    AvisXml_WriteTextW
+    AvisXml_WriteTagValueW
+    AvisXml_EndElement
+    AvisXml_CloseFile

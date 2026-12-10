@@ -1,0 +1,9 @@
+LIBRARY avis
+EXPORTS
+    Avis_EntryW
+    Avis_Entry
+    Avis_GetHostVersion
+    Avis_FilterWndProc
+    Avis_GetNativeWndProc
+    Avis_PopWindowEvent
+    Avis_PumpEvents

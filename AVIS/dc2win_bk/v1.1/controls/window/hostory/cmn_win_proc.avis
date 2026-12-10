@@ -1,0 +1,236 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\window\cmn_win_proc.avis
+class AvisCmnWinProc {
+    public array $loadedProcPaths = [];
+    public array $procMap = [];
+    public array $vars = [];
+    private array $avisHandlers = [];
+
+    public function resolveSinglePath(string $rawPath, string $jsonPath = '', string $baseDir = ''): string {
+        $v11Root = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1';
+        $clean   = trim($rawPath);
+        if ($clean === '') return '';
+
+        $norm  = str_replace('/', '\\', $clean);
+        $cands = [$norm];
+        if ($baseDir !== '') {
+            $cands[] = rtrim($baseDir, '\\') . '\\' . ltrim($norm, '\\');
+        }
+        if ($jsonPath !== '') {
+            $cands[] = dirname($jsonPath) . '\\' . ltrim($norm, '\\');
+            $cands[] = dirname($jsonPath, 2) . '\\' . ltrim($norm, '\\');
+        }
+        $cands[] = $v11Root . '\\controls\\window\\' . ltrim($norm, '\\');
+        $cands[] = $v11Root . '\\' . ltrim($norm, '\\');
+
+        foreach ($cands as $cand) {
+            if (file_exists($cand)) return $cand;
+            if (!preg_match('/\.(json|avis)$/i', $cand) && file_exists($cand . '.json')) {
+                return $cand . '.json';
+            }
+        }
+        return '';
+    }
+
+    public function loadMany(string $jsonPath, string|array $procSpec = [], string $nodeName = '', string $baseDir = ''): int {
+        $this->procMap         = [];
+        $this->loadedProcPaths = [];
+        $this->vars            = [];
+        $this->avisHandlers    = [];
+
+        $items = is_array($procSpec) ? $procSpec : [trim($procSpec)];
+        $items = array_values(array_filter($items, static fn($v): bool => trim((string)$v) !== ''));
+
+        // Fallback to side-by-side proc\<AppName>.json only if caller passed an empty proc list
+        if (empty($items) && $jsonPath !== '') {
+            $auto = dirname($jsonPath, 2) . '\\proc\\' . basename($jsonPath);
+            if (file_exists($auto)) {
+                $items[] = $auto;
+            }
+        }
+
+        $loadedCount = 0;
+        foreach ($items as $entry) {
+            $filePart = (string)$entry;
+            $subNode  = $nodeName;
+            if (str_contains($filePart, '#')) {
+                [$filePart, $subNode] = explode('#', $filePart, 2);
+            }
+            $resolved = $this->resolveSinglePath($filePart, $jsonPath, $baseDir);
+            if ($resolved === '') continue;
+
+            if (str_ends_with(strtolower($resolved), '.avis')) {
+                $mod = require $resolved;
+                if (is_array($mod)) {
+                    foreach ($mod as $evtKey => $fn) {
+                        if (is_callable($fn)) {
+                            $this->avisHandlers[strtolower(trim((string)$evtKey))][] = $fn;
+                        }
+                    }
+                } elseif (is_object($mod)) {
+                    $this->avisHandlers['__objects'][] = $mod;
+                }
+                $this->loadedProcPaths[] = $resolved;
+                $loadedCount++;
+            } elseif ($this->mergeJsonFile($resolved, $subNode, $jsonPath, $baseDir)) {
+                $loadedCount++;
+            }
+        }
+
+        return $loadedCount;
+    }
+
+    private function mergeJsonFile(string $procPath, string $nodeName, string $jsonPath, string $baseDir): bool {
+        if (!file_exists($procPath)) return false;
+        $decoded = json_decode((string)file_get_contents($procPath), true);
+        if (!is_array($decoded)) return false;
+
+        $this->loadedProcPaths[] = $procPath;
+
+        // Support "include" / "headers" array inside any proc JSON file
+        foreach ((array)($decoded['include'] ?? ($decoded['headers'] ?? [])) as $inc) {
+            $incPath = $this->resolveSinglePath((string)$inc, $jsonPath, $baseDir);
+            if ($incPath !== '' && !in_array($incPath, $this->loadedProcPaths, true)) {
+                $this->mergeJsonFile($incPath, $nodeName, $jsonPath, $baseDir);
+            }
+        }
+
+        $node = trim($nodeName);
+        if ($node === '') {
+            $node = trim((string)($decoded['default_node'] ?? ($decoded['node'] ?? '')));
+        }
+
+        $selected = $decoded;
+        if ($node !== '') {
+            if (isset($decoded['windows'][$node]) && is_array($decoded['windows'][$node])) $selected = $decoded['windows'][$node];
+            elseif (isset($decoded['nodes'][$node]) && is_array($decoded['nodes'][$node])) $selected = $decoded['nodes'][$node];
+            elseif (isset($decoded[$node]) && is_array($decoded[$node]))                  $selected = $decoded[$node];
+        }
+
+        // Merge header variables ("vars" / "const")
+        if (is_array($decoded['vars'] ?? null))  $this->vars = array_merge($this->vars, $decoded['vars']);
+        if (is_array($selected['vars'] ?? null)) $this->vars = array_merge($this->vars, $selected['vars']);
+
+        $rawProcs = is_array($selected['procs'] ?? null)
+            ? $selected['procs']
+            : (is_array($selected['events'] ?? null) ? $selected['events'] : $selected);
+
+        foreach ($rawProcs as $key => $steps) {
+            $k = strtolower(trim((string)$key));
+            if (in_array($k, ['', 'window', 'controls', 'default_node', 'vars', 'include', 'headers'], true)) {
+                continue;
+            }
+            if (is_array($steps)) {
+                $normalized = (isset($steps['cmd']) || isset($steps['call']) || isset($steps['action']))
+                    ? [$steps]
+                    : $steps;
+                // Append steps if multiple proc files contribute to the same event/action
+                $this->procMap[$k] = array_merge($this->procMap[$k] ?? [], $normalized);
+            }
+        }
+
+        return true;
+    }
+
+    private function interpolate($val, $win, array $args) {
+        if (is_array($val)) {
+            $out = [];
+            foreach ($val as $k => $v) {
+                $out[$k] = $this->interpolate($v, $win, $args);
+            }
+            return $out;
+        }
+        if (!is_string($val)) return $val;
+
+        if (preg_match('/^\{([a-zA-Z0-9_:-]+)\}$/', $val, $m) === 1) {
+            $tok = $m[1];
+            if (str_starts_with($tok, 'control:')) return $win->getControlValue((int)substr($tok, 8));
+            if (str_starts_with($tok, 'var:'))     return $this->vars[substr($tok, 4)] ?? '';
+            if (array_key_exists($tok, $args))     return $args[$tok];
+        }
+
+        return preg_replace_callback('/\{([a-zA-Z0-9_:-]+)\}/', function (array $m) use ($win, $args): string {
+            $tok = $m[1];
+            if (str_starts_with($tok, 'control:')) return (string)$win->getControlValue((int)substr($tok, 8));
+            if (str_starts_with($tok, 'var:'))     return (string)($this->vars[substr($tok, 4)] ?? '');
+            return array_key_exists($tok, $args) ? (string)$args[$tok] : $m[0];
+        }, $val);
+    }
+
+    public function dispatch(string $key, $win, array $args = []): bool {
+        $k       = strtolower(trim($key));
+        $handled = false;
+        if ($k === '') return false;
+
+        foreach ($this->procMap[$k] ?? [] as $step) {
+            if (!is_array($step)) continue;
+            $handled = true;
+
+            if (isset($step['if_not_empty'])) {
+                if (trim((string)$this->interpolate($step['if_not_empty'], $win, $args)) === '') continue;
+            }
+            if (isset($step['if_not_in']) && is_array($step['if_not_in'])) {
+                $chk  = (string)$this->interpolate($step['value'] ?? '{url}', $win, $args);
+                $list = array_map('strval', $step['if_not_in']);
+                if (in_array($chk, $list, true)) continue;
+            }
+
+            $cmd      = strtolower(trim((string)($step['cmd'] ?? ($step['call'] ?? ($step['action'] ?? '')))));
+            $targetId = (int)($step['target_id'] ?? ($step['id'] ?? 0));
+            $resolved = $this->interpolate($step, $win, $args);
+
+            if ($cmd === 'set_var') {
+                $vName = (string)($resolved['name'] ?? '');
+                if ($vName !== '') $this->vars[$vName] = $resolved['value'] ?? '';
+            } elseif ($cmd === 'set_value') {
+                $win->setControlValue($targetId, $resolved['value'] ?? '');
+            } elseif ($cmd === 'apply_json') {
+                $patch = is_array($resolved['patch'] ?? null) ? $resolved['patch'] : $resolved;
+                unset($patch['cmd'], $patch['call'], $patch['action'], $patch['target_id'], $patch['id']);
+                $win->applyControlJson($targetId, $patch);
+            } elseif ($cmd === 'set_title') {
+                $win->invoke('set_title', ['title' => (string)($resolved['title'] ?? ($resolved['value'] ?? ''))]);
+            } elseif ($cmd === 'close_window' || $cmd === 'close') {
+                $win->invoke('close');
+            } elseif ($cmd === 'alert' || $cmd === 'msgbox') {
+                $ffi = $win->getFfi();
+                if (is_object($ffi)) {
+                    $ffi->alert(
+                        (string)($resolved['text'] ?? ($resolved['value'] ?? '')),
+                        (string)($resolved['title'] ?? 'AVIS'),
+                        (int)($resolved['flags'] ?? 0x40)
+                    );
+                }
+            } elseif ($cmd === 'exec_avis') {
+                $avisPath = $this->resolveSinglePath((string)($resolved['file'] ?? ''), $win->loadedJsonPath, dirname($win->loadedJsonPath));
+                if ($avisPath !== '') {
+                    $fnName = (string)($resolved['fn'] ?? $k);
+                    $mod    = require $avisPath;
+                    if (is_array($mod) && isset($mod[$fnName]) && is_callable($mod[$fnName])) {
+                        ($mod[$fnName])($win, $args, $this->vars);
+                    } elseif (is_object($mod) && method_exists($mod, $fnName)) {
+                        $mod->$fnName($win, $args, $this->vars);
+                    }
+                }
+            } elseif ($cmd !== '') {
+                $resolved['target_id'] = $targetId;
+                $win->invoke($cmd, $resolved);
+            }
+        }
+
+        // Also invoke any loaded .avis code block handlers registered for this event
+        foreach ($this->avisHandlers[$k] ?? [] as $fn) {
+            $fn($win, $args, $this->vars);
+            $handled = true;
+        }
+        foreach ($this->avisHandlers['__objects'] ?? [] as $obj) {
+            if (method_exists($obj, $k)) {
+                $obj->$k($win, $args, $this->vars);
+                $handled = true;
+            }
+        }
+
+        return $handled;
+    }
+}
+return new AvisCmnWinProc();

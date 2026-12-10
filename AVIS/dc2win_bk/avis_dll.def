@@ -1,0 +1,7 @@
+LIBRARY avis
+EXPORTS
+    AvisInit
+    AvisRunFileW
+    AvisRunLineA
+    AvisShutdown
+    AvisRunDllW

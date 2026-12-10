@@ -1,0 +1,20 @@
+@avis
+    header "ext\windows_hdr.dll"
+    import "kernel32.dll"
+    import "user32.dll"
+    import "ext\avis_root.dll"
+    import "ext\avis_tracker.dll"
+    import "ext\avis_msvc.dll"
+@end
+
+vsPath = GlobalAlloc(0x0040, 1024)
+clVer  = GlobalAlloc(0x0040, 512)
+outLog = GlobalAlloc(0x0040, 65536)
+
+AvisMsvc_Init()
+AvisMsvc_GetInfoW(vsPath, 512, clVer, 256)
+MessageBoxW(NULL, clVer, vsPath, 0x40)
+
+GlobalFree(outLog)
+GlobalFree(clVer)
+GlobalFree(vsPath)

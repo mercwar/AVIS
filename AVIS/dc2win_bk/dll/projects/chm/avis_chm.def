@@ -1,0 +1,9 @@
+LIBRARY avis_chm
+EXPORTS
+    AvisChm_IsReady
+    AvisChm_CompileHhpW
+    AvisChm_CreateW
+    AvisChm_AddTopicW
+    AvisChm_AddStreamW
+    AvisChm_AddFileW
+    AvisChm_Commit

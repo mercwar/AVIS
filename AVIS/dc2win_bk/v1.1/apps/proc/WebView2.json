@@ -1,0 +1,57 @@
+{
+  "default_node": "main",
+  "vars": {
+    "v11_root": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1",
+    "src_dir": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\dll\\projects\\cobj",
+    "out_dir": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\ext"
+  },
+  "windows": {
+    "main": {
+      "procs": {
+        "on_load": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "on_load" }
+        ],
+        "ide_workspace_changed": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "workspace_changed" }
+        ],
+        "ide_reload_files": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "refresh_files" }
+        ],
+        "file_selected": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "open_selected" }
+        ],
+        "ide_context_action": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "context_action" }
+        ],
+        "ide_save": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "save_file" }
+        ],
+        "ide_build": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "build_project" }
+        ],
+        "ide_run": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "run_target" }
+        ],
+        "ide_format_json": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "format_json" }
+        ],
+        "ide_open_xml": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "open_solution_xml" }
+        ],
+        "ide_exec_terminal": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "run_terminal_cmd" }
+        ],
+        "ide_fetch_url": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "fetch_ws2" }
+        ],
+        "ide_toggle_docs": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "toggle_docs" }
+        ],
+        "close_window": [
+          { "cmd": "exec_avis", "file": "mod\\msvc_ide_ops.avis", "fn": "on_close" },
+          { "cmd": "close_window" }
+        ]
+      }
+    }
+  }
+}

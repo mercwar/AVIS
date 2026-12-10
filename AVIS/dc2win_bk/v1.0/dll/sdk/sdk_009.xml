@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AvisDllReference module="9" totalModules="12">
+  <Library>
+    <Name>avis_dos.dll</Name>
+    <DefFile>ext\avis_dos.def</DefFile>
+    <HeaderFile>projects\dos\avis_dos.h</HeaderFile>
+    <Role>Native Windows Registry reader/writer, HKCU file-association and URI-protocol registrar, silent DOS command and batch runner, environment manager, and standalone C-to-EXE script compiler.</Role>
+    <Dependencies>
+      <Dependency>ext\windows_hdr.dll</Dependency>
+      <Dependency>ext\avis_root.dll</Dependency>
+      <Dependency>ext\avis_tracker.dll</Dependency>
+      <Dependency>ext\avis_fio.dll</Dependency>
+    </Dependencies>
+    <Constants>
+      <Constant name="AVIS_HKEY_CLASSES_ROOT" value="0x80000000">HKEY_CLASSES_ROOT hive handle.</Constant>
+      <Constant name="AVIS_HKEY_CURRENT_USER" value="0x80000001">HKEY_CURRENT_USER hive handle (recommended for UAC-free user registrations).</Constant>
+      <Constant name="AVIS_HKEY_LOCAL_MACHINE" value="0x80000002">HKEY_LOCAL_MACHINE hive handle (requires administrator elevation).</Constant>
+    </Constants>
+    <TrackerIntegration>
+      <Namespace name="FG_NS_REG" value="3">Tracks open HKEY handles during write operations and removes them upon RegCloseKey.</Namespace>
+    </TrackerIntegration>
+  </Library>
+
+  <Exports>
+    <Function name="AvisDos_RegWriteStrW" callingConvention="__stdcall">
+      <Signature>int AvisDos_RegWriteStrW(uint64_t hRootKey, const AVIS_WCHAR* wSubKey, const AVIS_WCHAR* wValueName, const AVIS_WCHAR* wData)</Signature>
+      <Description>Creates or opens wSubKey under hRootKey and writes a REG_SZ string value (pass L"" for the key's default value).</Description>
+      <Parameters>
+        <Param name="hRootKey" type="uint64_t" direction="in">Registry root hive constant (e.g., 0x80000001 for HKCU).</Param>
+        <Param name="wSubKey" type="const AVIS_WCHAR*" direction="in">Registry subkey path.</Param>
+        <Param name="wValueName" type="const AVIS_WCHAR*" direction="in">Value name, or empty string L"" for (Default).</Param>
+        <Param name="wData" type="const AVIS_WCHAR*" direction="in">Wide string value to store.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisDos_RegWriteDwordW" callingConvention="__stdcall">
+      <Signature>int AvisDos_RegWriteDwordW(uint64_t hRootKey, const AVIS_WCHAR* wSubKey, const AVIS_WCHAR* wValueName, uint32_t dwData)</Signature>
+      <Description>Creates or opens wSubKey under hRootKey and writes a 32-bit REG_DWORD integer value.</Description>
+      <Parameters>
+        <Param name="hRootKey" type="uint64_t" direction="in">Registry root hive constant.</Param>
+        <Param name="wSubKey" type="const AVIS_WCHAR*" direction="in">Registry subkey path.</Param>
+        <Param name="wValueName" type="const AVIS_WCHAR*" direction="in">Value name.</Param>
+        <Param name="dwData" type="uint32_t" direction="in">32-bit unsigned integer value.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisDos_RegReadStrW" callingConvention="__stdcall">
+      <Signature>int AvisDos_RegReadStrW(uint64_t hRootKey, const AVIS_WCHAR* wSubKey, const AVIS_WCHAR* wValueName, AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Reads a REG_SZ string value from wSubKey into outBuf.</Description>
+      <Parameters>
+        <Param name="hRootKey" type="uint64_t" direction="in">Registry root hive constant.</Param>
+        <Param name="wSubKey" type="const AVIS_WCHAR*" direction="in">Registry subkey path.</Param>
+        <Param name="wValueName" type="const AVIS_WCHAR*" direction="in">Value name, or empty string L"" for (Default).</Param>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving the wide string data.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length read into outBuf, or 0 if not found.</Returns>
+    </Function>
+
+    <Function name="AvisDos_RegDeleteKeyW" callingConvention="__stdcall">
+      <Signature>int AvisDos_RegDeleteKeyW(uint64_t hRootKey, const AVIS_WCHAR* wSubKey)</Signature>
+      <Description>Recursively deletes wSubKey and all of its subkeys and values via RegDeleteTreeW.</Description>
+      <Parameters>
+        <Param name="hRootKey" type="uint64_t" direction="in">Registry root hive constant.</Param>
+        <Param name="wSubKey" type="const AVIS_WCHAR*" direction="in">Registry subkey path to remove.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisDos_RegisterFileAssocW" callingConvention="__stdcall">
+      <Signature>int AvisDos_RegisterFileAssocW(const AVIS_WCHAR* wExt, const AVIS_WCHAR* wProgId, const AVIS_WCHAR* wDescription, const AVIS_WCHAR* wExePath, const AVIS_WCHAR* wIconPath)</Signature>
+      <Description>Registers a user-level file extension association under HKCU\Software\Classes (no UAC elevation required) with optional DefaultIcon and shell\open\command.</Description>
+      <Parameters>
+        <Param name="wExt" type="const AVIS_WCHAR*" direction="in">File extension with or without leading dot (e.g., L".avis").</Param>
+        <Param name="wProgId" type="const AVIS_WCHAR*" direction="in">Programmatic identifier (e.g., L"Mercwar.AvisScript").</Param>
+        <Param name="wDescription" type="const AVIS_WCHAR*" direction="in">Friendly file type description displayed in Explorer.</Param>
+        <Param name="wExePath" type="const AVIS_WCHAR*" direction="in">Full path to the executable launched when double-clicking the file.</Param>
+        <Param name="wIconPath" type="const AVIS_WCHAR*" direction="in">Optional path to .ico or .exe,index icon resource (pass NULL or 0 to omit).</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisDos_RegisterUriProtocolW" callingConvention="__stdcall">
+      <Signature>int AvisDos_RegisterUriProtocolW(const AVIS_WCHAR* wScheme, const AVIS_WCHAR* wDescription, const AVIS_WCHAR* wExePath)</Signature>
+      <Description>Registers a custom Windows URI protocol handler (e.g., avis://) under HKCU\Software\Classes without requiring administrator privileges.</Description>
+      <Parameters>
+        <Param name="wScheme" type="const AVIS_WCHAR*" direction="in">URI scheme name without colon (e.g., L"avis").</Param>
+        <Param name="wDescription" type="const AVIS_WCHAR*" direction="in">Protocol display description.</Param>
+        <Param name="wExePath" type="const AVIS_WCHAR*" direction="in">Full path to the handler executable.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisDos_RegisterStartupAppW" callingConvention="__stdcall">
+      <Signature>int AvisDos_RegisterStartupAppW(const AVIS_WCHAR* wAppName, const AVIS_WCHAR* wCmdLine, int enable)</Signature>
+      <Description>Adds or removes a Windows login startup entry under HKCU\Software\Microsoft\Windows\CurrentVersion\Run.</Description>
+      <Parameters>
+        <Param name="wAppName" type="const AVIS_WCHAR*" direction="in">Registry value name identifying the startup entry.</Param>
+        <Param name="wCmdLine" type="const AVIS_WCHAR*" direction="in">Command line to execute on user sign-in (ignored when enable is 0).</Param>
+        <Param name="enable" type="int" direction="in">1 to register startup entry; 0 to remove it.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisDos_ExecCmdW" callingConvention="__stdcall">
+      <Signature>int AvisDos_ExecCmdW(const AVIS_WCHAR* wDosCmd, AVIS_WCHAR* outCaptureBuf, int maxChars)</Signature>
+      <Description>Executes a single DOS command silently via cmd.exe /c without flashing a console window and captures stdout/stderr into outCaptureBuf.</Description>
+      <Parameters>
+        <Param name="wDosCmd" type="const AVIS_WCHAR*" direction="in">DOS command string to execute.</Param>
+        <Param name="outCaptureBuf" type="AVIS_WCHAR*" direction="out">Optional wide buffer receiving captured output (pass NULL or 0 to discard).</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outCaptureBuf.</Param>
+      </Parameters>
+      <Returns type="int">Process exit code, or -1 if execution failed.</Returns>
+    </Function>
+
+    <Function name="AvisDos_ExecBatchFileW" callingConvention="__stdcall">
+      <Signature>int AvisDos_ExecBatchFileW(const AVIS_WCHAR* wBatPath, const AVIS_WCHAR* wArgs, AVIS_WCHAR* outCaptureBuf, int maxChars)</Signature>
+      <Description>Executes a .bat or .cmd script silently with optional command-line arguments and captures its output.</Description>
+      <Parameters>
+        <Param name="wBatPath" type="const AVIS_WCHAR*" direction="in">Path to the batch script.</Param>
+        <Param name="wArgs" type="const AVIS_WCHAR*" direction="in">Optional argument string (pass NULL or 0 if none).</Param>
+        <Param name="outCaptureBuf" type="AVIS_WCHAR*" direction="out">Optional wide buffer receiving captured output.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outCaptureBuf.</Param>
+      </Parameters>
+      <Returns type="int">Batch exit code, or -1 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisDos_SetEnvW" callingConvention="__stdcall">
+      <Signature>int AvisDos_SetEnvW(const AVIS_WCHAR* wVarName, const AVIS_WCHAR* wValue, int persistUser)</Signature>
+      <Description>Sets a process environment variable and optionally persists it under HKCU\Environment for future sessions.</Description>
+      <Parameters>
+        <Param name="wVarName" type="const AVIS_WCHAR*" direction="in">Environment variable name.</Param>
+        <Param name="wValue" type="const AVIS_WCHAR*" direction="in">Value to assign.</Param>
+        <Param name="persistUser" type="int" direction="in">1 to also save in HKCU\Environment; 0 for current process only.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisDos_GetEnvW" callingConvention="__stdcall">
+      <Signature>int AvisDos_GetEnvW(const AVIS_WCHAR* wVarName, AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Retrieves the value of an environment variable into outBuf.</Description>
+      <Parameters>
+        <Param name="wVarName" type="const AVIS_WCHAR*" direction="in">Environment variable name.</Param>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving the variable value.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length retrieved, or 0 if undefined.</Returns>
+    </Function>
+
+    <Function name="AvisDos_CompileScriptToExeW" callingConvention="__stdcall">
+      <Signature>int AvisDos_CompileScriptToExeW(const AVIS_WCHAR* wScriptPath, const AVIS_WCHAR* wOutExePath, const AVIS_WCHAR* wIconPath)</Signature>
+      <Description>Reads a DOS/Registry command script, emits a standalone WinMain C program that executes each line silently via CreateProcessA, and compiles it to wOutExePath using MSVC x64.</Description>
+      <Parameters>
+        <Param name="wScriptPath" type="const AVIS_WCHAR*" direction="in">Path to the input script containing DOS or reg.exe commands.</Param>
+        <Param name="wOutExePath" type="const AVIS_WCHAR*" direction="in">Output path for the compiled standalone .exe.</Param>
+        <Param name="wIconPath" type="const AVIS_WCHAR*" direction="in">Reserved optional icon path (pass 0 or NULL).</Param>
+      </Parameters>
+      <Returns type="int">1 if wOutExePath was compiled and exists on disk; 0 on failure.</Returns>
+    </Function>
+  </Exports>
+
+  <AvisScriptExample>
+    <Description>Complete .avis script registering .avis file associations, a custom avis:// URI protocol, running a silent DOS command, and compiling a standalone .exe installer.</Description>
+    <Code><![CDATA[
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_root.dll"
+load_dll "ext\avis_tracker.dll"
+load_dll "ext\avis_fio.dll"
+load_dll "ext\avis_dos.dll"
+
+// 1. Register .avis file extension and avis:// URI protocol under HKCU (no UAC needed)
+AvisDos_RegisterFileAssocW(".avis", "Mercwar.AvisScript", "AVIS Runtime Script", "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\avis.exe", 0)
+AvisDos_RegisterUriProtocolW("avis", "AVIS Protocol Handler", "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\avis.exe")
+
+// 2. Write a custom registry key and persist an environment variable
+AvisDos_RegWriteStrW(0x80000001, "Software\MercwarAI\AVIS", "Version", "1.0.0")
+AvisDos_SetEnvW("AVIS_HOME", "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS", 1)
+
+// 3. Compile a DOS/Registry recipe file into a standalone Windows .exe
+AvisFio_WriteAllWideW("scripts\setup_keys.dos", "reg add HKCU\Software\MercwarAI\Setup /v Installed /t REG_DWORD /d 1 /f")
+AvisDos_CompileScriptToExeW("scripts\setup_keys.dos", "dist\AvisSetup.exe", 0)
+    ]]></Code>
+  </AvisScriptExample>
+</AvisDllReference>

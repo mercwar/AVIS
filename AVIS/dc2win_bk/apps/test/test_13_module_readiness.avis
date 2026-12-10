@@ -1,0 +1,274 @@
+; ============================================================================
+; test_13_module_readiness.avis — AVIS SDK & Custom Module Readiness Benchmark
+; Proves: Flash Linking, Tracker Shared Memory, On-Demand DLLs, FIO, REG, & FFI
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+
+; Load extension modules on demand
+include "ext\avis_fio.dll"
+let hFioMod = _lastDll
+
+include "ext\avis_reg.dll"
+let hRegMod = _lastDll
+
+let APP_TITLE    = "AVIS Test #13 — Module SDK Readiness Certification Suite"
+let CLASS_NAME   = "AvisModuleCert13"
+
+let ID_BTN_RUN   = 1301
+let ID_BTN_PROBE = 1302
+let ID_BTN_CLEAN = 1303
+let ID_EDIT_MOD  = 1304
+let ID_LIST_CERT = 1305
+
+let HKCU         = -2147483647
+let CERT_REG_KEY = "Software\Mercwar\AVIS_ModuleCert"
+let CERT_FILE    = "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\test_13_mod_cert.txt"
+
+let hInst        = GetModuleHandleW(0)
+let hListCert    = 0
+let hEditMod     = 0
+let passCount    = 0
+let failCount    = 0
+
+; Shared Tracker Buffers (FG_NS_USER = 0, FG_NS_MODULE = 4)
+_FG_LetEx(0, 1301, 512)
+let pSharedBuf   = _FG_GetEx(0, 1301)
+
+_FG_LetEx(0, 1302, 512)
+let pReadBack    = _FG_GetEx(0, 1302)
+
+_FG_LetEx(0, 1303, 512)
+let pProbeName   = _FG_GetEx(0, 1303)
+
+_FG_LetEx(0, 1304, 512)
+let pFmtLine     = _FG_GetEx(0, 1304)
+
+; ----------------------------------------------------------------------------
+; Helper: Append Line to Certification Console (LB_ADDSTRING = 384)
+; ----------------------------------------------------------------------------
+proc CertLog(text)
+    SendMessageW(hListCert, 384, 0, text)
+endproc
+
+proc RecordPass(stageLabel)
+    let passCount = passCount + 1
+    wsprintfW(pFmtLine, "[PASS] %s", stageLabel)
+    CertLog(pFmtLine)
+endproc
+
+proc RecordFail(stageLabel)
+    let failCount = failCount + 1
+    wsprintfW(pFmtLine, "[FAIL] %s", stageLabel)
+    CertLog(pFmtLine)
+endproc
+
+; ----------------------------------------------------------------------------
+; Helper: Recursive / Iterative Procedure Stress Check
+; ----------------------------------------------------------------------------
+proc ComputeChecksumStep(acc, stepVal)
+    let nextVal = acc + stepVal
+    return nextVal
+endproc
+
+; ----------------------------------------------------------------------------
+; Master 6-Stage Module Certification Suite
+; ----------------------------------------------------------------------------
+proc RunFullModuleCertification(hwnd)
+    ; Clear list (LB_RESETCONTENT = 388)
+    SendMessageW(hListCert, 388, 0, 0)
+    let passCount = 0
+    let failCount = 0
+
+    CertLog("=== STARTING AVIS MODULE ARCHITECTURE CERTIFICATION ===")
+
+    ; STAGE 1: Verify Flashed Core Modules in Process Address Space
+    let hRoot = GetModuleHandleW("avis_root.dll")
+    let hTrk  = GetModuleHandleW("avis_tracker.dll")
+    if hRoot == 0
+        RecordFail("Stage 1A: avis_root.dll not found in process")
+    endif
+    if hRoot != 0
+        RecordPass("Stage 1A: avis_root.dll flashed & resident in memory")
+    endif
+
+    if hTrk == 0
+        RecordFail("Stage 1B: avis_tracker.dll not found in process")
+    endif
+    if hTrk != 0
+        RecordPass("Stage 1B: avis_tracker.dll flashed & resident in memory")
+    endif
+
+    ; STAGE 2: Verify Cross-Namespace Tracker Heap Allocation
+    _FG_LetEx(4, 9901, 64)
+    let pModSlot = _FG_GetEx(4, 9901)
+    if pModSlot == 0
+        RecordFail("Stage 2: Tracker FG_NS_MODULE allocation returned NULL")
+    endif
+    if pModSlot != 0
+        _FG_DelEx(4, 9901)
+        RecordPass("Stage 2: Tracker FG_NS_MODULE allocate/get/delete verified")
+    endif
+
+    ; STAGE 3: Verify On-Demand Module Handles (_lastDll)
+    if hFioMod == 0
+        RecordFail("Stage 3A: ext\\avis_fio.dll failed on-demand include")
+    endif
+    if hFioMod != 0
+        RecordPass("Stage 3A: ext\\avis_fio.dll loaded on demand via include")
+    endif
+
+    if hRegMod == 0
+        RecordFail("Stage 3B: ext\\avis_reg.dll failed on-demand include")
+    endif
+    if hRegMod != 0
+        RecordPass("Stage 3B: ext\\avis_reg.dll loaded on demand via include")
+    endif
+
+    ; STAGE 4: Cross-Module Pipeline (Tracker -> avis_fio.dll -> Disk -> Verify)
+    wsprintfW(pSharedBuf, "AVIS_MOD_CERT_OK_2026")
+    let wOk = AvisFio_WriteAllWideW(CERT_FILE, pSharedBuf)
+    if wOk == 0
+        RecordFail("Stage 4: avis_fio.dll write failed")
+    endif
+    if wOk != 0
+        let rChars = AvisFio_ReadAllWideW(CERT_FILE, pReadBack, 250)
+        let cmpRes = lstrcmpW(pSharedBuf, pReadBack)
+        AvisFio_DeleteFileW(CERT_FILE)
+        if cmpRes == 0
+            RecordPass("Stage 4: Cross-DLL Tracker -> FIO write/read/delete exact match")
+        endif
+        if cmpRes != 0
+            RecordFail("Stage 4: FIO readback mismatch")
+        endif
+    endif
+
+    ; STAGE 5: Registry Module Persistence & Cleanup (avis_reg.dll)
+    let regW = AvisReg_WriteStrW(HKCU, CERT_REG_KEY, "CertStatus", "READY")
+    let regD = AvisReg_WriteDwordW(HKCU, CERT_REG_KEY, "ModuleReady", 1)
+    let regV = AvisReg_ReadDwordW(HKCU, CERT_REG_KEY, "ModuleReady", 0)
+    AvisReg_DeleteKeyW(HKCU, CERT_REG_KEY)
+    if regV == 1
+        RecordPass("Stage 5: avis_reg.dll HKCU write/read/cleanup verified")
+    endif
+    if regV != 1
+        RecordFail("Stage 5: avis_reg.dll verification failed")
+    endif
+
+    ; STAGE 6: 100-Iteration Procedure Return & FFI Stress Loop
+    let iter = 0
+    let sum  = 0
+    while iter < 100
+        let sum  = ComputeChecksumStep(sum, 2)
+        let iter = iter + 1
+    endwhile
+    if sum == 200
+        RecordPass("Stage 6: 100-cycle procedure call & return stack intact (sum=200)")
+    endif
+    if sum != 200
+        RecordFail("Stage 6: Procedure return accumulator mismatch")
+    endif
+
+    ; Final Verdict Summary
+    CertLog("-------------------------------------------------------")
+    wsprintfW(pFmtLine, "CERTIFICATION COMPLETE: %d PASSED  |  %d FAILED", passCount, failCount)
+    CertLog(pFmtLine)
+
+    if failCount == 0
+        CertLog("VERDICT: AVIS ENGINE CERTIFIED READY FOR MODULE EXPANSION!")
+        MessageBoxW(hwnd, "ALL 6 MODULE CERTIFICATION STAGES PASSED!\nAVIS is ready for full custom DLL module development.", APP_TITLE, 64)
+        return 1
+    endif
+
+    MessageBoxW(hwnd, "One or more certification checks failed. Review the console log.", APP_TITLE, 48)
+    return 0
+endproc
+
+; ----------------------------------------------------------------------------
+; Interactive Custom DLL Probe (Tests Loading Any Module DLL by Path)
+; ----------------------------------------------------------------------------
+proc ProbeCustomModuleDll(hwnd)
+    GetWindowTextW(hEditMod, pProbeName, 250)
+    let hMod = LoadLibraryW(pProbeName)
+    if hMod == 0
+        wsprintfW(pFmtLine, "[PROBE] Could not load module: %s", pProbeName)
+        CertLog(pFmtLine)
+        return 0
+    endif
+    wsprintfW(pFmtLine, "[PROBE OK] Loaded module %s (HMODULE=0x%p)", pProbeName, hMod)
+    CertLog(pFmtLine)
+    FreeLibrary(hMod)
+    return 1
+endproc
+
+; ----------------------------------------------------------------------------
+; Main Window Procedure
+; ----------------------------------------------------------------------------
+wndproc ModCertWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let lblStyle  = WS_CHILD | WS_VISIBLE
+        let editStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL
+        let btnStyle  = WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON
+        let listStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | LBS_NOTIFY
+
+        CreateWindowExW(0, "STATIC", "Custom Module DLL Probe Path:", lblStyle, 20, 14, 260, 20, hwnd, 0, hInst, 0)
+        let hEditMod = CreateWindowExW(0, "EDIT", "ext\avis_macro.dll", editStyle, 20, 36, 390, 28, hwnd, ID_EDIT_MOD, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Probe DLL", btnStyle, 420, 35, 160, 30, hwnd, ID_BTN_PROBE, hInst, 0)
+
+        CreateWindowExW(0, "BUTTON", "Run 6-Stage Module Certification", btnStyle, 20, 76, 390, 34, hwnd, ID_BTN_RUN, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Clear Console", btnStyle, 420, 76, 160, 34, hwnd, ID_BTN_CLEAN, hInst, 0)
+
+        let hListCert = CreateWindowExW(0, "LISTBOX", "", listStyle, 20, 122, 560, 250, hwnd, ID_LIST_CERT, hInst, 0)
+
+        CertLog("[READY] Click 'Run 6-Stage Module Certification' or probe any module DLL.")
+        return 0
+    endif
+
+    if uMsg == WM_COMMAND
+        if wParam == ID_BTN_RUN
+            RunFullModuleCertification(hwnd)
+            return 0
+        endif
+        if wParam == ID_BTN_PROBE
+            ProbeCustomModuleDll(hwnd)
+            return 0
+        endif
+        if wParam == ID_BTN_CLEAN
+            SendMessageW(hListCert, 388, 0, 0)
+            return 0
+        endif
+    endif
+
+    if uMsg == WM_DESTROY
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = ModCertWndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = CLASS_NAME
+
+RegisterClassExW(&wc)
+
+let winStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE
+let hMain    = CreateWindowExW(0, CLASS_NAME, APP_TITLE, winStyle, CW_USEDEFAULT, CW_USEDEFAULT, 615, 430, 0, 0, hInst, 0)
+
+ShowWindow(hMain, SW_SHOW)
+UpdateWindow(hMain)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

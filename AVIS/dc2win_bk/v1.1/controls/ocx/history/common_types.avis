@@ -1,0 +1,135 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\ocx\common_types.avis
+class AvisOcxCommonTypes {
+    public function resolveCreateParams(array $spec): array {
+        $type = strtolower(trim((string)($spec['type'] ?? 'button')));
+
+        $style   = 0x40000000;
+        $exStyle = 0;
+        if (($spec['visible'] ?? true) !== false) $style |= 0x10000000;
+        if (($spec['enabled'] ?? true) === false) $style |= 0x08000000;
+        if (($spec['group'] ?? false) === true)   $style |= 0x00020000;
+
+        $w = (int)($spec['w'] ?? 120);
+        $h = (int)($spec['h'] ?? 32);
+
+        $btnAliases = ['push', 'defpush', 'checkbox', 'autocheckbox', 'radio', 'autoradio', '3state', 'auto3state', 'groupbox'];
+        if (in_array($type, $btnAliases, true)) {
+            $spec['button_type'] = $type;
+            $type = 'button';
+        }
+
+        if ($type === 'button') {
+            if (($spec['tabstop'] ?? true) !== false) $style |= 0x00010000;
+            $style |= 0x00004000;
+
+            $bType = strtolower((string)($spec['button_type'] ?? 'push'));
+            if (!empty($spec['default']) && $bType === 'push') $bType = 'defpush';
+
+            $bsMap = [
+                'push' => 0x0, 'defpush' => 0x1, 'checkbox' => 0x2, 'autocheckbox' => 0x3,
+                'radio' => 0x4, '3state' => 0x5, 'auto3state' => 0x6, 'groupbox' => 0x7,
+                'autoradio' => 0x9, 'ownerdraw' => 0xB,
+            ];
+            $style |= ($bsMap[$bType] ?? 0x0);
+
+            $ah = strtolower((string)($spec['align_h'] ?? 'center'));
+            $style |= ($ah === 'left') ? 0x0100 : (($ah === 'right') ? 0x0200 : 0x0300);
+
+            $av = strtolower((string)($spec['align_v'] ?? 'center'));
+            $style |= ($av === 'top') ? 0x0400 : (($av === 'bottom') ? 0x0800 : 0x0C00);
+
+            if (!empty($spec['multiline'])) $style |= 0x2000;
+            if (!empty($spec['flat']))      $style |= 0x8000;
+            if (!empty($spec['pushlike']))  $style |= 0x1000;
+
+            return ['type' => 'button', 'class' => 'BUTTON', 'text' => (string)($spec['caption'] ?? ($spec['text'] ?? 'Button')), 'style' => $style, 'ex' => $exStyle, 'w' => $w, 'h' => $h];
+        }
+
+        if ($type === 'edit' || $type === 'textbox') {
+            if (($spec['tabstop'] ?? true) !== false) $style |= 0x00010000;
+            $style |= 0x0080;
+            if (!empty($spec['multiline'])) {
+                $style = ($style & ~0x0080) | 0x0004 | 0x0040 | 0x00200000;
+            }
+            if (!empty($spec['password'])) $style |= 0x0020;
+            if (!empty($spec['readonly'])) $style |= 0x0800;
+            if (!empty($spec['number']))   $style |= 0x2000;
+            if (($spec['border'] ?? true) !== false) $exStyle |= 0x00000200;
+
+            return ['type' => 'edit', 'class' => 'EDIT', 'text' => (string)($spec['text'] ?? ($spec['caption'] ?? '')), 'style' => $style, 'ex' => $exStyle, 'w' => $w, 'h' => $h];
+        }
+
+        if ($type === 'label' || $type === 'static') {
+            $style |= 0x00000100;
+            $ah = strtolower((string)($spec['align_h'] ?? 'left'));
+            if ($ah === 'center')     $style |= 0x0001;
+            elseif ($ah === 'right')  $style |= 0x0002;
+            if (!empty($spec['sunken'])) $style |= 0x1000;
+
+            return ['type' => 'label', 'class' => 'STATIC', 'text' => (string)($spec['caption'] ?? ($spec['text'] ?? 'Label')), 'style' => $style, 'ex' => $exStyle, 'w' => $w, 'h' => $h];
+        }
+
+        if ($type === 'combobox' || $type === 'dropdown') {
+            if (($spec['tabstop'] ?? true) !== false) $style |= 0x00010000;
+            $mode  = strtolower((string)($spec['dropdown_style'] ?? 'droplist'));
+            $cbs   = ($mode === 'simple') ? 0x0001 : (($mode === 'dropdown') ? 0x0002 : 0x0003);
+            $style |= 0x00200000 | $cbs;
+            if (!empty($spec['sort'])) $style |= 0x0100;
+            $dropH = (int)($spec['dropdown_height'] ?? max($h, 200));
+
+            return ['type' => 'combobox', 'class' => 'COMBOBOX', 'text' => '', 'style' => $style, 'ex' => $exStyle, 'w' => $w, 'h' => $dropH];
+        }
+
+        if ($type === 'listbox') {
+            if (($spec['tabstop'] ?? true) !== false) $style |= 0x00010000;
+            $style |= 0x00200000 | 0x0001 | 0x0100;
+            if (!empty($spec['multi_select'])) $style |= 0x0008;
+            if (!empty($spec['sort']))         $style |= 0x0002;
+            $exStyle |= 0x00000200;
+
+            return ['type' => 'listbox', 'class' => 'LISTBOX', 'text' => '', 'style' => $style, 'ex' => $exStyle, 'w' => $w, 'h' => $h];
+        }
+
+        if ($type === 'progressbar' || $type === 'progress') {
+            if (!empty($spec['smooth']))   $style |= 0x01;
+            if (!empty($spec['vertical'])) $style |= 0x04;
+            if (!empty($spec['marquee']))  $style |= 0x08;
+
+            return ['type' => 'progressbar', 'class' => 'msctls_progress32', 'text' => '', 'style' => $style, 'ex' => $exStyle, 'w' => $w, 'h' => $h];
+        }
+
+        if ($type === 'trackbar' || $type === 'slider') {
+            if (($spec['tabstop'] ?? true) !== false) $style |= 0x00010000;
+            $style |= 0x0001;
+            if (strtolower((string)($spec['orientation'] ?? 'horizontal')) === 'vertical') $style |= 0x0002;
+
+            return ['type' => 'trackbar', 'class' => 'msctls_trackbar32', 'text' => '', 'style' => $style, 'ex' => $exStyle, 'w' => $w, 'h' => $h];
+        }
+
+        return ['type' => 'button', 'class' => 'BUTTON', 'text' => (string)($spec['caption'] ?? 'Control'), 'style' => $style | 0x00010000, 'ex' => $exStyle, 'w' => $w, 'h' => $h];
+    }
+
+    public function resolveEventName(string $normType, int $notifyCode): string {
+        if ($normType === 'button') {
+            $map = [0 => 'on_click', 1 => 'on_paint', 2 => 'on_hilite', 3 => 'on_unhilite', 4 => 'on_disable', 5 => 'on_double_click', 6 => 'on_focus', 7 => 'on_blur'];
+            return $map[$notifyCode] ?? ('bn_' . $notifyCode);
+        }
+        if ($normType === 'edit') {
+            $map = [0x0100 => 'on_focus', 0x0200 => 'on_blur', 0x0300 => 'on_change', 0x0400 => 'on_update'];
+            return $map[$notifyCode] ?? ('en_' . $notifyCode);
+        }
+        if ($normType === 'label') {
+            return ($notifyCode === 0) ? 'on_click' : (($notifyCode === 1) ? 'on_double_click' : 'stn_' . $notifyCode);
+        }
+        if ($normType === 'combobox') {
+            $map = [1 => 'on_change', 2 => 'on_double_click', 3 => 'on_focus', 4 => 'on_blur', 7 => 'on_dropdown', 8 => 'on_closeup'];
+            return $map[$notifyCode] ?? ('cbn_' . $notifyCode);
+        }
+        if ($normType === 'listbox') {
+            $map = [1 => 'on_change', 2 => 'on_double_click', 4 => 'on_focus', 5 => 'on_blur'];
+            return $map[$notifyCode] ?? ('lbn_' . $notifyCode);
+        }
+        return 'on_change';
+    }
+}

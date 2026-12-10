@@ -1,0 +1,65 @@
+; ============================================================================
+; avis_v2/mods/v2_tree.avis — Project Explorer TreeView & File Loader
+; ============================================================================
+
+proc V2Tree_CreateAndPopulate(hwnd)
+    RtlZeroMemory(pV2RootW, 1024)
+    AvisRoot_GetRootDirW(pV2RootW, 500)
+
+    RtlZeroMemory(pV2ScanDirW, 1024)
+    AvisRoot_MakePathW(pV2RootW, V2_SCAN_DIR, pV2ScanDirW, 500)
+
+    let hTree = AvisTree_CreateW(hwnd, IDC_V2_TREE, 0, 0, 250, 500, 1)
+    let hRoot = AvisTree_AddNodeW(hTree, 0, "AVIS Studio v2", ".", 1)
+    AvisTree_PopulateDirW(hTree, hRoot, pV2ScanDirW, "")
+    return hTree
+endproc
+
+proc V2Tree_Refresh(hwnd)
+    let hTree = GetDlgItem(hwnd, IDC_V2_TREE)
+    if hTree == 0
+        return 0
+    endif
+    AvisTree_Clear(hTree)
+    let hRoot = AvisTree_AddNodeW(hTree, 0, "AVIS Studio v2", ".", 1)
+    return AvisTree_PopulateDirW(hTree, hRoot, pV2ScanDirW, "")
+endproc
+
+proc V2Tree_OpenSelected(hwnd)
+    let hTree = GetDlgItem(hwnd, IDC_V2_TREE)
+    if hTree == 0
+        return 0
+    endif
+
+    let hSel = AvisTree_GetSelectedItem(hTree)
+    if hSel == 0
+        return 0
+    endif
+
+    if AvisTree_IsItemFolder(hTree, hSel) == 1
+        return 0
+    endif
+
+    RtlZeroMemory(pV2RelTagW, 512)
+    if AvisTree_GetItemTagW(hTree, hSel, pV2RelTagW, 250) == 0
+        AvisTree_GetItemTextW(hTree, hSel, pV2RelTagW, 250)
+    endif
+
+    if lstrcmpW(pV2RelTagW, "__placeholder__") == 0
+        return 0
+    endif
+
+    RtlZeroMemory(pV2OpenPathW, 1024)
+    AvisRoot_MakePathW(pV2ScanDirW, pV2RelTagW, pV2OpenPathW, 500)
+    return V2Editor_LoadFile(hwnd, pV2OpenPathW)
+endproc
+
+proc V2Tree_CreateNewCFile(hwnd)
+    RtlZeroMemory(pV2OpenPathW, 1024)
+    AvisRoot_MakePathW(pV2ScanDirW, "workspace\\new_form.c", pV2OpenPathW, 500)
+    if AvisFio_FileExistsW(pV2OpenPathW) == 0
+        AvisFio_WriteAllUtf8W(pV2OpenPathW, "#include <windows.h>\r\n\r\nint WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {\r\n    MessageBoxW(NULL, L\"AVIS Studio v2\", L\"Win32 App\", MB_OK);\r\n    return 0;\r\n}\r\n", 184)
+    endif
+    V2Tree_Refresh(hwnd)
+    return V2Editor_LoadFile(hwnd, pV2OpenPathW)
+endproc

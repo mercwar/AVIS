@@ -1,0 +1,148 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\avis\MsvcDllStudio\controls\scintilla\studio_scintilla.avis
+return new class {
+    private $env;
+    private $win;
+    private $bin;
+    public string $activeFile = '';
+
+    public function bind($env, $win, $bin): self {
+        $this->env = $env;
+        $this->win = $win;
+        $this->bin = $bin;
+        return $this;
+    }
+
+    public function create(bool $forceRebuild = false): void {
+        if (!$this->env->has('AvisRich_CreateW')) return;
+        $cfg = $this->bin->loadBin($forceRebuild);
+
+        $ed = $cfg['code_editor'] ?? array();
+        $this->win->hCode = (int)$this->env->AvisRich_CreateW(
+            $this->win->hwnd,
+            (int)($ed['id'] ?? 2002),
+            (int)($ed['x'] ?? 296),
+            (int)($ed['y'] ?? 62),
+            (int)($ed['width'] ?? 1094),
+            (int)($ed['height'] ?? 530),
+            $this->env->w((string)($ed['default_lexer'] ?? 'cpp'))
+        );
+        if ($this->win->hCode !== 0) {
+            $this->env->AvisRich_ApplyDarkTheme(
+                $this->win->hCode,
+                (int)($ed['font_size_pt'] ?? 10),
+                (int)($ed['show_line_numbers'] ?? 1)
+            );
+            $welcome = (string)($ed['welcome_text'] ?? '');
+            if ($welcome !== '') {
+                $this->env->AvisRich_SetTextW($this->win->hCode, $this->env->w($welcome));
+            }
+            if (!empty($ed['read_only'])) {
+                $this->env->AvisRich_SetReadOnly($this->win->hCode, 1);
+            }
+        }
+
+        $lg = $cfg['console_log'] ?? array();
+        $this->win->hLog = (int)$this->env->AvisRich_CreateW(
+            $this->win->hwnd,
+            (int)($lg['id'] ?? 2003),
+            (int)($lg['x'] ?? 8),
+            (int)($lg['y'] ?? 628),
+            (int)($lg['width'] ?? 1382),
+            (int)($lg['height'] ?? 222),
+            $this->env->w((string)($lg['default_lexer'] ?? 'props'))
+        );
+        if ($this->win->hLog !== 0) {
+            $this->env->AvisRich_ApplyDarkTheme(
+                $this->win->hLog,
+                (int)($lg['font_size_pt'] ?? 9),
+                (int)($lg['show_line_numbers'] ?? 0)
+            );
+            if (!empty($lg['read_only'])) {
+                $this->env->AvisRich_SetReadOnly($this->win->hLog, 1);
+            }
+        }
+    }
+
+    public function resizeCode(int $x, int $y, int $w, int $h): void {
+        if ($this->win->hCode !== 0 && $this->env->has('AvisRich_Resize')) {
+            $this->env->AvisRich_Resize($this->win->hCode, $x, $y, $w, $h);
+        }
+    }
+
+    public function resizeLog(int $x, int $y, int $w, int $h): void {
+        if ($this->win->hLog !== 0 && $this->env->has('AvisRich_Resize')) {
+            $this->env->AvisRich_Resize($this->win->hLog, $x, $y, $w, $h);
+        }
+    }
+
+    public function log(string $msg): void {
+        if ($this->win->hLog === 0 || !$this->env->has('AvisRich_AppendTextW')) return;
+        $lgCfg = $this->bin->config['console_log'] ?? array();
+        $fmt   = (string)($lgCfg['timestamp_format'] ?? 'H:i:s');
+        $line  = '[' . date($fmt) . "] {$msg}\r\n";
+
+        $this->env->AvisRich_SetReadOnly($this->win->hLog, 0);
+        $this->env->AvisRich_AppendTextW($this->win->hLog, $this->env->w($line));
+        if (!empty($lgCfg['read_only'])) {
+            $this->env->AvisRich_SetReadOnly($this->win->hLog, 1);
+        }
+    }
+
+    public function openFile(string $path): void {
+        if (!file_exists($path) || is_dir($path) || $this->win->hCode === 0) return;
+
+        $cfg     = $this->bin->config;
+        $edCfg   = $cfg['code_editor'] ?? array();
+        $lexMap  = $cfg['lexers'] ?? array();
+        $defLex  = (string)($cfg['default_lexer'] ?? 'props');
+        $ext     = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $lexer   = (string)($lexMap[$ext] ?? $defLex);
+
+        $this->env->AvisRich_SetLexerW($this->win->hCode, $this->env->w($lexer));
+        $crlf = str_replace(array("\r\n", "\r", "\n"), "\r\n", (string)file_get_contents($path));
+        $this->env->AvisRich_SetTextW($this->win->hCode, $this->env->w($crlf));
+
+        $this->activeFile = $path;
+        $pathCid   = (int)($edCfg['path_edit_id'] ?? 2005);
+        $headerCid = (int)($edCfg['header_label_id'] ?? 3002);
+        $hdrFmt    = (string)($edCfg['header_format'] ?? 'Scintilla [{lexer}] — {filename}');
+        $hdrText   = str_replace(array('{lexer}', '{filename}', '{path}'), array($lexer, basename($path), $path), $hdrFmt);
+
+        $this->win->setText($pathCid, $path);
+        $this->win->setText($headerCid, $hdrText);
+    }
+
+    public function saveActive(): string {
+        $edCfg   = $this->bin->config['code_editor'] ?? array();
+        $pathCid = (int)($edCfg['path_edit_id'] ?? 2005);
+        $path    = trim($this->win->getText($pathCid));
+        if ($path === '') $path = $this->activeFile;
+        if ($path === '' || $this->win->hCode === 0) return '';
+
+        $maxChars = (int)($edCfg['max_chars'] ?? 262144);
+        $buf      = $this->env->wBuf($maxChars);
+        $this->env->AvisRich_GetTextW($this->win->hCode, $buf, $maxChars);
+        $code = $this->env->u($buf, $maxChars);
+
+        @mkdir(dirname($path), 0777, true);
+        file_put_contents($path, $code);
+        $this->activeFile = $path;
+        $this->log("[SAVED] {$path}");
+        return $path;
+    }
+
+    public function openSibling(string $ext): void {
+        $edCfg   = $this->bin->config['code_editor'] ?? array();
+        $pathCid = (int)($edCfg['path_edit_id'] ?? 2005);
+        $ds      = DIRECTORY_SEPARATOR;
+        $cur     = trim($this->win->getText($pathCid));
+        if ($cur === '') return;
+
+        $cand = dirname($cur) . $ds . pathinfo($cur, PATHINFO_FILENAME) . ".{$ext}";
+        if (file_exists($cand)) {
+            $this->openFile($cand);
+        }
+    }
+};
+

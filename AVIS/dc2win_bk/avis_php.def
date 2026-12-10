@@ -1,0 +1,37 @@
+LIBRARY avis_php
+EXPORTS
+    AvisPhp_IsReady                 @1
+    AvisPhp_SetPhpExeW              @2
+    AvisPhp_InitAppW                @3
+    AvisPhp_ShutdownApp             @4
+    AvisPhp_SetIniFileW             @5
+    AvisPhp_SetSessionFileW         @6
+    AvisPhp_RunFileW                @7
+    AvisPhp_EvalW                   @8
+    AvisPhp_CommandW                @9
+    AvisPhp_StreamClear             @10
+    AvisPhp_StreamReadW             @11
+    AvisPhp_StreamFlushToFileW      @12
+    AvisPhp_StreamPushToHwnd        @13
+    AvisPhp_SetCData                @14
+    AvisPhp_GetCData                @15
+    AvisPhp_RunDoubleClickW         @16
+    AvisPHPRunDllW                  @17
+    AvisPhp_RunDoubleClickWW        @18
+    AvisPHPRunDllWW                 @19
+    AvisPhpBridge_Open              @20
+    AvisPhpBridge_Close             @21
+    AvisPhpBridge_GetBlockPtr       @22
+    AvisPhpBridge_SetMainHwnd       @23
+    AvisPhpBridge_GetMainHwnd       @24
+    AvisPhpBridge_BindHwndA         @25
+    AvisPhpBridge_FindHwndById      @26
+    AvisPhpBridge_FindHwndByTagA    @27
+    AvisPhpBridge_WritePayload      @28
+    AvisPhpBridge_ReadPayload       @29
+    AvisPhpBridge_GetLastEventId    @30
+    AvisPhpBridge_GetLastExitCode   @31
+    AvisPhpBridge_PostCommand       @32
+    AvisPhpBridge_SendCopyData      @33
+    AvisPhpBridge_PushTextToControlW @34
+    AvisPhpBridge_DispatchEventW    @35

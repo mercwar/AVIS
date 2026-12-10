@@ -1,0 +1,140 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><title>Module 11 - avis_php.dll</title><style>body{background:#11161d;color:#e6edf3;font-family:Segoe UI,Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5;margin:0;padding:18px}h1{color:#58a6ff;font-size:20px;margin:0 0 6px 0;border-bottom:1px solid #30363d;padding-bottom:8px}h2{color:#79c0ff;font-size:17px;margin:22px 0 8px 0}h3{color:#8b949e;font-size:13px;text-transform:uppercase;margin:16px 0 6px 0}.badge{display:inline-block;background:#1f2937;color:#58a6ff;border:1px solid #388bfd;padding:2px 8px;font-family:Consolas,monospace;font-size:12px;margin-bottom:10px}.box{background:#161b22;border:1px solid #30363d;padding:12px 14px;margin-bottom:14px}.meta{font-family:Consolas,monospace;font-size:12px;color:#c9d1d9;margin:4px 0}.dep{display:inline-block;background:#1f242c;border:1px solid #30363d;color:#3fb950;font-family:Consolas,monospace;font-size:12px;padding:2px 7px;margin:2px 4px 2px 0}table{width:100%;border-collapse:collapse;margin:6px 0 12px 0;font-size:13px}th,td{border:1px solid #30363d;padding:7px 9px;text-align:left;vertical-align:top}th{background:#1f242c;color:#8b949e}.mono{font-family:Consolas,monospace;color:#ffa657}.type{font-family:Consolas,monospace;color:#58a6ff}.fn{background:#161b22;border:1px solid #30363d;padding:12px;margin-bottom:12px}.fn-title{font-family:Consolas,monospace;font-size:15px;font-weight:bold;color:#d2a8ff}.fn-cc{font-family:Consolas,monospace;font-size:11px;color:#8b949e;margin-left:8px}.sig{background:#0d1117;border:1px solid #30363d;color:#58a6ff;font-family:Consolas,monospace;font-size:13px;padding:7px 10px;margin:8px 0}.ret{background:#122117;border-left:3px solid #3fb950;padding:6px 10px;margin-top:8px;font-size:13px}pre{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;font-family:Consolas,monospace;font-size:12px;padding:12px;white-space:pre-wrap}</style></head><body>
+<div class="badge">Module 11 of 12 - sdk_011.xml</div>
+<h1>Module 11 - avis_php.dll</h1>
+<div class="box" id="avis_php_dll">
+  <h2 style="margin-top:0;">avis_php.dll </h2>
+  <p>In-process PHP 8.5 NTS x64 SAPI host, session isolation switcher, cdata:// memory stream wrapper, and output buffer bridge for executing PHP scripts and expressions inside AVIS.</p>
+  <div class="meta"><b>DEF:</b> ext\avis_php.def</div>
+  <div class="meta"><b>Header:</b> projects\php\avis_php.h</div>
+  <h3>Dependencies</h3><div>
+    <span class="dep">ext\windows_hdr.dll</span>
+    <span class="dep">ext\php8.dll</span>
+    <span class="dep">ext\avis_root.dll</span>
+    <span class="dep">ext\avis_tracker.dll</span>
+    <span class="dep">ext\avis_fio.dll</span>
+    <span class="dep">ext\avis_json.dll</span>
+  </div>
+  <h3>Exported Functions</h3>
+<div class="fn" id="AvisPhp_IsReady">
+  <div><span class="fn-title">AvisPhp_IsReady</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisPhp_IsReady(void)</div>
+  <div>Verifies that php8.dll and the embedded AVIS PHP SAPI runtime are initialized and ready to execute scripts.</div>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if the PHP 8.5 SAPI runtime is active; 0 otherwise.</div>
+</div>
+<div class="fn" id="AvisPhp_InitW">
+  <div><span class="fn-title">AvisPhp_InitW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisPhp_InitW(const AVIS_WCHAR* wPhpIniDir)</div>
+  <div>Initializes the embedded PHP 8.5 SAPI engine, registers the cdata:// stream wrapper, and optionally loads php.ini from wPhpIniDir.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wPhpIniDir</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Optional directory containing php.ini (pass NULL or 0 for defaults).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisPhp_Shutdown">
+  <div><span class="fn-title">AvisPhp_Shutdown</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void AvisPhp_Shutdown(void)</div>
+  <div>Flushes active PHP request state, unregisters the cdata:// stream wrapper, and shuts down the embedded PHP SAPI module.</div>
+  <div class="ret"><b>Returns</b> <span class="type">(void)</span>: None.</div>
+</div>
+<div class="fn" id="AvisPhp_EvalW">
+  <div><span class="fn-title">AvisPhp_EvalW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisPhp_EvalW(const AVIS_WCHAR* wPhpCode, AVIS_WCHAR* outCaptureBuf, int maxChars)</div>
+  <div>Executes inline PHP code (without &lt;?php ?&gt; tags) inside a fresh PHP request cycle and captures all stdout/echo output into outCaptureBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wPhpCode</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wide-character PHP source statements to evaluate.</td></tr>
+    <tr><td class="mono">outCaptureBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving captured PHP echo/print output.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outCaptureBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length written to outCaptureBuf, or -1 if a PHP parse/fatal error occurred.</div>
+</div>
+<div class="fn" id="AvisPhp_ExecFileW">
+  <div><span class="fn-title">AvisPhp_ExecFileW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisPhp_ExecFileW(const AVIS_WCHAR* wScriptPath, const AVIS_WCHAR* wQueryString, AVIS_WCHAR* outCaptureBuf, int maxChars)</div>
+  <div>Executes a .php file on disk with an optional simulated QUERY_STRING ($_GET) and captures the rendered output into outCaptureBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wScriptPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Path to the .php script file.</td></tr>
+    <tr><td class="mono">wQueryString</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Optional URL query parameters (e.g., L&quot;format=xml&amp;mode=sync&quot;, or NULL/0).</td></tr>
+    <tr><td class="mono">outCaptureBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving captured output.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outCaptureBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length written to outCaptureBuf, or -1 on execution failure.</div>
+</div>
+<div class="fn" id="AvisPhp_ExecToFileW">
+  <div><span class="fn-title">AvisPhp_ExecToFileW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisPhp_ExecToFileW(const AVIS_WCHAR* wScriptPath, const AVIS_WCHAR* wQueryString, const AVIS_WCHAR* wOutFilePath)</div>
+  <div>Executes a .php script file and writes its captured UTF-8 output directly to wOutFilePath via avis_fio.dll.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wScriptPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Path to the source .php script.</td></tr>
+    <tr><td class="mono">wQueryString</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Optional QUERY_STRING parameters (or NULL/0).</td></tr>
+    <tr><td class="mono">wOutFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Destination output file path.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisPhp_SwitchSessionW">
+  <div><span class="fn-title">AvisPhp_SwitchSessionW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisPhp_SwitchSessionW(const AVIS_WCHAR* wSessionId)</div>
+  <div>Switches the active PHP session context and superglobal state bucket to wSessionId so multiple AVIS workflows can maintain isolated PHP sessions.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wSessionId</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Session identifier string.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisPhp_SetCDataW">
+  <div><span class="fn-title">AvisPhp_SetCDataW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisPhp_SetCDataW(const AVIS_WCHAR* wSlotName, const AVIS_WCHAR* wData)</div>
+  <div>Stores wide-character data (converted to UTF-8) into a named cdata:// stream slot accessible inside PHP via file_get_contents(&apos;cdata://wSlotName&apos;).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wSlotName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Virtual stream slot name.</td></tr>
+    <tr><td class="mono">wData</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Payload string to expose to PHP.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisPhp_GetCDataW">
+  <div><span class="fn-title">AvisPhp_GetCDataW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisPhp_GetCDataW(const AVIS_WCHAR* wSlotName, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Reads UTF-8 data written by PHP to cdata://wSlotName back into a wide-character AVIS buffer.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wSlotName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Virtual stream slot name.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Destination wide-character buffer.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length copied to outBuf, or 0 if the slot is empty or missing.</div>
+</div>
+<div class="fn" id="AvisPhp_GetLastErrorW">
+  <div><span class="fn-title">AvisPhp_GetLastErrorW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisPhp_GetLastErrorW(AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Retrieves the most recent PHP SAPI notice, warning, or fatal error message into outBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Destination wide-character buffer.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length of the error message, or 0 if no error occurred.</div>
+</div>
+</div>
+<div class="box"><h2 style="margin-top:0; color:#3fb950;">.avis Script Example</h2>
+<p>Complete .avis script passing data into PHP via cdata://, executing an inline PHP transformation and a local .php file, and reading the result back.</p>
+<pre>use_header &quot;ext\windows_hdr.dll&quot;
+load_dll &quot;ext\avis_root.dll&quot;
+load_dll &quot;ext\avis_tracker.dll&quot;
+load_dll &quot;ext\avis_fio.dll&quot;
+load_dll &quot;ext\avis_json.dll&quot;
+load_dll &quot;ext\avis_php.dll&quot;
+
+// 1. Initialize in-process PHP 8.5 SAPI runtime
+AvisPhp_InitW(0)
+AvisPhp_SwitchSessionW(&quot;mercwar_session_01&quot;)
+
+// 2. Push input payload into cdata:// stream and transform via inline PHP
+AvisPhp_SetCDataW(&quot;input_json&quot;, &quot;{\&quot;engine\&quot;:\&quot;AVIS\&quot;,\&quot;version\&quot;:1}&quot;)
+outBuf = alloc(8192)
+AvisPhp_EvalW(&quot;$d = json_decode(file_get_contents(&apos;cdata://input_json&apos;), true); $d[&apos;status&apos;] = &apos;READY&apos;; file_put_contents(&apos;cdata://output_json&apos;, json_encode($d)); echo $d[&apos;status&apos;];&quot;, outBuf, 4096)
+
+// 3. Read transformed JSON back from cdata://output_json
+jsonOut = alloc(8192)
+AvisPhp_GetCDataW(&quot;output_json&quot;, jsonOut, 4096)
+
+// 4. Execute a local PHP dashboard script directly to an XML output file
+AvisPhp_ExecToFileW(&quot;C:\MercwarAI\Sentinel\index.php&quot;, &quot;format=xml&quot;, &quot;output\sentinel.xml&quot;)</pre>
+</div>
+</body></html>

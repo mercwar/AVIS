@@ -1,0 +1,129 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><title>Module 1 - avis_root.dll</title><style>body{background:#11161d;color:#e6edf3;font-family:Segoe UI,Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5;margin:0;padding:18px}h1{color:#58a6ff;font-size:20px;margin:0 0 6px 0;border-bottom:1px solid #30363d;padding-bottom:8px}h2{color:#79c0ff;font-size:17px;margin:22px 0 8px 0}h3{color:#8b949e;font-size:13px;text-transform:uppercase;margin:16px 0 6px 0}.badge{display:inline-block;background:#1f2937;color:#58a6ff;border:1px solid #388bfd;padding:2px 8px;font-family:Consolas,monospace;font-size:12px;margin-bottom:10px}.box{background:#161b22;border:1px solid #30363d;padding:12px 14px;margin-bottom:14px}.meta{font-family:Consolas,monospace;font-size:12px;color:#c9d1d9;margin:4px 0}.dep{display:inline-block;background:#1f242c;border:1px solid #30363d;color:#3fb950;font-family:Consolas,monospace;font-size:12px;padding:2px 7px;margin:2px 4px 2px 0}table{width:100%;border-collapse:collapse;margin:6px 0 12px 0;font-size:13px}th,td{border:1px solid #30363d;padding:7px 9px;text-align:left;vertical-align:top}th{background:#1f242c;color:#8b949e}.mono{font-family:Consolas,monospace;color:#ffa657}.type{font-family:Consolas,monospace;color:#58a6ff}.fn{background:#161b22;border:1px solid #30363d;padding:12px;margin-bottom:12px}.fn-title{font-family:Consolas,monospace;font-size:15px;font-weight:bold;color:#d2a8ff}.fn-cc{font-family:Consolas,monospace;font-size:11px;color:#8b949e;margin-left:8px}.sig{background:#0d1117;border:1px solid #30363d;color:#58a6ff;font-family:Consolas,monospace;font-size:13px;padding:7px 10px;margin:8px 0}.ret{background:#122117;border-left:3px solid #3fb950;padding:6px 10px;margin-top:8px;font-size:13px}pre{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;font-family:Consolas,monospace;font-size:12px;padding:12px;white-space:pre-wrap}</style></head><body>
+<div class="badge">Module 1 of 12 - sdk_001.xml</div>
+<h1>Module 1 - avis_root.dll</h1>
+<div class="box" id="avis_root_dll">
+  <h2 style="margin-top:0;">avis_root.dll </h2>
+  <p>Core disk navigation, working directory control, path resolution, folder enumeration, and UTF-8/UTF-16 string conversion.</p>
+  <div class="meta"><b>DEF:</b> ext\avis_root.def</div>
+  <div class="meta"><b>Header:</b> projects\root\avis_root.h</div>
+  <h3>Dependencies</h3><div>
+    <span class="dep">ext\windows_hdr.dll</span>
+  </div>
+  <h3>Exported Functions</h3>
+<div class="fn" id="AvisRoot_GetRootDirW">
+  <div><span class="fn-title">AvisRoot_GetRootDirW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisRoot_GetRootDirW(AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Retrieves the base directory path where avis.exe is located (without a trailing backslash).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the wide-character root directory path.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum number of characters outBuf can hold.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Number of characters written to outBuf, or 0 on failure.</div>
+</div>
+<div class="fn" id="AvisRoot_GetWorkDirW">
+  <div><span class="fn-title">AvisRoot_GetWorkDirW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisRoot_GetWorkDirW(AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Retrieves the current active working directory for the AVIS process.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the current directory path.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Length of the retrieved path in characters, or 0 on failure.</div>
+</div>
+<div class="fn" id="AvisRoot_SetWorkDirW">
+  <div><span class="fn-title">AvisRoot_SetWorkDirW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisRoot_SetWorkDirW(const AVIS_WCHAR* wDir)</div>
+  <div>Changes the current working directory so subsequent relative paths in .avis scripts resolve from wDir.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wDir</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target directory path.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if the directory was changed successfully; 0 otherwise.</div>
+</div>
+<div class="fn" id="AvisRoot_MakePathW">
+  <div><span class="fn-title">AvisRoot_MakePathW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisRoot_MakePathW(const AVIS_WCHAR* wBase, const AVIS_WCHAR* wSub, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Combines a base directory (or current working directory if wBase is NULL/empty) with a relative subpath and normalizes the full path.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wBase</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Base folder path, or NULL/0 to use the current working directory.</td></tr>
+    <tr><td class="mono">wSub</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Relative subfolder or filename to append.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the normalized full path.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length of the resolved path, or 0 on failure.</div>
+</div>
+<div class="fn" id="AvisRoot_EnsureDirW">
+  <div><span class="fn-title">AvisRoot_EnsureDirW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisRoot_EnsureDirW(const AVIS_WCHAR* wDirPath)</div>
+  <div>Recursively creates a directory and any missing parent folders on disk.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wDirPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Full or relative directory path to create.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if the directory exists or was created; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisRoot_DirExistsW">
+  <div><span class="fn-title">AvisRoot_DirExistsW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisRoot_DirExistsW(const AVIS_WCHAR* wDirPath)</div>
+  <div>Checks whether a path exists on disk and is a directory.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wDirPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Directory path to check.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if the directory exists; 0 otherwise.</div>
+</div>
+<div class="fn" id="AvisRoot_ListFolderW">
+  <div><span class="fn-title">AvisRoot_ListFolderW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisRoot_ListFolderW(const AVIS_WCHAR* wDirPath, const AVIS_WCHAR* wPattern, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Enumerates files and subfolders matching wPattern inside wDirPath as a newline-separated list (subfolders end with a trailing backslash).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wDirPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target folder to scan (or NULL/0 for current working directory).</td></tr>
+    <tr><td class="mono">wPattern</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wildcard filter such as &quot;*&quot; or &quot;*.json&quot; (defaults to &quot;*&quot; if NULL/empty).</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the newline-delimited (&quot;\n&quot;) entries.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Total number of matching entries written to outBuf.</div>
+</div>
+<div class="fn" id="AvisRoot_Utf8ToWide">
+  <div><span class="fn-title">AvisRoot_Utf8ToWide</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisRoot_Utf8ToWide(const char* utf8, AVIS_WCHAR* outWide, int maxChars)</div>
+  <div>Converts a UTF-8 byte string into a UTF-16 wide string for Win32 and AVIS wide APIs.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">utf8</td><td class="type">const char*</td><td class="mono">in</td><td>Null-terminated UTF-8 source string.</td></tr>
+    <tr><td class="mono">outWide</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Destination UTF-16 buffer.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum wide character capacity of outWide.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Number of wide characters written (including null terminator), or 0 on error.</div>
+</div>
+<div class="fn" id="AvisRoot_WideToUtf8">
+  <div><span class="fn-title">AvisRoot_WideToUtf8</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisRoot_WideToUtf8(const AVIS_WCHAR* wide, char* outUtf8, int maxBytes)</div>
+  <div>Converts a UTF-16 wide string into a UTF-8 byte string.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wide</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Null-terminated UTF-16 source string.</td></tr>
+    <tr><td class="mono">outUtf8</td><td class="type">char*</td><td class="mono">out</td><td>Destination UTF-8 byte buffer.</td></tr>
+    <tr><td class="mono">maxBytes</td><td class="type">int</td><td class="mono">in</td><td>Maximum byte capacity of outUtf8.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Number of bytes written (including null terminator), or 0 on error.</div>
+</div>
+</div>
+<div class="box"><h2 style="margin-top:0; color:#3fb950;">.avis Script Example</h2>
+<p>Complete .avis script demonstrating directory creation, path building, and folder scanning using avis_root.dll.</p>
+<pre>use_header &quot;ext\windows_hdr.dll&quot;
+load_dll &quot;ext\avis_root.dll&quot;
+
+// Allocate wide string buffers (260 chars = 520 bytes; 8192 chars = 16384 bytes)
+rootDir = alloc(520)
+dataDir = alloc(520)
+listBuf = alloc(16384)
+
+// 1. Resolve AVIS root folder and build a target subdirectory path
+AvisRoot_GetRootDirW(rootDir, 260)
+AvisRoot_MakePathW(rootDir, &quot;datalake\2026\12\05&quot;, dataDir, 260)
+
+// 2. Ensure the directory tree exists and switch active working directory
+AvisRoot_EnsureDirW(dataDir)
+AvisRoot_SetWorkDirW(dataDir)
+
+// 3. List all files and folders inside the root directory
+count = AvisRoot_ListFolderW(rootDir, &quot;*&quot;, listBuf, 8192)</pre>
+</div>
+</body></html>

@@ -1,0 +1,121 @@
+<?php
+// bin/console_runner.avis
+
+return new class {
+    public function runAvis(string $rawArgs, object $win32, array &$state): void {
+        preg_match_all('/"([^"]*)"|\'([^\']*)\'|(\S+)/', $rawArgs, $matches);
+        $tokens = [];
+        foreach ($matches[0] as $idx => $full) {
+            $tokens[] = $matches[1][$idx] !== '' ? $matches[1][$idx]
+                      : ($matches[2][$idx] !== '' ? $matches[2][$idx] : $matches[3][$idx]);
+        }
+
+        if (empty($tokens)) return;
+
+        $scriptName = $tokens[0];
+        $candidates = [
+            $scriptName,
+            (getcwd() ?: '.') . DIRECTORY_SEPARATOR . $scriptName,
+            __DIR__ . DIRECTORY_SEPARATOR . $scriptName,
+        ];
+
+        $resolved = null;
+        foreach ($candidates as $cand) {
+            if (is_file($cand)) {
+                $resolved = realpath($cand) ?: $cand;
+                break;
+            }
+        }
+
+        if ($resolved === null) {
+            $win32->write($win32->style("[ERR] AVIS program not found: {$scriptName}\n", '31'));
+            return;
+        }
+
+        if (realpath(__DIR__ . DIRECTORY_SEPARATOR . 'console.avis') === $resolved) {
+            $win32->write($win32->style("[WARN] console.avis is already running.\n", '33'));
+            return;
+        }
+
+        $tokens[0] = $resolved;
+        $prevArgv  = $_SERVER['argv'] ?? [];
+        $prevArgc  = $_SERVER['argc'] ?? 0;
+
+        $_SERVER['argv'] = $tokens;
+        $_SERVER['argc'] = count($tokens);
+
+        $win32->write($win32->style("[RUN] {$resolved}\n", '1;36'));
+        $start = microtime(true);
+
+        $runner = static function (string $__avisFile, array $argv, int $argc, object $consoleWin32, array &$sessionVars) {
+            return require $__avisFile;
+        };
+
+        // Stream live output directly to Win32 console in 1-byte chunks
+        ob_start(static function (string $chunk) use ($win32): string {
+            if ($chunk !== '') {
+                $win32->write($chunk);
+            }
+            return '';
+        }, 1);
+
+        try {
+            $ret = $runner($resolved, $tokens, count($tokens), $win32, $state['vars']);
+            ob_end_flush();
+
+            $elapsed = number_format((microtime(true) - $start) * 1000, 1);
+            if ($ret !== null && $ret !== 1) {
+                $win32->write($win32->style("[RETURN] ", '36') . var_export($ret, true) . "\n");
+            }
+            $win32->write($win32->style("[DONE] Finished in {$elapsed} ms\n", '32'));
+        } catch (Throwable $e) {
+            if (ob_get_level() > 0) ob_end_clean();
+            $win32->write($win32->style("[AVIS ERROR] {$e->getMessage()} in {$e->getFile()}:{$e->getLine()}\n", '31'));
+        } finally {
+            $_SERVER['argv'] = $prevArgv;
+            $_SERVER['argc'] = $prevArgc;
+        }
+    }
+
+    public function runEval(string $code, object $win32, array &$state): void {
+        $code = trim($code);
+        if ($code === '') return;
+        if (!str_ends_with($code, ';')) {
+            $code = "return ({$code});";
+        }
+        try {
+            ob_start();
+            $vars = &$state['vars'];
+            $result = eval($code);
+            $echoed = ob_get_clean();
+
+            if ($echoed !== '') {
+                $win32->write($echoed . (str_ends_with($echoed, "\n") ? '' : "\n"));
+            }
+            if ($result !== null) {
+                $win32->write($win32->style('=> ', '1;32') . var_export($result, true) . "\n");
+            }
+        } catch (Throwable $e) {
+            if (ob_get_level() > 0) ob_end_clean();
+            $win32->write($win32->style('[EVAL ERROR] ' . $e->getMessage() . "\n", '31'));
+        }
+    }
+
+    public function runShell(string $cmd, object $win32): void {
+        $cmd = trim($cmd);
+        if ($cmd === '') return;
+        $proc = popen($cmd . ' 2>&1', 'r');
+        if (!$proc) {
+            $win32->write($win32->style("[ERR] Failed to spawn command.\n", '31'));
+            return;
+        }
+        while (!feof($proc)) {
+            $chunk = fgets($proc);
+            if ($chunk !== false) {
+                $win32->write($chunk);
+            }
+        }
+        $code = pclose($proc);
+        $win32->write($win32->style("[EXIT CODE: {$code}]\n", $code === 0 ? '32' : '31'));
+    }
+};

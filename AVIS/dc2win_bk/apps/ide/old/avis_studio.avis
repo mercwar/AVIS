@@ -1,0 +1,193 @@
+# avis_studio.avis - Modular AVIS Studio RAD IDE Entry Point (Full MDI + Tabbed Document Window)
+@avis
+    header "ext\windows_hdr.dll"
+    import "kernel32.dll"
+    import "user32.dll"
+    import "gdi32.dll"
+    import "advapi32.dll"
+    import "dwmapi.dll"
+    import "ucrtbase.dll"
+    import "ext\avis_root.dll"
+    import "ext\avis_tracker.dll"
+    import "ext\avis_fio.dll"
+    import "ext\avis_rich.dll"
+    import "ext\avis_tree.dll"
+    import "ext\avis_tab.dll"
+    import "ext\avis_msvc.dll"
+    import "ext\avis_msvcex.dll"
+    import "avis_php.dll"
+@end
+
+include "modules\studio_globals.avis"
+include "modules\studio_menu.avis"
+include "modules\workspace_tabs.avis"
+include "modules\build_debug.avis"
+
+ShowWindow(hwndFrame, SW_SHOW)
+UpdateWindow(hwndFrame)
+# avis_studio.avis - With Live Copy-Pasteable Resize Diagnostic Scratchpad
+@avis
+    header "ext\windows_hdr.dll"
+    import "kernel32.dll"
+    import "user32.dll"
+    import "gdi32.dll"
+    import "advapi32.dll"
+    import "dwmapi.dll"
+    import "ucrtbase.dll"
+    import "ext\avis_root.dll"
+    import "ext\avis_tracker.dll"
+    import "ext\avis_fio.dll"
+    import "ext\avis_rich.dll"
+    import "ext\avis_tree.dll"
+    import "ext\avis_tab.dll"
+    import "ext\avis_msvc.dll"
+    import "ext\avis_msvcex.dll"
+    import "avis_php.dll"
+@end
+
+include "modules\studio_globals.avis"
+include "modules\studio_menu.avis"
+include "modules\workspace_tabs.avis"
+include "modules\build_debug.avis"
+
+# Diagnostic Scratchpad Window (standard copy-pasteable EDIT control so Ctrl+A / Ctrl+C works immediately)
+# 0x50B00844 = WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_READONLY
+hDiagWin = CreateWindowExW(0, "EDIT", "", 0x50B00844, 280, 120, 620, 320, hwndFrame, 9999, hInst, NULL)
+SendMessageW(hDiagWin, 0x0030, hUiFont, 1)
+BringWindowToTop(hDiagWin)
+
+diagBuf    = GlobalAlloc(0x0040, 32768)
+diagLine   = GlobalAlloc(0x0040, 1024)
+mdiRectBuf = GlobalAlloc(0x0040, 32)
+tabRectBuf = GlobalAlloc(0x0040, 32)
+
+wsprintfW(diagBuf, "=== AVIS RESIZE DIAGNOSTIC LOG ===\r\nhwndFrame=%p | hwndMdiClient=%p | hwndCodeDocMdi=%p | hTabs=%p\r\n", hwndFrame, hwndMdiClient, hwndCodeDocMdi, hTabs)
+SetWindowTextW(hDiagWin, diagBuf)
+
+ShowWindow(hwndFrame, SW_SHOW)
+UpdateWindow(hwndFrame)
+
+diagStep = 0
+
+struct MSG msg
+while GetMessageW(&msg, NULL, 0, 0) > 0
+    handled = TranslateMDISysAccel(hwndMdiClient, &msg)
+    if handled == 0
+        TranslateMessage(&msg)
+        DispatchMessageW(&msg)
+    end
+
+    GetClientRect(hwndFrame, rectBuf)
+    cw = peek_u32(rectBuf, 8)
+    ch = peek_u32(rectBuf, 12)
+    needSz = 0
+    if cw != lastW
+        needSz = 1
+    end
+    if ch != lastH
+        needSz = 1
+    end
+
+    if needSz == 1
+        lastW = cw
+        lastH = ch
+        if cw > 600
+            if ch > 320
+                statusH = 24
+                botH    = 180
+                expW    = 270
+                propW   = 250
+                midX    = 274
+                sideAll = 528
+
+                dockH   = ch - statusH
+                treeH   = dockH - 30
+                propX   = cw - propW
+                propInW = propW - 8
+                midW    = cw - sideAll
+                midH    = dockH - botH
+                botInW  = midW - 8
+                botInH  = botH - 30
+                statusY = ch - statusH
+
+                MoveWindow(hDockExp, 0, 0, expW, 24, 1)
+                MoveWindow(hTree, 4, 26, 262, treeH, 1)
+                MoveWindow(hwndMdiClient, midX, 0, midW, midH, 1)
+
+                if hwndCodeDocMdi != 0
+                    MoveWindow(hwndCodeDocMdi, 0, 0, midW, midH, 1)
+
+                    # Compute inner client size directly from midW / midH (minus MDI border & titlebar)
+                    tabW = midW - 20
+                    edH  = midH - 76
+                    if tabW < 100
+                        tabW = 100
+                    end
+                    if edH < 80
+                        edH = 80
+                    end
+
+                    MoveWindow(hTabs, 2, 2, tabW, 32, 1)
+                    InvalidateRect(hTabs, NULL, 1)
+
+                    tCount = AvisTab_GetCount(hTabs)
+                    ti = 0
+                    while ti < tCount
+                        hEdLoop = AvisTab_GetTabEditor(hTabs, ti)
+                        if hEdLoop != 0
+                            MoveWindow(hEdLoop, 2, 36, tabW, edH, 1)
+                            hInnerSci = GetWindow(hEdLoop, 5)
+                            if hInnerSci != 0
+                                MoveWindow(hInnerSci, 0, 0, tabW, edH, 1)
+                            end
+                        end
+                        ti = ti + 1
+                    end
+                end
+
+                MoveWindow(hSideOutline, propX, 0, propW, dockH, 1)
+                MoveWindow(hSciProps, 4, 26, propInW, treeH, 1)
+                hInnerProps = GetWindow(hSciProps, 5)
+                if hInnerProps != 0
+                    MoveWindow(hInnerProps, 0, 0, propInW, treeH, 1)
+                end
+
+                MoveWindow(hBottomDock, midX, midH, midW, botH, 1)
+                MoveWindow(hLblBot, 0, 0, midW, 24, 1)
+                MoveWindow(hSciBottom, 4, 26, botInW, botInH, 1)
+                hInnerBot = GetWindow(hSciBottom, 5)
+                if hInnerBot != 0
+                    MoveWindow(hInnerBot, 0, 0, botInW, botInH, 1)
+                end
+
+                MoveWindow(hStatusBar, 0, statusY, cw, statusH, 1)
+            end
+        end
+    end
+end
+
+
+AvisTab_ClearAll(hTabs)
+AvisMsvcEx_StopTarget()
+ShutdownTrackerEngine()
+AvisPhp_ShutdownApp()
+DeleteObject(hBrBgDark)
+DeleteObject(hBrSideDark)
+DeleteObject(hUiFont)
+GlobalFree(ccsBuf)
+GlobalFree(docRectBuf)
+GlobalFree(diagBuf)
+GlobalFree(diagLine)
+GlobalFree(mdiRectBuf)
+GlobalFree(tabRectBuf)
+
+
+AvisTab_ClearAll(hTabs)
+AvisMsvcEx_StopTarget()
+ShutdownTrackerEngine()
+AvisPhp_ShutdownApp()
+DeleteObject(hBrBgDark)
+DeleteObject(hBrSideDark)
+DeleteObject(hUiFont)
+GlobalFree(ccsBuf)
+GlobalFree(docRectBuf)

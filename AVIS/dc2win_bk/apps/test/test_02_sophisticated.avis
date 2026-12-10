@@ -1,0 +1,111 @@
+; ============================================================================
+; test_02_sophisticated.avis — Timer + Multi-Control + GDI/Text + On-Demand PHP
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "gdi32.dll"
+
+; Load avis_php.dll on demand from script (not flashed at boot)
+include "avis_php.dll" "avis_php.def"
+
+let APP_TITLE  = "AVIS Test #2 — Live Timer, Controls & On-Demand PHP"
+let CLASS_NAME = "AvisSophisticatedTest02"
+let ID_EDIT    = 2001
+let ID_BTN_PHP = 2002
+let ID_BTN_RST = 2003
+let TIMER_ID   = 1
+
+let hInst      = GetModuleHandleW(0)
+let hEditBox   = 0
+let tickCount  = 0
+
+; 1. Procedure to update the status box text
+proc UpdateStatus(hwnd, text)
+    SetWindowTextW(hEditBox, text)
+endproc
+
+; 2. Procedure that invokes PHP in-process via avis_php.dll
+proc TriggerPhpAction(hwnd)
+    let msgFlags = MB_OK | MB_ICONINFORMATION
+    ; If AvisPhp_EvalCodeA is exported by avis_php.dll, run inline PHP
+    let phpRes = AvisPhp_EvalCodeA("echo 'PHP executed inside AVIS process!';")
+    UpdateStatus(hwnd, "Triggered avis_php.dll in-process!")
+    MessageBoxW(hwnd, "On-demand PHP call completed inside AVIS!", APP_TITLE, msgFlags)
+endproc
+
+; 3. Main x64 Window Procedure handling WM_CREATE, WM_TIMER, WM_COMMAND, WM_DESTROY
+wndproc AppWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let editStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL
+        let hEditBox  = CreateWindowExW(0, "EDIT", "Timer starting...", editStyle, 20, 20, 440, 32, hwnd, ID_EDIT, hInst, 0)
+
+        let btnStyle  = WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON
+        CreateWindowExW(0, "BUTTON", "Run On-Demand PHP", btnStyle, 20, 68, 210, 38, hwnd, ID_BTN_PHP, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Reset Timer", btnStyle, 250, 68, 210, 38, hwnd, ID_BTN_RST, hInst, 0)
+
+        ; Start 1000ms Win32 timer
+        SetTimer(hwnd, TIMER_ID, 1000, 0)
+        return 0
+    endif
+
+    if uMsg == WM_TIMER
+        let tickCount = tickCount + 1
+        if tickCount == 1
+            UpdateStatus(hwnd, "Tick 1: Live Win32 WM_TIMER active in .avis")
+        endif
+        if tickCount == 2
+            UpdateStatus(hwnd, "Tick 2: Native x64 WndProc + Tracker running")
+        endif
+        if tickCount == 3
+            UpdateStatus(hwnd, "Tick 3: Click 'Run On-Demand PHP' or 'Reset Timer'")
+        endif
+        return 0
+    endif
+
+    if uMsg == WM_COMMAND
+        if wParam == ID_BTN_PHP
+            TriggerPhpAction(hwnd)
+            return 0
+        endif
+        if wParam == ID_BTN_RST
+            let tickCount = 0
+            UpdateStatus(hwnd, "Timer reset to 0!")
+            return 0
+        endif
+    endif
+
+    if uMsg == WM_DESTROY
+        KillTimer(hwnd, TIMER_ID)
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+; 4. Register Class & Open Window
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = AppWndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = CLASS_NAME
+
+RegisterClassExW(&wc)
+
+let winStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE
+let hMain    = CreateWindowExW(0, CLASS_NAME, APP_TITLE, winStyle, CW_USEDEFAULT, CW_USEDEFAULT, 500, 180, 0, 0, hInst, 0)
+
+ShowWindow(hMain, SW_SHOW)
+UpdateWindow(hMain)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

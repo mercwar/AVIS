@@ -1,0 +1,52 @@
+; ============================================================================
+; avis_msvc_mod.avis — Native MSVC x64 Toolchain & Build Module (avis_msvc.dll)
+; ============================================================================
+
+include "ext\avis_msvc.dll"
+
+; Shared UTF-16LE buffers for MSVC summary and live compiler log (16 KB)
+_FG_LetEx(0, 1420, 1024)
+let pMsvcSummary = _FG_GetEx(0, 1420)
+
+_FG_LetEx(0, 1421, 32768)
+let pMsvcLog     = _FG_GetEx(0, 1421)
+
+proc AvisMsvcMod_Boot(hOutEdit)
+    let ok = AvisMsvc_InitX64()
+    if ok == 0
+        SetWindowTextW(hOutEdit, "MSVC x64 Toolchain: Not initialized (check Visual Studio Build Tools).")
+        return 0
+    endif
+
+    AvisMsvc_GetSummaryW(pMsvcSummary, 500)
+    SetWindowTextW(hOutEdit, pMsvcSummary)
+    return 1
+endproc
+
+proc AvisMsvcMod_BuildExe(hOutEdit, workDirW, targetExeW)
+    if AvisMsvc_IsReady() == 0
+        AvisMsvc_InitX64()
+    endif
+
+    SetWindowTextW(hOutEdit, "Building x64 EXE with cl.exe /O2 /W3 /MD ...")
+    let rc = AvisMsvc_ExecToolW(workDirW, "cl.exe /nologo /O2 /W3 /MD /DUNICODE /D_UNICODE *.c /link /SUBSYSTEM:WINDOWS /OUT:app.exe user32.lib kernel32.lib gdi32.lib shell32.lib advapi32.lib comctl32.lib", pMsvcLog, 16000)
+    SetWindowTextW(hOutEdit, pMsvcLog)
+    return rc
+endproc
+
+proc AvisMsvcMod_BuildDll(hOutEdit, workDirW)
+    if AvisMsvc_IsReady() == 0
+        AvisMsvc_InitX64()
+    endif
+
+    SetWindowTextW(hOutEdit, "Building x64 DLL with cl.exe /LD /O2 /W3 /MD ...")
+    let rc = AvisMsvc_ExecToolW(workDirW, "cl.exe /nologo /O2 /W3 /MD /DUNICODE /D_UNICODE *.c /link /DLL /OUT:module.dll user32.lib kernel32.lib gdi32.lib", pMsvcLog, 16000)
+    SetWindowTextW(hOutEdit, pMsvcLog)
+    return rc
+endproc
+
+proc AvisMsvcMod_RunTarget(hOutEdit, workDirW)
+    let rc = AvisMsvc_ExecToolW(workDirW, "cmd.exe /c start \"\" app.exe", pMsvcLog, 16000)
+    SetWindowTextW(hOutEdit, "Launched app.exe.")
+    return rc
+endproc

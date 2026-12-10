@@ -1,0 +1,144 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\ocx\wv2_bridge.avis
+class AvisOcxWv2Bridge {
+    public $wv2 = null;
+    private $k32 = null;
+    private string $logFile = '';
+
+    public function logMsg(string $msg): void {
+        if ($this->logFile !== '') {
+            @file_put_contents($this->logFile, '[' . date('H:i:s') . '] ' . $msg . PHP_EOL, FILE_APPEND);
+        }
+    }
+
+    public function toInt($val): int {
+        if (is_int($val)) return $val;
+        if ($val instanceof FFI\CData) return (int)$val->cdata;
+        return (int)$val;
+    }
+
+    private function makeWideWv2(string $utf8): FFI\CData {
+        $len = (int)$this->k32->MultiByteToWideChar(65001, 0, $utf8, -1, null, 0);
+        if ($len <= 0) $len = 1;
+        $kBuf = $this->k32->new("uint16_t[$len]");
+        $this->k32->MultiByteToWideChar(65001, 0, $utf8, -1, $kBuf, $len);
+        $wBuf = $this->wv2->new("uint16_t[$len]");
+        FFI::memcpy($wBuf, $kBuf, $len * 2);
+        return $wBuf;
+    }
+
+    public function init(string $v11Root, string $logFile): void {
+        $this->logFile = $logFile;
+        if (!isset($GLOBALS['__avis_wv2_k32'])) {
+            $GLOBALS['__avis_wv2_k32'] = FFI::cdef("
+                uintptr_t LoadLibraryW(const uint16_t* lpLibFileName);
+                int       SetDllDirectoryW(const uint16_t* lpPathName);
+                int       MultiByteToWideChar(uint32_t CodePage, uint32_t dwFlags, const char* lpMultiByteStr, int cbMultiByte, uint16_t* lpWideCharStr, int cchWideChar);
+            ", "kernel32.dll");
+        }
+        $this->k32 = $GLOBALS['__avis_wv2_k32'];
+
+        if (!isset($GLOBALS['__avis_wv2_api'])) {
+            $extDir  = $v11Root . '\\ext';
+            $rootDll = $extDir . '\\avis_root.dll';
+            $wv2Dll  = $extDir . '\\avis_wv2.dll';
+
+            $toWideK32 = function (string $s): FFI\CData {
+                $len = (int)$this->k32->MultiByteToWideChar(65001, 0, $s, -1, null, 0);
+                if ($len <= 0) $len = 1;
+                $buf = $this->k32->new("uint16_t[$len]");
+                $this->k32->MultiByteToWideChar(65001, 0, $s, -1, $buf, $len);
+                return $buf;
+            };
+
+            $this->k32->SetDllDirectoryW($toWideK32($extDir));
+            if (file_exists($rootDll)) {
+                $this->k32->LoadLibraryW($toWideK32($rootDll));
+            }
+
+            $GLOBALS['__avis_wv2_api'] = FFI::cdef("
+                int       AvisWv2_AttachW(uintptr_t parentHwnd, const uint16_t* wUserDataDir);
+                int       AvisWv2_Resize(int x, int y, int width, int height);
+                void      AvisWv2_Shutdown(void);
+                uintptr_t AvisWv2_GetHostHwnd(void);
+                int       AvisWv2_NavigateW(const uint16_t* wUrl, uint32_t timeoutMs);
+                int       AvisWv2_NavigateHtmlW(const uint16_t* wHtml, uint32_t timeoutMs);
+                int       AvisWv2_ExecScriptW(const uint16_t* wJsCode, uint16_t* outResultBuf, int maxChars, uint32_t timeoutMs);
+            ", $wv2Dll);
+        }
+
+        $this->wv2 = $GLOBALS['__avis_wv2_api'];
+    }
+
+    public function normalizeUrl(string $raw): string {
+        $u = trim($raw);
+        if ($u === '' || $u === 'about:blank') return 'about:blank';
+        if (
+            str_starts_with($u, 'http://') ||
+            str_starts_with($u, 'https://') ||
+            str_starts_with($u, 'file:///') ||
+            str_starts_with($u, 'data:')
+        ) {
+            return $u;
+        }
+        if (preg_match('/^[a-zA-Z]:\\\\/', $u) === 1 && file_exists($u)) {
+            return 'file:///' . str_replace('\\', '/', $u);
+        }
+        return 'http://' . $u;
+    }
+
+    public function attach(int $containerHwnd, int $w, int $h, string $profileRel): int {
+        if ($this->wv2 === null || $containerHwnd === 0) return 0;
+
+        $v11Root    = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1';
+        $profileDir = preg_match('/^[a-zA-Z]:\\\\/', $profileRel) === 1
+            ? $profileRel
+            : ($v11Root . '\\ext\\' . ltrim(str_replace('/', '\\', $profileRel), '\\'));
+
+        if (!is_dir($profileDir)) {
+            @mkdir($profileDir, 0777, true);
+        }
+
+        $ok = $this->toInt($this->wv2->AvisWv2_AttachW($containerHwnd, $this->makeWideWv2($profileDir)));
+        if ($ok === 0) {
+            $this->logMsg("[ERR] AvisWv2_AttachW returned 0");
+            return 0;
+        }
+
+        $this->wv2->AvisWv2_Resize(0, 0, max(16, $w), max(16, $h));
+        $hostHwnd = $this->toInt($this->wv2->AvisWv2_GetHostHwnd());
+        $this->logMsg("[OK] WebView2 attached hostHwnd={$hostHwnd}");
+        return $hostHwnd !== 0 ? $hostHwnd : $containerHwnd;
+    }
+
+    public function navigate(string $url, int $timeoutMs = 0): void {
+        if ($this->wv2 !== null) {
+            $this->wv2->AvisWv2_NavigateW($this->makeWideWv2($url), $timeoutMs);
+        }
+    }
+
+    public function navigateHtml(string $html, int $timeoutMs = 0): void {
+        if ($this->wv2 !== null) {
+            $this->wv2->AvisWv2_NavigateHtmlW($this->makeWideWv2($html), $timeoutMs);
+        }
+    }
+
+    public function execScript(string $js, int $timeoutMs = 500): void {
+        if ($this->wv2 !== null) {
+            $this->wv2->AvisWv2_ExecScriptW($this->makeWideWv2($js), null, 0, $timeoutMs);
+        }
+    }
+
+    public function resizeSurface(int $w, int $h): void {
+        if ($this->wv2 !== null) {
+            $this->wv2->AvisWv2_Resize(0, 0, max(16, $w), max(16, $h));
+        }
+    }
+
+    public function shutdown(): void {
+        if ($this->wv2 !== null) {
+            $this->wv2->AvisWv2_Shutdown();
+            $this->wv2 = null;
+        }
+    }
+}

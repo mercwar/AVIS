@@ -1,0 +1,119 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\browser.avis
+error_reporting(0);
+@ini_set('display_errors', '0');
+@ini_set('max_execution_time', '0');
+@set_time_limit(0);
+
+$v11Root = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1';
+$winBin  = $v11Root . '\\controls\\ocx\\window.bin';
+
+$k32 = FFI::cdef("
+    uintptr_t GetModuleHandleW(const uint16_t* lpModuleName);
+    int       MultiByteToWideChar(uint32_t CodePage, uint32_t dwFlags, const char* lpMultiByteStr, int cbMultiByte, uint16_t* lpWideCharStr, int cchWideChar);
+", "kernel32.dll");
+
+$u32 = FFI::cdef("
+    typedef intptr_t (*WNDPROC)(uintptr_t hwnd, uint32_t msg, uintptr_t wParam, intptr_t lParam);
+    typedef struct {
+        uint32_t cbSize;
+        uint32_t style;
+        WNDPROC  lpfnWndProc;
+        int32_t  cbClsExtra;
+        int32_t  cbWndExtra;
+        uintptr_t hInstance;
+        uintptr_t hIcon;
+        uintptr_t hCursor;
+        uintptr_t hbrBackground;
+        const uint16_t* lpszMenuName;
+        const uint16_t* lpszClassName;
+        uintptr_t hIconSm;
+    } WNDCLASSEXW;
+    typedef struct {
+        int32_t left;
+        int32_t top;
+        int32_t right;
+        int32_t bottom;
+    } RECT;
+
+    uint16_t  RegisterClassExW(const WNDCLASSEXW* lpwcx);
+    int       UnregisterClassW(const uint16_t* lpClassName, uintptr_t hInstance);
+    uintptr_t CreateWindowExW(uint32_t dwExStyle, const uint16_t* lpClassName, const uint16_t* lpWindowName, uint32_t dwStyle, int x, int y, int nWidth, int nHeight, uintptr_t hWndParent, uintptr_t hMenu, uintptr_t hInstance, void* lpParam);
+    int       DestroyWindow(uintptr_t hWnd);
+    int       GetClientRect(uintptr_t hWnd, RECT* lpRect);
+    int       ShowWindow(uintptr_t hWnd, int nCmdShow);
+    int       UpdateWindow(uintptr_t hWnd);
+    int       SetWindowTextW(uintptr_t hWnd, const uint16_t* lpString);
+    int       SetWindowPos(uintptr_t hWnd, uintptr_t hWndInsertAfter, int X, int Y, int cx, int cy, uint32_t uFlags);
+    uintptr_t LoadCursorW(uintptr_t hInstance, uintptr_t lpCursorName);
+    int       KillTimer(uintptr_t hWnd, uintptr_t uIDEvent);
+", "user32.dll");
+
+$widePool = [];
+$wideIdx  = 0;
+$toWide = static function (string $utf8) use ($k32, &$widePool, &$wideIdx): FFI\CData {
+    $len = $k32->MultiByteToWideChar(65001, 0, $utf8, -1, null, 0);
+    if ($len <= 0) $len = 1;
+    $buf = $k32->new("uint16_t[$len]");
+    $k32->MultiByteToWideChar(65001, 0, $utf8, -1, $buf, $len);
+    $widePool[$wideIdx] = $buf;
+    $wideIdx = ($wideIdx + 1) & 15;
+    return $buf;
+};
+
+$win = avis_load_bin($winBin);
+if (!is_object($win)) {
+    exit(1);
+}
+
+$hwnd = $win->mountFromJsonFile($u32, $k32, $toWide, 0, 'browser.json');
+if ($hwnd === 0) {
+    exit(1);
+}
+
+$homeUrl = 'https://cron.iblogger.org';
+$wv      = $win->getControl(6001);
+
+if (is_object($wv) && method_exists($wv, 'on')) {
+    $wv->on('on_navigate', static function ($ctrl, array $args) use ($win): void {
+        $navUrl = (string)($args['url'] ?? '');
+        if ($navUrl !== '' && $navUrl !== 'about:blank' && $navUrl !== 'about:srcdoc') {
+            $win->setValue(2001, $navUrl);
+        }
+    });
+}
+
+$win->on('nav_back', static function () use ($wv): void {
+    if (is_object($wv) && method_exists($wv, 'goBack')) {
+        $wv->goBack();
+    }
+});
+
+$win->on('nav_forward', static function () use ($wv): void {
+    if (is_object($wv) && method_exists($wv, 'goForward')) {
+        $wv->goForward();
+    }
+});
+
+$win->on('nav_reload', static function () use ($wv): void {
+    if (is_object($wv) && method_exists($wv, 'reload')) {
+        $wv->reload();
+    }
+});
+
+$win->on('nav_home', static function () use ($win, $wv, $homeUrl): void {
+    $win->setValue(2001, $homeUrl);
+    if (is_object($wv) && method_exists($wv, 'navigate')) {
+        $wv->navigate($homeUrl, 0);
+    }
+});
+
+$win->on('nav_go', static function () use ($win, $wv): void {
+    $target = trim((string)$win->getValue(2001));
+    if ($target !== '' && is_object($wv) && method_exists($wv, 'navigate')) {
+        $resolved = $wv->navigate($target, 0);
+        $win->setValue(2001, $resolved);
+    }
+});
+
+$win->runMessageLoop();

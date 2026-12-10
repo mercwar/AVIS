@@ -1,0 +1,38 @@
+include "globals.avis"
+
+hInst = GetModuleHandleW(NULL)
+
+struct WNDCLASSEXW wc
+wc.cbSize = 80
+wc.style = CS_HREDRAW_VREDRAW
+wc.lpfnWndProc = 0
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(NULL, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW
+wc.lpszClassName = appClass
+
+RegisterClassExW(&wc)
+
+hwnd = CreateWindowExW(0, appClass, appTitle, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, winWidth, winHeight, NULL, NULL, hInst, NULL)
+
+btnRun = CreateWindowExW(0, "BUTTON", "Test Globals", WS_CHILD_VISIBLE_DEFPUSHBUTTON, 20, 60, 140, 34, hwnd, 1001, hInst, NULL)
+
+ShowWindow(hwnd, SW_SHOW)
+UpdateWindow(hwnd)
+
+on_paint hwnd
+    struct PAINTSTRUCT ps
+    hdc = BeginPaint(hwnd, &ps)
+    TextOutW(hdc, 20, 20, "Loaded globals.avis successfully!", 33)
+    EndPaint(hwnd, &ps)
+end
+
+on_command 1001
+    MessageBoxW(hwnd, "globals.avis constants and button hook are active.", appTitle, MB_YESNO_INFO)
+end
+
+struct MSG msg
+while GetMessageW(&msg, NULL, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+end

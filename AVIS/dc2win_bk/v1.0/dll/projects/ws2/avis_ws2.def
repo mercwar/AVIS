@@ -1,0 +1,13 @@
+LIBRARY avis_ws2
+EXPORTS
+    AvisWs2_IsReady
+    AvisWs2_Init
+    AvisWs2_Cleanup
+    AvisWs2_DownloadW
+    AvisWs2_DownloadAsyncW
+    AvisWs2_WaitTransfer
+    AvisWs2_FetchToWideW
+    AvisWs2_FetchToJsonW
+    Dc2ws2Init
+    Dc2ws2Cleanup
+    Dc2ws2DownloadAsync

@@ -1,0 +1,35 @@
+{
+  "window": {
+    "class_name": "AvisHdrStudioWndClass",
+    "title": "AVIS MSVC DLL Studio",
+    "x": 60,
+    "y": 40,
+    "width": 1400,
+    "height": 860,
+    "bg_color": 2235934,
+    "font_name": "Segoe UI",
+    "font_size": -14
+  },
+  "edits": [
+    { "id": 2006, "text": "avis_new_mod", "x": 8,   "y": 7,   "width": 136,  "height": 26, "anchor": "top_left" },
+    { "id": 2005, "text": "",             "x": 656, "y": 7,   "width": 554,  "height": 26, "anchor": "top_stretch", "right_margin": 190 },
+    { "id": 2007, "text": "",             "x": 84,  "y": 600, "width": 1216, "height": 24, "anchor": "bottom_stretch", "offset_y": -236, "right_margin": 100 }
+  ],
+  "labels": [
+    { "id": 3001, "text": "Drives & DLL Projects (Double-Click to Open)", "x": 8,   "y": 40,  "width": 280,  "height": 20, "anchor": "top_left" },
+    { "id": 3002, "text": "Scintilla Code Editor",                       "x": 296, "y": 40,  "width": 1094, "height": 20, "anchor": "top_left" },
+    { "id": 3003, "text": "Console >",                                   "x": 8,   "y": 602, "width": 72,   "height": 22, "anchor": "bottom_left", "offset_y": -234 }
+  ],
+  "buttons": [
+    { "name": "new_dll",       "id": 1001, "label": "New DLL",       "x": 148,  "y": 6,   "width": 84,  "height": 28, "default": 0, "anchor": "top_left",     "action": "new_dll" },
+    { "name": "save",          "id": 1002, "label": "Save",          "x": 236,  "y": 6,   "width": 58,  "height": 28, "default": 0, "anchor": "top_left",     "action": "save_active" },
+    { "name": "build_release", "id": 1003, "label": "Build Release", "x": 298,  "y": 6,   "width": 102, "height": 28, "default": 1, "anchor": "top_left",     "action": "build_dll", "debug": 0 },
+    { "name": "build_debug",   "id": 1009, "label": "Build Debug",   "x": 404,  "y": 6,   "width": 94,  "height": 28, "default": 0, "anchor": "top_left",     "action": "build_dll", "debug": 1 },
+    { "name": "build_all",     "id": 1004, "label": "Build All",     "x": 502,  "y": 6,   "width": 76,  "height": 28, "default": 0, "anchor": "top_left",     "action": "build_all" },
+    { "name": "exports",       "id": 1005, "label": "Exports",       "x": 582,  "y": 6,   "width": 68,  "height": 28, "default": 0, "anchor": "top_left",     "action": "show_exports" },
+    { "name": "open_c",        "id": 1006, "label": "Open .c",       "x": 1216, "y": 6,   "width": 58,  "height": 28, "default": 0, "anchor": "top_right",    "offset_x": -184, "action": "open_sibling", "ext": "c" },
+    { "name": "open_h",        "id": 1007, "label": "Open .h",       "x": 1278, "y": 6,   "width": 58,  "height": 28, "default": 0, "anchor": "top_right",    "offset_x": -122, "action": "open_sibling", "ext": "h" },
+    { "name": "open_def",      "id": 1008, "label": ".def",          "x": 1340, "y": 6,   "width": 50,  "height": 28, "default": 0, "anchor": "top_right",    "offset_x": -60,  "action": "open_sibling", "ext": "def" },
+    { "name": "exec",          "id": 1010, "label": "Exec",          "x": 1304, "y": 599, "width": 86,  "height": 26, "default": 0, "anchor": "bottom_right", "offset_x": -96, "offset_y": -237, "action": "exec_console" }
+  ]
+}

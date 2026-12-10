@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AvisDllReference module="1" totalModules="12">
+  <Library>
+    <Name>avis_root.dll</Name>
+    <DefFile>ext\avis_root.def</DefFile>
+    <HeaderFile>projects\root\avis_root.h</HeaderFile>
+    <Role>Core disk navigation, working directory control, path resolution, folder enumeration, and UTF-8/UTF-16 string conversion.</Role>
+    <Dependencies>
+      <Dependency>ext\windows_hdr.dll</Dependency>
+    </Dependencies>
+  </Library>
+
+  <Exports>
+    <Function name="AvisRoot_GetRootDirW" callingConvention="__stdcall">
+      <Signature>int AvisRoot_GetRootDirW(AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Retrieves the base directory path where avis.exe is located (without a trailing backslash).</Description>
+      <Parameters>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving the wide-character root directory path.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum number of characters outBuf can hold.</Param>
+      </Parameters>
+      <Returns type="int">Number of characters written to outBuf, or 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisRoot_GetWorkDirW" callingConvention="__stdcall">
+      <Signature>int AvisRoot_GetWorkDirW(AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Retrieves the current active working directory for the AVIS process.</Description>
+      <Parameters>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving the current directory path.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Length of the retrieved path in characters, or 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisRoot_SetWorkDirW" callingConvention="__stdcall">
+      <Signature>int AvisRoot_SetWorkDirW(const AVIS_WCHAR* wDir)</Signature>
+      <Description>Changes the current working directory so subsequent relative paths in .avis scripts resolve from wDir.</Description>
+      <Parameters>
+        <Param name="wDir" type="const AVIS_WCHAR*" direction="in">Target directory path.</Param>
+      </Parameters>
+      <Returns type="int">1 if the directory was changed successfully; 0 otherwise.</Returns>
+    </Function>
+
+    <Function name="AvisRoot_MakePathW" callingConvention="__stdcall">
+      <Signature>int AvisRoot_MakePathW(const AVIS_WCHAR* wBase, const AVIS_WCHAR* wSub, AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Combines a base directory (or current working directory if wBase is NULL/empty) with a relative subpath and normalizes the full path.</Description>
+      <Parameters>
+        <Param name="wBase" type="const AVIS_WCHAR*" direction="in">Base folder path, or NULL/0 to use the current working directory.</Param>
+        <Param name="wSub" type="const AVIS_WCHAR*" direction="in">Relative subfolder or filename to append.</Param>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving the normalized full path.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length of the resolved path, or 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisRoot_EnsureDirW" callingConvention="__stdcall">
+      <Signature>int AvisRoot_EnsureDirW(const AVIS_WCHAR* wDirPath)</Signature>
+      <Description>Recursively creates a directory and any missing parent folders on disk.</Description>
+      <Parameters>
+        <Param name="wDirPath" type="const AVIS_WCHAR*" direction="in">Full or relative directory path to create.</Param>
+      </Parameters>
+      <Returns type="int">1 if the directory exists or was created; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisRoot_DirExistsW" callingConvention="__stdcall">
+      <Signature>int AvisRoot_DirExistsW(const AVIS_WCHAR* wDirPath)</Signature>
+      <Description>Checks whether a path exists on disk and is a directory.</Description>
+      <Parameters>
+        <Param name="wDirPath" type="const AVIS_WCHAR*" direction="in">Directory path to check.</Param>
+      </Parameters>
+      <Returns type="int">1 if the directory exists; 0 otherwise.</Returns>
+    </Function>
+
+    <Function name="AvisRoot_ListFolderW" callingConvention="__stdcall">
+      <Signature>int AvisRoot_ListFolderW(const AVIS_WCHAR* wDirPath, const AVIS_WCHAR* wPattern, AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Enumerates files and subfolders matching wPattern inside wDirPath as a newline-separated list (subfolders end with a trailing backslash).</Description>
+      <Parameters>
+        <Param name="wDirPath" type="const AVIS_WCHAR*" direction="in">Target folder to scan (or NULL/0 for current working directory).</Param>
+        <Param name="wPattern" type="const AVIS_WCHAR*" direction="in">Wildcard filter such as "*" or "*.json" (defaults to "*" if NULL/empty).</Param>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Buffer receiving the newline-delimited ("\n") entries.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Total number of matching entries written to outBuf.</Returns>
+    </Function>
+
+    <Function name="AvisRoot_Utf8ToWide" callingConvention="__stdcall">
+      <Signature>int AvisRoot_Utf8ToWide(const char* utf8, AVIS_WCHAR* outWide, int maxChars)</Signature>
+      <Description>Converts a UTF-8 byte string into a UTF-16 wide string for Win32 and AVIS wide APIs.</Description>
+      <Parameters>
+        <Param name="utf8" type="const char*" direction="in">Null-terminated UTF-8 source string.</Param>
+        <Param name="outWide" type="AVIS_WCHAR*" direction="out">Destination UTF-16 buffer.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum wide character capacity of outWide.</Param>
+      </Parameters>
+      <Returns type="int">Number of wide characters written (including null terminator), or 0 on error.</Returns>
+    </Function>
+
+    <Function name="AvisRoot_WideToUtf8" callingConvention="__stdcall">
+      <Signature>int AvisRoot_WideToUtf8(const AVIS_WCHAR* wide, char* outUtf8, int maxBytes)</Signature>
+      <Description>Converts a UTF-16 wide string into a UTF-8 byte string.</Description>
+      <Parameters>
+        <Param name="wide" type="const AVIS_WCHAR*" direction="in">Null-terminated UTF-16 source string.</Param>
+        <Param name="outUtf8" type="char*" direction="out">Destination UTF-8 byte buffer.</Param>
+        <Param name="maxBytes" type="int" direction="in">Maximum byte capacity of outUtf8.</Param>
+      </Parameters>
+      <Returns type="int">Number of bytes written (including null terminator), or 0 on error.</Returns>
+    </Function>
+  </Exports>
+
+  <AvisScriptExample>
+    <Description>Complete .avis script demonstrating directory creation, path building, and folder scanning using avis_root.dll.</Description>
+    <Code><![CDATA[
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_root.dll"
+
+// Allocate wide string buffers (260 chars = 520 bytes; 8192 chars = 16384 bytes)
+rootDir = alloc(520)
+dataDir = alloc(520)
+listBuf = alloc(16384)
+
+// 1. Resolve AVIS root folder and build a target subdirectory path
+AvisRoot_GetRootDirW(rootDir, 260)
+AvisRoot_MakePathW(rootDir, "datalake\2026\12\05", dataDir, 260)
+
+// 2. Ensure the directory tree exists and switch active working directory
+AvisRoot_EnsureDirW(dataDir)
+AvisRoot_SetWorkDirW(dataDir)
+
+// 3. List all files and folders inside the root directory
+count = AvisRoot_ListFolderW(rootDir, "*", listBuf, 8192)
+    ]]></Code>
+  </AvisScriptExample>
+</AvisDllReference>

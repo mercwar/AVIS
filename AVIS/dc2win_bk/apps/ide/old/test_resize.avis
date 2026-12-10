@@ -1,0 +1,186 @@
+# test_mdi_resize.avis - Live Event Log (RichEdit + resize_event.log) & MDI Control Resize
+@avis
+    header "ext\windows_hdr.dll"
+    import "kernel32.dll"
+    import "user32.dll"
+    import "gdi32.dll"
+    import "dwmapi.dll"
+    import "ext\avis_root.dll"
+    import "ext\avis_fio.dll"
+    import "ext\avis_rich.dll"
+    import "ext\avis_tab.dll"
+@end
+
+hInst       = GetModuleHandleW(NULL)
+frameClass  = "AvisMdiResizeFrameClass"
+canvasClass = "AvisMdiCanvasClass"
+childClass  = "AvisMdiResizeChildClass"
+
+# 0x0040 = GPTR
+rootDir  = GlobalAlloc(0x0040, 512)
+dwmFlag  = GlobalAlloc(0x0040, 16)
+rcFrame  = GlobalAlloc(0x0040, 32)
+rcCanvas = GlobalAlloc(0x0040, 32)
+rcChild  = GlobalAlloc(0x0040, 32)
+logBuf   = GlobalAlloc(0x0040, 65536)
+lineBuf  = GlobalAlloc(0x0040, 1024)
+
+AvisRoot_GetRootDirW(rootDir, 512)
+AvisRoot_SetWorkDirW(rootDir)
+
+hBrFrame  = CreateSolidBrush(0x001E1E1E)
+hBrCanvas = CreateSolidBrush(0x00141414)
+hBrChild  = CreateSolidBrush(0x00252526)
+
+struct WNDCLASSEXW wcFrame
+wcFrame.cbSize        = 80
+wcFrame.style         = 3
+wcFrame.lpfnWndProc   = AvisWndProc
+wcFrame.hInstance     = hInst
+wcFrame.hCursor       = LoadCursorW(NULL, IDC_ARROW)
+wcFrame.hbrBackground = hBrFrame
+wcFrame.lpszClassName = frameClass
+RegisterClassExW(&wcFrame)
+
+struct WNDCLASSEXW wcCanvas
+wcCanvas.cbSize        = 80
+wcCanvas.style         = 3
+wcCanvas.lpfnWndProc   = AvisWndProc
+wcCanvas.hInstance     = hInst
+wcCanvas.hCursor       = LoadCursorW(NULL, IDC_ARROW)
+wcCanvas.hbrBackground = hBrCanvas
+wcCanvas.lpszClassName = canvasClass
+RegisterClassExW(&wcCanvas)
+
+struct WNDCLASSEXW wcChild
+wcChild.cbSize        = 80
+wcChild.style         = 3
+wcChild.lpfnWndProc   = AvisWndProc
+wcChild.hInstance     = hInst
+wcChild.hCursor       = LoadCursorW(NULL, IDC_ARROW)
+wcChild.hbrBackground = hBrChild
+wcChild.lpszClassName = childClass
+RegisterClassExW(&wcChild)
+
+hwndFrame = CreateWindowExW(0, frameClass, "MDI Canvas & Form Resize Test (Live Event Log)", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1100, 700, NULL, NULL, hInst, NULL)
+
+poke_u32(dwmFlag, 0, 1)
+DwmSetWindowAttribute(hwndFrame, 20, dwmFlag, 4)
+
+# 1. MDI Canvas inside hwndFrame (0x52000000 = WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN)
+hwndMdiCanvas = CreateWindowExW(0x00000200, canvasClass, "", 0x52000000, 12, 12, 1060, 636, hwndFrame, 2020, hInst, NULL)
+
+# 2. MDI Child Form inside hwndMdiCanvas (0x56CF0000 = WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_OVERLAPPEDWINDOW)
+hwndMdiChild = CreateWindowExW(0, childClass, "MDI Form Child #1", 0x56CF0000, 12, 12, 920, 560, hwndMdiCanvas, 2021, hInst, NULL)
+
+# 3. Inner Controls inside hwndMdiChild: Top Tab Bar (hTabs) + Dark RichEdit Log Viewer (hInnerLog)
+hTabs = AvisTab_CreateW(hwndMdiChild, 3015, 4, 4, 896, 32, 1)
+AvisTab_AddTabW(hTabs, "Tab_One.avis", "Tab_One.avis", 0)
+AvisTab_AddTabW(hTabs, "Tab_Two.c", "Tab_Two.c", 0)
+AvisTab_AddTabW(hTabs, "Tab_Three.php", "Tab_Three.php", 0)
+
+hInnerLog = AvisRich_CreateW(hwndMdiChild, 3016, 4, 40, 896, 480, "ini")
+AvisRich_ApplyDarkTheme(hInnerLog, 11, 0)
+
+lstrcpyW(logBuf, "=== AVIS MDI RESIZE EVENT LOG (Also saved to apps\\ide\\resize_event.log) ===\r\n")
+AvisRich_SetTextW(hInnerLog, logBuf)
+AvisFio_WriteAllWideW("apps\\ide\\resize_event.log", logBuf)
+
+lastFW = 0
+lastFH = 0
+lastCW = 0
+lastCH = 0
+step   = 0
+
+ShowWindow(hwndFrame, SW_SHOW)
+UpdateWindow(hwndFrame)
+
+# Wake up GetMessageW every 100ms even while dragging/maximizing
+SetTimer(hwndFrame, 1, 100, NULL)
+
+struct MSG msg
+while GetMessageW(&msg, NULL, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+
+    GetClientRect(hwndFrame, rcFrame)
+    fw = peek_u32(rcFrame, 8)
+    fh = peek_u32(rcFrame, 12)
+    needOuter = 0
+    if fw != lastFW
+        needOuter = 1
+    end
+    if fh != lastFH
+        needOuter = 1
+    end
+
+    if needOuter == 1
+        lastFW = fw
+        lastFH = fh
+        if fw > 200
+            if fh > 200
+                mdiW = fw - 24
+                mdiH = fh - 24
+                MoveWindow(hwndMdiCanvas, 12, 12, mdiW, mdiH, 1)
+
+                GetClientRect(hwndMdiCanvas, rcCanvas)
+                mcw = peek_u32(rcCanvas, 8)
+                mch = peek_u32(rcCanvas, 12)
+                MoveWindow(hwndMdiChild, 0, 0, mcw, mch, 1)
+
+                lastCW = 0
+                lastCH = 0
+            end
+        end
+    end
+
+    GetClientRect(hwndMdiChild, rcChild)
+    cw = peek_u32(rcChild, 8)
+    ch = peek_u32(rcChild, 12)
+    needInner = 0
+    if cw != lastCW
+        needInner = 1
+    end
+    if ch != lastCH
+        needInner = 1
+    end
+
+    if needInner == 1
+        lastCW = cw
+        lastCH = ch
+        if cw > 80
+            if ch > 60
+                step = step + 1
+                inW  = cw - 8
+                inH  = ch - 44
+
+                MoveWindow(hTabs, 4, 4, inW, 32, 1)
+                InvalidateRect(hTabs, NULL, 1)
+
+                MoveWindow(hInnerLog, 4, 40, inW, inH, 1)
+                hInnerSci = GetWindow(hInnerLog, 5)
+                if hInnerSci != 0
+                    MoveWindow(hInnerSci, 0, 0, inW, inH, 1)
+                end
+
+                wsprintfW(lineBuf, "[#%d] msg=%d Frame=(%d x %d) | MdiCanvas=(%d x %d) | MdiChild=(%d x %d) | Controls=(%d x %d)\r\n", step, msg.message, fw, fh, mcw, mch, cw, ch, inW, inH)
+                lstrcatW(logBuf, lineBuf)
+                AvisRich_SetTextW(hInnerLog, logBuf)
+                AvisFio_WriteAllWideW("apps\\ide\\resize_event.log", logBuf)
+            end
+        end
+    end
+end
+
+KillTimer(hwndFrame, 1)
+AvisTab_ClearAll(hTabs)
+DeleteObject(hBrFrame)
+DeleteObject(hBrCanvas)
+DeleteObject(hBrChild)
+GlobalFree(rootDir)
+GlobalFree(dwmFlag)
+GlobalFree(rcFrame)
+GlobalFree(rcCanvas)
+GlobalFree(rcChild)
+GlobalFree(logBuf)
+GlobalFree(lineBuf)

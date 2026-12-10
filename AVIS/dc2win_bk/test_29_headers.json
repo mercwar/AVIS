@@ -1,0 +1,10 @@
+{
+  "headers": {
+    "Accept": "*/*",
+    "Accept-Encoding": "identity",
+    "Host": "httpbin.org",
+    "User-Agent": "AVIS-WS2-Audit/2.9",
+    "X-Forwarded-For": "2607:fb92:d87:a75c:19a:4a50:b186:fc7e",
+    "X-Forwarded-Proto": "https"
+  }
+}

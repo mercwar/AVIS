@@ -1,0 +1,127 @@
+; ============================================================================
+; avis_context_mod.avis — TreeView Context Menu, Hit-Test & File Action Mod
+; ============================================================================
+
+let CTX_OPEN_FILE      = 6101
+let CTX_NEW_C_FORM     = 6102
+let CTX_NEW_RC_SCRIPT  = 6103
+let CTX_DELETE_FILE    = 6104
+let CTX_REFRESH_TREE   = 6105
+
+let TVM_DELETEITEM     = 4353
+let TVM_SELECTITEM     = 4363
+let TVM_HITTEST        = 4369
+let TVGN_CARET         = 9
+let TVI_ROOT           = -65536
+
+_FG_LetEx(0, 1650, 32)
+let pCtxPt             = _FG_GetEx(0, 1650)
+
+_FG_LetEx(0, 1651, 32)
+let pTvHit             = _FG_GetEx(0, 1651)
+
+_FG_LetEx(0, 1652, 512)
+let pCtxSelLabel       = _FG_GetEx(0, 1652)
+
+_FG_LetEx(0, 1653, 512)
+let pCtxPhpCmdA        = _FG_GetEx(0, 1653)
+
+proc AvisCtx_SelectAtCursor(hTv)
+    if hTv == 0
+        return 0
+    endif
+
+    RtlZeroMemory(pCtxPt, 16)
+    GetCursorPos(pCtxPt)
+    ScreenToClient(hTv, pCtxPt)
+
+    RtlZeroMemory(pTvHit, 32)
+    RtlMoveMemory(pTvHit, pCtxPt, 8)
+    let hHit = SendMessageW(hTv, TVM_HITTEST, 0, pTvHit)
+    if hHit == 0
+        return 0
+    endif
+
+    SendMessageW(hTv, TVM_SELECTITEM, TVGN_CARET, hHit)
+    return hHit
+endproc
+
+proc AvisCtx_ShowTreeMenu(hwndOwner, hTv)
+    AvisCtx_SelectAtCursor(hTv)
+
+    let hMenu = CreatePopupMenu()
+    AppendMenuW(hMenu, MF_STRING, CTX_OPEN_FILE,     "Open File in Editor")
+    AppendMenuW(hMenu, MF_SEPARATOR, 0, 0)
+    AppendMenuW(hMenu, MF_STRING, CTX_NEW_C_FORM,    "New Win32 Form (.c)")
+    AppendMenuW(hMenu, MF_STRING, CTX_NEW_RC_SCRIPT, "New Resource (.rc)")
+    AppendMenuW(hMenu, MF_SEPARATOR, 0, 0)
+    AppendMenuW(hMenu, MF_STRING, CTX_DELETE_FILE,   "Delete Selected File")
+    AppendMenuW(hMenu, MF_STRING, CTX_REFRESH_TREE,  "Refresh Project Tree")
+
+    RtlZeroMemory(pCtxPt, 16)
+    GetCursorPos(pCtxPt)
+    let curX = 0
+    let curY = 0
+    RtlMoveMemory(&curX, pCtxPt, 4)
+    let pPy = pCtxPt + 4
+    RtlMoveMemory(&curY, pPy, 4)
+
+    SetForegroundWindow(hwndOwner)
+    let cmd = TrackPopupMenuEx(hMenu, 258, curX, curY, hwndOwner, 0)
+    DestroyMenu(hMenu)
+    return cmd
+endproc
+
+proc AvisCtx_ReloadTree(hTv)
+    if hTv == 0
+        return 0
+    endif
+    SendMessageW(hTv, TVM_DELETEITEM, 0, TVI_ROOT)
+    AvisTreeMod_LoadFromPhp(hTv, "Project1 (MSVC + AVIS)", "php.exe apps\\avis\\php\\msvc_tree.php apps\\avis apps\\avis\\workspace\\.tree_manifest.txt", "apps\\avis\\workspace\\.tree_manifest.txt")
+    return 1
+endproc
+
+proc AvisCtx_ExecuteAction(hTv, hMdi, childClass, cmd)
+    if cmd == 0
+        return 0
+    endif
+
+    if cmd == CTX_OPEN_FILE
+        AvisIde_OpenTreeSelection(hTv, hMdi, childClass)
+        return 1
+    endif
+
+    if cmd == CTX_NEW_C_FORM
+        WinExec("php.exe apps\\avis\\php\\msvc_context.php new_c", 0)
+        Sleep(250)
+        AvisCtx_ReloadTree(hTv)
+        return 1
+    endif
+
+    if cmd == CTX_NEW_RC_SCRIPT
+        WinExec("php.exe apps\\avis\\php\\msvc_context.php new_rc", 0)
+        Sleep(250)
+        AvisCtx_ReloadTree(hTv)
+        return 1
+    endif
+
+    if cmd == CTX_DELETE_FILE
+        let hSel = AvisTreeMod_GetSelectedTextW(hTv, pCtxSelLabel, 250)
+        if hSel == 0
+            return 0
+        endif
+        RtlZeroMemory(pCtxPhpCmdA, 512)
+        wsprintfA(pCtxPhpCmdA, "php.exe apps\\avis\\php\\msvc_context.php delete \"%ls\"", pCtxSelLabel)
+        WinExec(pCtxPhpCmdA, 0)
+        Sleep(250)
+        AvisCtx_ReloadTree(hTv)
+        return 1
+    endif
+
+    if cmd == CTX_REFRESH_TREE
+        AvisCtx_ReloadTree(hTv)
+        return 1
+    endif
+
+    return 0
+endproc

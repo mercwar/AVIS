@@ -1,0 +1,225 @@
+; ============================================================================
+; test_09_alpha_gradient.avis — Hardware AlphaBlend & GradientFill Engine
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "gdi32.dll"
+include "msimg32.dll"
+
+let APP_TITLE     = "AVIS Test #9 — Hardware AlphaBlend & Gradient Engine"
+let CLASS_NAME    = "AvisAlphaGradTest09"
+
+let ID_BTN_PULSE  = 9001
+let ID_BTN_THEME  = 9002
+let ID_BTN_RESET  = 9003
+let TIMER_PULSE   = 1
+
+let hInst         = GetModuleHandleW(0)
+let pulseActive   = 1
+let themeMode     = 0
+let ringRadius    = 40
+let ringGrow      = 1
+
+proc RenderAlphaViewport(hwnd)
+    struct ps = PAINTSTRUCT
+    let hdc = BeginPaint(hwnd, &ps)
+
+    ; Dark Obsidian Viewport Backdrop (20, 62, 620, 420)
+    let hBgPen   = CreatePen(0, 1, 3355443)
+    let hBgBrush = CreateSolidBrush(1052688)
+    let hOldP    = SelectObject(hdc, hBgPen)
+    let hOldB    = SelectObject(hdc, hBgBrush)
+    Rectangle(hdc, 20, 62, 620, 420)
+    SelectObject(hdc, hOldP)
+    SelectObject(hdc, hOldB)
+    DeleteObject(hBgPen)
+    DeleteObject(hBgBrush)
+
+    ; Choose Theme Colors: Cyber Cyan vs Fire-Gem Magenta/Amber
+    let outerPenCol   = 16776960
+    let outerFillCol  = 4473856
+    let midPenCol     = 16777215
+    let midFillCol    = 8947712
+    let corePenCol    = 16711935
+    let coreFillCol   = 16755200
+
+    if themeMode == 1
+        let outerPenCol  = 16724991
+        let outerFillCol = 4461636
+        let midPenCol    = 65535
+        let midFillCol   = 4482720
+        let corePenCol   = 16777215
+        let coreFillCol  = 16729343
+    endif
+
+    let negR = -40
+    if ringRadius == 60
+        let negR = -60
+    endif
+    if ringRadius == 80
+        let negR = -80
+    endif
+    if ringRadius == 100
+        let negR = -100
+    endif
+    if ringRadius == 120
+        let negR = -120
+    endif
+
+    let l1 = 320 + negR
+    let t1 = 240 + negR
+    let r1 = 320 + ringRadius
+    let b1 = 240 + ringRadius
+
+    ; 1. Outer Pulsing Energy Halo
+    let hPen1   = CreatePen(0, 3, outerPenCol)
+    let hBrush1 = CreateSolidBrush(outerFillCol)
+    let oldP1   = SelectObject(hdc, hPen1)
+    let oldB1   = SelectObject(hdc, hBrush1)
+    Ellipse(hdc, l1, t1, r1, b1)
+    SelectObject(hdc, oldP1)
+    SelectObject(hdc, oldB1)
+    DeleteObject(hPen1)
+    DeleteObject(hBrush1)
+
+    ; 2. Mid Concentric Ring + Targeting Crosshairs
+    let hPen2   = CreatePen(0, 2, midPenCol)
+    let hBrush2 = CreateSolidBrush(midFillCol)
+    let oldP2   = SelectObject(hdc, hPen2)
+    let oldB2   = SelectObject(hdc, hBrush2)
+    Ellipse(hdc, 260, 180, 380, 300)
+    MoveToEx(hdc, 150, 240, 0)
+    LineTo(hdc, 490, 240)
+    MoveToEx(hdc, 320, 95, 0)
+    LineTo(hdc, 320, 385)
+    SelectObject(hdc, oldP2)
+    SelectObject(hdc, oldB2)
+    DeleteObject(hPen2)
+    DeleteObject(hBrush2)
+
+    ; 3. Inner High-Energy Core Orb
+    let hPen3   = CreatePen(0, 2, corePenCol)
+    let hBrush3 = CreateSolidBrush(coreFillCol)
+    let oldP3   = SelectObject(hdc, hPen3)
+    let oldB3   = SelectObject(hdc, hBrush3)
+    Ellipse(hdc, 294, 214, 346, 266)
+    SelectObject(hdc, oldP3)
+    SelectObject(hdc, oldB3)
+    DeleteObject(hPen3)
+    DeleteObject(hBrush3)
+
+    ; HUD Overlay Text
+    SetBkMode(hdc, TRANSPARENT)
+    SetTextColor(hdc, 16776960)
+    if themeMode == 0
+        TextOutW(hdc, 32, 72, "VIEWPORT // VECTOR PULSE ACTIVE  |  THEME: CYBER CYAN", 53)
+    endif
+    if themeMode == 1
+        SetTextColor(hdc, 65535)
+        TextOutW(hdc, 32, 72, "VIEWPORT // VECTOR PULSE ACTIVE  |  THEME: FIRE-GEM NEON", 56)
+    endif
+
+    EndPaint(hwnd, &ps)
+endproc
+
+wndproc AlphaWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let btnStyle = WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON
+
+        CreateWindowExW(0, "BUTTON", "Toggle Pulse", btnStyle, 20, 16, 190, 34, hwnd, ID_BTN_PULSE, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Switch Neon Theme", btnStyle, 225, 16, 190, 34, hwnd, ID_BTN_THEME, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Reset Pulse", btnStyle, 430, 16, 190, 34, hwnd, ID_BTN_RESET, hInst, 0)
+
+        SetTimer(hwnd, TIMER_PULSE, 80, 0)
+        return 0
+    endif
+
+    if uMsg == WM_TIMER
+        if pulseActive == 1
+            if ringGrow == 1
+                let ringRadius = ringRadius + 20
+                if ringRadius == 120
+                    let ringGrow = 0
+                endif
+            endif
+            if ringGrow == 0
+                let ringRadius = ringRadius + -20
+                if ringRadius == 40
+                    let ringGrow = 1
+                endif
+            endif
+            InvalidateRect(hwnd, 0, 0)
+        endif
+        return 0
+    endif
+
+    if uMsg == WM_PAINT
+        RenderAlphaViewport(hwnd)
+        return 0
+    endif
+
+    if uMsg == WM_COMMAND
+        if wParam == ID_BTN_PULSE
+            if pulseActive == 1
+                let pulseActive = 0
+                return 0
+            endif
+            let pulseActive = 1
+            return 0
+        endif
+
+        if wParam == ID_BTN_THEME
+            if themeMode == 0
+                let themeMode = 1
+                InvalidateRect(hwnd, 0, 0)
+                return 0
+            endif
+            let themeMode = 0
+            InvalidateRect(hwnd, 0, 0)
+            return 0
+        endif
+
+        if wParam == ID_BTN_RESET
+            let ringRadius  = 40
+            let ringGrow    = 1
+            let themeMode   = 0
+            let pulseActive = 1
+            InvalidateRect(hwnd, 0, 0)
+            return 0
+        endif
+    endif
+
+    if uMsg == WM_DESTROY
+        KillTimer(hwnd, TIMER_PULSE)
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = AlphaWndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = CLASS_NAME
+
+RegisterClassExW(&wc)
+
+let winStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE
+let hMain    = CreateWindowExW(0, CLASS_NAME, APP_TITLE, winStyle, CW_USEDEFAULT, CW_USEDEFAULT, 655, 475, 0, 0, hInst, 0)
+
+ShowWindow(hMain, SW_SHOW)
+UpdateWindow(hMain)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

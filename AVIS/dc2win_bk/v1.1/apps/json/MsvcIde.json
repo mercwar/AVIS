@@ -1,0 +1,285 @@
+{
+  "default_node": "main",
+  "windows": {
+    "main": {
+      "window": {
+        "id": 5101,
+        "title": "AVIS Code Studio — MSVC & AVIS Native IDE",
+        "x": 60,
+        "y": 35,
+        "w": 1440,
+        "h": 880,
+        "font_name": "Segoe UI",
+        "font_size": 10,
+        "control_mode": "ocx"
+      },
+      "controls": [
+        {
+          "id": 2006,
+          "type": "combobox",
+          "dropdown_style": "droplist",
+          "items": [
+            "New C Source (.c)",
+            "New C Header (.h)",
+            "New AVIS App (.avis)",
+            "New Proc JSON (.json)",
+            "New Batch Task (.bat)",
+            "Register Explorer Context Menus",
+            "Delete Active File"
+          ],
+          "selected_index": 0,
+          "x": 8,
+          "y": 7,
+          "w": 198,
+          "h": 26
+        },
+        {
+          "id": 1001,
+          "type": "push",
+          "caption": "Create / Run Action",
+          "action": "ide_context_action",
+          "x": 210,
+          "y": 6,
+          "w": 128,
+          "h": 28
+        },
+        {
+          "id": 1003,
+          "type": "push",
+          "caption": "Save",
+          "action": "ide_save",
+          "x": 342,
+          "y": 6,
+          "w": 52,
+          "h": 28
+        },
+        {
+          "id": 2004,
+          "type": "combobox",
+          "dropdown_style": "droplist",
+          "items": [
+            "Build DLL (/LD /O2)",
+            "Build EXE (/O2)",
+            "Compile AVIS (.bin)",
+            "Run Batch (.bat)",
+            "Package Standalone (.exe)"
+          ],
+          "selected_index": 0,
+          "x": 398,
+          "y": 7,
+          "w": 168,
+          "h": 26
+        },
+        {
+          "id": 1004,
+          "type": "defpush",
+          "caption": "Build",
+          "action": "ide_build",
+          "x": 570,
+          "y": 6,
+          "w": 62,
+          "h": 28
+        },
+        {
+          "id": 1005,
+          "type": "push",
+          "caption": "Run",
+          "action": "ide_run",
+          "x": 636,
+          "y": 6,
+          "w": 50,
+          "h": 28
+        },
+        {
+          "id": 2005,
+          "type": "edit",
+          "text": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\dll\\projects\\cobj\\avis_xml.c",
+          "x": 692,
+          "y": 7,
+          "w": 392,
+          "h": 26,
+          "dock": "fill-width",
+          "right_margin": 356
+        },
+        {
+          "id": 1009,
+          "type": "push",
+          "caption": "Format JSON",
+          "action": "ide_format_json",
+          "x": 1090,
+          "y": 6,
+          "w": 86,
+          "h": 28,
+          "dock": "anchor-right",
+          "right_offset": 264
+        },
+        {
+          "id": 1008,
+          "type": "push",
+          "caption": "Solution XML",
+          "action": "ide_open_xml",
+          "x": 1180,
+          "y": 6,
+          "w": 86,
+          "h": 28,
+          "dock": "anchor-right",
+          "right_offset": 174
+        },
+        {
+          "id": 1006,
+          "type": "push",
+          "caption": "Fetch WS2",
+          "action": "ide_fetch_url",
+          "x": 1270,
+          "y": 6,
+          "w": 82,
+          "h": 28,
+          "dock": "anchor-right",
+          "right_offset": 88
+        },
+        {
+          "id": 1007,
+          "type": "push",
+          "caption": "Docs",
+          "action": "ide_toggle_docs",
+          "x": 1356,
+          "y": 6,
+          "w": 74,
+          "h": 28,
+          "dock": "anchor-right",
+          "right_offset": 10
+        },
+        {
+          "id": 2008,
+          "type": "combobox",
+          "dropdown_style": "droplist",
+          "items": [
+            "Workspace: All Project Folders",
+            "Workspace: C/C++ DLL Sources",
+            "Workspace: AVIS Apps & Mods",
+            "Workspace: OCX Controls",
+            "Workspace: Window & Click Engine"
+          ],
+          "selected_index": 0,
+          "action": "ide_workspace_changed",
+          "x": 8,
+          "y": 40,
+          "w": 220,
+          "h": 24
+        },
+        {
+          "id": 1002,
+          "type": "push",
+          "caption": "↻",
+          "action": "ide_reload_files",
+          "x": 232,
+          "y": 40,
+          "w": 36,
+          "h": 24
+        },
+        {
+          "id": 2001,
+          "type": "listbox",
+          "items": [],
+          "x": 8,
+          "y": 68,
+          "w": 260,
+          "h": 544,
+          "dock": "fill-height",
+          "bottom_margin": 268,
+          "action": "file_selected"
+        },
+        {
+          "id": 3002,
+          "type": "label",
+          "caption": "Editor",
+          "x": 276,
+          "y": 42,
+          "w": 774,
+          "h": 20,
+          "dock": "fill-width",
+          "right_margin": 390
+        },
+        {
+          "id": 2002,
+          "type": "edit",
+          "multiline": true,
+          "text": "// Select a file from Explorer or use the Context Action menu above.\r\n",
+          "font_name": "Consolas",
+          "font_size": 10,
+          "x": 276,
+          "y": 68,
+          "w": 774,
+          "h": 544,
+          "dock": "fill-client",
+          "right_margin": 390,
+          "bottom_margin": 268
+        },
+        {
+          "id": 3003,
+          "type": "label",
+          "caption": "Terminal >",
+          "x": 8,
+          "y": 622,
+          "w": 72,
+          "h": 22,
+          "dock": "anchor-bottom",
+          "bottom_offset": 236
+        },
+        {
+          "id": 2007,
+          "type": "edit",
+          "text": "dir C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\ext\\*.dll",
+          "font_name": "Consolas",
+          "font_size": 9,
+          "x": 82,
+          "y": 620,
+          "w": 886,
+          "h": 24,
+          "dock": "anchor-bottom",
+          "bottom_offset": 236
+        },
+        {
+          "id": 1010,
+          "type": "push",
+          "caption": "Exec Cmd",
+          "action": "ide_exec_terminal",
+          "x": 972,
+          "y": 619,
+          "w": 78,
+          "h": 26,
+          "dock": "anchor-bottom",
+          "bottom_offset": 235
+        },
+        {
+          "id": 2003,
+          "type": "edit",
+          "multiline": true,
+          "readonly": true,
+          "text": "[AVIS Code Studio] Ready.\r\n",
+          "font_name": "Consolas",
+          "font_size": 9,
+          "x": 8,
+          "y": 648,
+          "w": 1042,
+          "h": 222,
+          "dock": "anchor-bottom",
+          "bottom_offset": 10
+        },
+        {
+          "id": 6001,
+          "bin": "wv2.bin",
+          "type": "webview",
+          "url": "https://microsoft.com",
+          "user_data_dir": "cache\\wv2_msvc_ide",
+          "x": 1058,
+          "y": 40,
+          "w": 372,
+          "h": 830,
+          "dock": "anchor-right",
+          "right_offset": 10
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,51 @@
+// AVIS Instance 1 - Sender
+use_header "ext\windows_hdr.dll"
+load_dll "kernel32.dll"
+load_dll "user32.dll"
+load_dll "gdi32.dll"
+
+hInst = GetModuleHandleW(0)
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = 6
+wc.lpszClassName = "AvisSenderClass"
+atom = RegisterClassExW(&wc)
+
+win = CreateWindowExW(0, "AvisSenderClass", "Avis Instance 1 - Sender", WS_OVERLAPPEDWINDOW, 150, 150, 480, 260, 0, 0, hInst, 0)
+
+lbl = CreateWindowExW(0, "STATIC", "Payload to send as cdata:", WS_CHILD | WS_VISIBLE, 25, 25, 260, 20, win, 101, hInst, 0)
+txt = CreateWindowExW(WS_EX_CLIENTEDGE, "EDIT", "PING_CDATA_01", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL, 25, 50, 280, 26, win, 102, hInst, 0)
+btn = CreateWindowExW(0, "BUTTON", "Send cdata", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 320, 50, 110, 26, win, 103, hInst, 0)
+status = CreateWindowExW(0, "STATIC", "Status: Ready (Click Send cdata)", WS_CHILD | WS_VISIBLE, 25, 100, 410, 24, win, 104, hInst, 0)
+
+ShowWindow(win, SW_SHOW)
+UpdateWindow(win)
+
+WNDCLASSEXW cdataBuf
+MSG msg
+
+while GetMessageW(&msg, 0, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+
+    // GetCapture() returns btn's HWND only while the button is actively being clicked
+    cap = GetCapture()
+    while cap
+        targetHwnd = FindWindowW(0, "Avis Instance 2 - Receiver")
+        while targetHwnd
+            targetEdit = FindWindowExW(targetHwnd, 0, "EDIT", 0)
+            GetWindowTextW(txt, &cdataBuf, 38)
+            SendMessageW(targetEdit, 12, 0, &cdataBuf)
+            SetWindowTextW(status, "Status: Sent cdata to Receiver!")
+            targetHwnd = 0
+        end
+        ReleaseCapture()
+        cap = 0
+    end
+end
+ExitProcess(0)

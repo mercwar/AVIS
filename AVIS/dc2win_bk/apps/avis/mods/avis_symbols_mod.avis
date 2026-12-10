@@ -1,0 +1,58 @@
+; ============================================================================
+; avis_symbols_mod.avis — PCRE2 Symbol TreeView & Scintilla Focus/Line Jump
+; ============================================================================
+
+include "ext\avis_cobj.dll"
+
+let SCI_GOTOLINE      = 2024
+let SCI_SCROLLCARET   = 2169
+let SCI_ENSUREVISIBLE = 2234
+let SCI_GRABFOCUS     = 2400
+let WM_MDIACTIVATE    = 546
+
+proc AvisSymbols_LoadForFile(hwndMain, unusedTag)
+    let hSymTv = GetDlgItem(hwndMain, AVIS_PROP_ID)
+    if hSymTv == 0
+        return 0
+    endif
+
+    return AvisCobj_FillSymbolTreeW(hSymTv, pIdePathW)
+endproc
+
+proc AvisSymbols_JumpToSelected(hwndMain, hMdi)
+    let hSymTv = GetDlgItem(hwndMain, AVIS_PROP_ID)
+    if hSymTv == 0
+        return 0
+    endif
+
+    let lineNum = AvisCobj_GetSelectedSymbolLineW(hSymTv)
+    if lineNum == 0
+        return 0
+    endif
+
+    if hMdi == 0
+        return 0
+    endif
+
+    let hChild = SendMessageW(hMdi, WM_MDIGETACTIVE, 0, 0)
+    if hChild == 0
+        return 0
+    endif
+
+    let hSci = GetDlgItem(hChild, AVIS_EDITOR_ID)
+    if hSci == 0
+        return 0
+    endif
+
+    ; Activate MDI child editor, grab focus into Scintilla, and jump to line
+    SendMessageW(hMdi, WM_MDIACTIVATE, hChild, 0)
+    BringWindowToTop(hChild)
+    SetFocus(hSci)
+    SendMessageA(hSci, SCI_GRABFOCUS, 0, 0)
+
+    let zeroLine = lineNum + -1
+    SendMessageA(hSci, SCI_ENSUREVISIBLE, zeroLine, 0)
+    SendMessageA(hSci, SCI_GOTOLINE, zeroLine, 0)
+    SendMessageA(hSci, SCI_SCROLLCARET, 0, 0)
+    return lineNum
+endproc

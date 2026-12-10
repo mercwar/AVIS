@@ -1,0 +1,46 @@
+<?php
+// custom_button.avis -> Compile to custom_button.bin
+return new class {
+    public int $hwnd   = 0;
+    public int $id     = 0;
+    public int $clicks = 0;
+
+    public function mount($u32, $k32, callable $toWide, int $parentHwnd, int $x, int $y, int $w, int $h, int $id, string $caption = 'Custom .bin Button'): int {
+        $this->id = $id;
+        $hInst = (int)$k32->GetModuleHandleW(null);
+
+        // WS_CHILD (0x40000000) | WS_VISIBLE (0x10000000) | BS_PUSHBUTTON (0x0) = 0x50000000
+        $this->hwnd = (int)$u32->CreateWindowExW(
+            0,
+            $toWide('BUTTON'),
+            $toWide($caption),
+            0x50000000,
+            $x, $y, $w, $h,
+            $parentHwnd,
+            $id,
+            $hInst,
+            null
+        );
+
+        return $this->hwnd;
+    }
+
+    public function setText($u32, callable $toWide, string $text): void {
+        if ($this->hwnd !== 0) {
+            $u32->SetWindowTextW($this->hwnd, $toWide($text));
+        }
+    }
+
+    public function onCommand($u32, callable $toWide, int $notifyCode): void {
+        if ($notifyCode === 0 && $this->hwnd !== 0) { // BN_CLICKED = 0
+            $this->clicks++;
+            $this->setText($u32, $toWide, "Clicked {$this->clicks}x (.bin Control Active)");
+            $u32->MessageBoxW(
+                0,
+                $toWide("custom_button.bin (ID {$this->id}) handled BN_CLICKED #{$this->clicks}!"),
+                $toWide("AVIS v1.1 .bin Control"),
+                64
+            );
+        }
+    }
+};

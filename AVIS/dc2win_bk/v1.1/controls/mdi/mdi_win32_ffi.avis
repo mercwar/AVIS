@@ -1,0 +1,108 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\mdi\mdi_win32_ffi.avis
+return new class {
+    public $k32 = null;
+    public $u32 = null;
+    public $ole = null;
+
+    public function init(string $logFile): void {
+        $this->k32 = FFI::cdef("
+            uintptr_t GetModuleHandleW(const uint16_t* lpModuleName);
+            uintptr_t LoadLibraryW(const uint16_t* lpLibFileName);
+            uintptr_t GetProcAddress(uintptr_t hModule, const char* lpProcName);
+            int       MultiByteToWideChar(uint32_t CodePage, uint32_t dwFlags, const char* lpMultiByteStr, int cbMultiByte, uint16_t* lpWideCharStr, int cchWideChar);
+        ", "kernel32.dll");
+
+        $this->u32 = FFI::cdef("
+            typedef intptr_t (*WNDPROC)(uintptr_t hwnd, uint32_t msg, uintptr_t wParam, intptr_t lParam);
+
+            typedef struct {
+                uint32_t        cbSize;
+                uint32_t        style;
+                WNDPROC         lpfnWndProc;
+                int32_t         cbClsExtra;
+                int32_t         cbWndExtra;
+                uintptr_t       hInstance;
+                uintptr_t       hIcon;
+                uintptr_t       hCursor;
+                uintptr_t       hbrBackground;
+                const uint16_t* lpszMenuName;
+                const uint16_t* lpszClassName;
+                uintptr_t       hIconSm;
+            } WNDCLASSEXW;
+
+            typedef struct {
+                uintptr_t hwnd;
+                uint32_t  message;
+                uintptr_t wParam;
+                intptr_t  lParam;
+                uint32_t  time;
+                int32_t   pt_x;
+                int32_t   pt_y;
+            } MSG;
+
+            typedef struct {
+                int32_t left;
+                int32_t top;
+                int32_t right;
+                int32_t bottom;
+            } RECT;
+
+            typedef struct {
+                uintptr_t hWindowMenu;
+                uint32_t  idFirstChild;
+            } CLIENTCREATESTRUCT;
+
+            uint16_t  RegisterClassExW(const WNDCLASSEXW* lpwcx);
+            int       UnregisterClassW(const uint16_t* lpClassName, uintptr_t hInstance);
+            uintptr_t CreateWindowExW(uint32_t dwExStyle, const uint16_t* lpClassName, const uint16_t* lpWindowName, uint32_t dwStyle, int x, int y, int nWidth, int nHeight, uintptr_t hWndParent, uintptr_t hMenu, uintptr_t hInstance, void* lpParam);
+            uintptr_t CreateMDIWindowW(const uint16_t* lpClassName, const uint16_t* lpWindowName, uint32_t dwStyle, int X, int Y, int nWidth, int nHeight, uintptr_t hWndParent, uintptr_t hInstance, intptr_t lParam);
+            int       DestroyWindow(uintptr_t hWnd);
+            int       GetClientRect(uintptr_t hWnd, RECT* lpRect);
+            int       ShowWindow(uintptr_t hWnd, int nCmdShow);
+            int       UpdateWindow(uintptr_t hWnd);
+            int       GetMessageW(MSG* lpMsg, uintptr_t hWnd, uint32_t wMsgFilterMin, uint32_t wMsgFilterMax);
+            int       TranslateMessage(const MSG* lpMsg);
+            int       TranslateMDISysAccel(uintptr_t hWndClient, MSG* lpMsg);
+            intptr_t  DispatchMessageW(const MSG* lpMsg);
+            intptr_t  DefWindowProcW(uintptr_t hWnd, uint32_t msg, uintptr_t wParam, intptr_t lParam);
+            intptr_t  DefFrameProcW(uintptr_t hWnd, uintptr_t hWndMDIClient, uint32_t uMsg, uintptr_t wParam, intptr_t lParam);
+            intptr_t  DefMDIChildProcW(uintptr_t hWnd, uint32_t uMsg, uintptr_t wParam, intptr_t lParam);
+            intptr_t  SendMessageW(uintptr_t hWnd, uint32_t Msg, uintptr_t wParam, intptr_t lParam);
+            uintptr_t SetTimer(uintptr_t hWnd, uintptr_t nIDEvent, uint32_t uElapse, void* lpTimerFunc);
+            int       KillTimer(uintptr_t hWnd, uintptr_t nIDEvent);
+            uintptr_t GetParent(uintptr_t hWnd);
+            void      PostQuitMessage(int nExitCode);
+            int       SetWindowPos(uintptr_t hWnd, uintptr_t hWndInsertAfter, int X, int Y, int cx, int cy, uint32_t uFlags);
+            uintptr_t LoadCursorW(uintptr_t hInstance, uintptr_t lpCursorName);
+        ", "user32.dll");
+
+        $this->ole = FFI::cdef("long OleInitialize(void* pvReserved);", "ole32.dll");
+        $oleHr = (int)$this->ole->OleInitialize(null);
+        if ($oleHr < 0 && $oleHr !== -2147417850) {
+            @file_put_contents($logFile, sprintf("[WARN] OleInitialize hr=0x%08X\n", $oleHr), FILE_APPEND);
+        }
+    }
+
+    public function uptr(int $v) {
+        return FFI::cast('uintptr_t', $v);
+    }
+
+    public function iptr(int $v) {
+        return FFI::cast('intptr_t', $v);
+    }
+
+    public function toInt($val): int {
+        return is_int($val) ? $val : (int)FFI::cast('uintptr_t', $val);
+    }
+
+    public function toWide(string $utf8): FFI\CData {
+        $len = $this->k32->MultiByteToWideChar(65001, 0, $utf8, -1, null, 0);
+        if ($len <= 0) {
+            $len = 1;
+        }
+        $buf = $this->k32->new("uint16_t[$len]");
+        $this->k32->MultiByteToWideChar(65001, 0, $utf8, -1, $buf, $len);
+        return $buf;
+    }
+};

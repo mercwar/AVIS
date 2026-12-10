@@ -1,0 +1,7 @@
+@avis
+    header "ext\windows_hdr.dll"
+    import "kernel32.dll"
+    import "user32.dll"
+@end
+
+MessageBoxW(NULL, "Step 1 OK: avis.dll + windows_hdr.dll + user32.dll", "AVIS Diagnostic", 0x40)

@@ -1,0 +1,172 @@
+{
+  "default_node": "main",
+  "windows": {
+    "main": {
+      "window": {
+        "id": 5001,
+        "title": "AVIS v1.1 — Common Controls & All OCX Host",
+        "x": 140,
+        "y": 80,
+        "w": 920,
+        "h": 640,
+        "font_name": "Segoe UI",
+        "font_size": 10,
+        "control_mode": "ocx"
+      },
+      "controls": [
+        {
+          "id": 1001,
+          "type": "groupbox",
+          "caption": "OCX & Common Controls (controls/ocx/)",
+          "x": 16,
+          "y": 10,
+          "w": 888,
+          "h": 116,
+          "dock": "fill-width",
+          "right_margin": 16
+        },
+        {
+          "id": 1002,
+          "type": "defpush",
+          "caption": "Run Action",
+          "show_click_count": true,
+          "x": 30,
+          "y": 36,
+          "w": 150,
+          "h": 32,
+          "events": { "on_click": "run_action" }
+        },
+        {
+          "id": 1003,
+          "type": "autocheckbox",
+          "caption": "Enable URL Bar",
+          "checked": 1,
+          "x": 196,
+          "y": 40,
+          "w": 150,
+          "h": 26,
+          "events": { "on_change": "toggle_input" }
+        },
+        {
+          "id": 1004,
+          "type": "autoradio",
+          "group": true,
+          "caption": "Option 1",
+          "checked": 1,
+          "x": 360,
+          "y": 40,
+          "w": 95,
+          "h": 26
+        },
+        {
+          "id": 1005,
+          "type": "autoradio",
+          "caption": "Option 2",
+          "checked": 0,
+          "x": 462,
+          "y": 40,
+          "w": 95,
+          "h": 26
+        },
+        {
+          "id": 2004,
+          "type": "combobox",
+          "dropdown_style": "droplist",
+          "items": ["http://cron.iblogger.org", "https://example.com", "about:blank"],
+          "selected_index": 0,
+          "x": 570,
+          "y": 38,
+          "w": 316,
+          "h": 28,
+          "dock": "fill-width",
+          "right_margin": 32,
+          "action": "combo_changed"
+        },
+        {
+          "id": 2001,
+          "type": "label",
+          "caption": "Target URL:",
+          "x": 30,
+          "y": 82,
+          "w": 82,
+          "h": 24
+        },
+        {
+          "id": 2002,
+          "type": "edit",
+          "text": "http://cron.iblogger.org",
+          "x": 116,
+          "y": 78,
+          "w": 570,
+          "h": 28,
+          "dock": "fill-width",
+          "right_margin": 230
+        },
+        {
+          "id": 1007,
+          "type": "push",
+          "caption": "Navigate",
+          "x": 698,
+          "y": 78,
+          "w": 90,
+          "h": 28,
+          "dock": "anchor-right",
+          "right_offset": 130,
+          "events": { "on_click": "nav_go" }
+        },
+        {
+          "id": 1006,
+          "type": "push",
+          "caption": "Close",
+          "x": 796,
+          "y": 78,
+          "w": 90,
+          "h": 28,
+          "dock": "anchor-right",
+          "right_offset": 32,
+          "events": { "on_click": "close_window" }
+        },
+        {
+          "id": 2006,
+          "type": "trackbar",
+          "min": 0,
+          "max": 100,
+          "value": 65,
+          "x": 16,
+          "y": 136,
+          "w": 430,
+          "h": 32,
+          "action": "slider_moved"
+        },
+        {
+          "id": 2007,
+          "type": "progressbar",
+          "min": 0,
+          "max": 100,
+          "value": 65,
+          "smooth": true,
+          "x": 460,
+          "y": 140,
+          "w": 444,
+          "h": 24,
+          "dock": "fill-width",
+          "right_margin": 16
+        },
+        {
+          "id": 6001,
+          "bin": "wv2.bin",
+          "type": "webview",
+          "url": "http://cron.iblogger.org",
+          "user_data_dir": "cache\\wv2_cmn_profile",
+          "x": 16,
+          "y": 176,
+          "w": 888,
+          "h": 448,
+          "dock": "fill-client",
+          "right_margin": 16,
+          "bottom_margin": 16
+        }
+      ]
+    }
+  }
+}

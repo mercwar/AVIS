@@ -1,0 +1,42 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\apps\MsvcDllStudio.avis
+$v11Root = realpath(__DIR__ . '\\..') ?: (__DIR__ . '\\..');
+$modDir  = $v11Root . '\\apps\\mod\\MsvcDllStudio';
+$logFile = __DIR__ . '\\studio_boot.log';
+$step = function (string $msg) use ($logFile): void {
+    file_put_contents($logFile, '[' . date('H:i:s') . "] {$msg}\r\n", FILE_APPEND);
+};
+@unlink($logFile);
+
+$step('1. Loading dll_ffi.avis');
+$ffi = require "{$modDir}\\dll_ffi.avis";
+$ffi->init($v11Root);
+
+$step('2. Loading dll_compiler & dll_studio_app');
+$comp = (require "{$modDir}\\dll_compiler.avis")->create($ffi);
+$app  = (require "{$modDir}\\dll_studio_app.avis")->create($ffi, $comp, $v11Root);
+
+$step('3. Loading cmn_win_window.avis');
+$win  = require $v11Root . '\\controls\\window\\cmn_win_window.avis';
+$vars = ['active_file' => '', 'msvc_ready' => false];
+
+$step('4. loadJson(MsvcDllStudio.json)');
+$win->loadJson($v11Root . '\\apps\\json\\MsvcDllStudio.json');
+
+$step('5. populateTree');
+$app->populateTree($win);
+
+$win->on('*', function ($sender, array $ev) use ($win, $app, $comp, &$vars) {
+    $action = (string)($ev['action'] ?? '');
+    if ($action !== '') {
+        if (!$vars['msvc_ready'] && in_array($action, ['dll_build', 'ctx_build_dll', 'dll_build_all', 'dll_exports'], true)) {
+            $app->log($win, $comp->initMsvc());
+            $vars['msvc_ready'] = true;
+        }
+        $app->handleAction($win, $action, $ev, $vars);
+    }
+});
+
+$step('6. Entering $win->run()');
+$win->run();
+$step('7. Exited cleanly');

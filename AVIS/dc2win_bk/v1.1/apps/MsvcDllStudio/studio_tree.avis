@@ -1,0 +1,123 @@
+<?php
+return new class {
+    private $env;
+    private $win;
+    private $editor;
+    private $bld;
+
+    public function bind($env, $win, $editor, $bld): self {
+        $this->env    = $env;
+        $this->win    = $win;
+        $this->editor = $editor;
+        $this->bld    = $bld;
+        return $this;
+    }
+
+    public function addDirNodes(int $hParent, string $dir, int $depth, int $maxDepth): void {
+        if ($depth > $maxDepth || !is_dir($dir) || !$this->env->has('AvisTree_AddNodeW')) return;
+        $ds    = DIRECTORY_SEPARATOR;
+        $items = @scandir($dir) ?: array();
+        foreach ($items as $entry) {
+            if ($entry === '.' || $entry === '..') continue;
+            $full  = rtrim($dir, $ds) . $ds . $entry;
+            $isDir = is_dir($full) ? 1 : 0;
+            $hNode = (int)$this->env->AvisTree_AddNodeW($this->win->hTree, $hParent, $this->env->w($entry), $this->env->w($full), $isDir);
+            if ($hNode !== 0 && $isDir === 1 && $depth < $maxDepth) {
+                $this->addDirNodes($hNode, $full, $depth + 1, $maxDepth);
+            }
+        }
+    }
+
+    public function refresh(): void {
+        if ($this->win->hTree === 0 || !$this->env->has('AvisTree_Clear')) return;
+        $ds = DIRECTORY_SEPARATOR;
+        $this->env->AvisTree_Clear($this->win->hTree);
+
+        $projDir = $this->env->v11Root . $ds . 'dll' . $ds . 'projects';
+        if (is_dir($projDir)) {
+            $hRoot = (int)$this->env->AvisTree_AddNodeW($this->win->hTree, 0, $this->env->w('projects'), $this->env->w($projDir), 1);
+            if ($hRoot !== 0) {
+                $this->addDirNodes($hRoot, $projDir, 0, 1);
+                $this->env->AvisTree_Expand($this->win->hTree, $hRoot, 1);
+            }
+        }
+        foreach (array('C', 'D', 'E', 'F') as $ltr) {
+            $drv = $ltr . ':' . $ds;
+            if (is_dir($drv)) {
+                $this->env->AvisTree_AddNodeW($this->win->hTree, 0, $this->env->w($drv), $this->env->w(rtrim($drv, $ds)), 1);
+            }
+        }
+    }
+
+    public function selectedPath(): string {
+        if ($this->win->hTree === 0 || !$this->env->has('AvisTree_GetSelectedItem')) return '';
+        $hSel = (int)$this->env->AvisTree_GetSelectedItem($this->win->hTree);
+        if ($hSel === 0) return '';
+        $buf = $this->env->wBuf(1024);
+        $this->env->AvisTree_GetItemTagW($this->win->hTree, $hSel, $buf, 1024);
+        return trim($this->env->u($buf, 1024));
+    }
+
+    public function showMenu(): void {
+        $ds    = DIRECTORY_SEPARATOR;
+        $hRoot = (int)$this->env->CreatePopupMenu();
+        $hFile = (int)$this->env->CreatePopupMenu();
+
+        $mfStr = $this->env->c('MF_STRING');
+        $mfSep = $this->env->c('MF_SEPARATOR');
+        $mfPop = $this->env->c('MF_POPUP');
+
+        $this->env->AppendMenuW($hFile, $mfStr, 9101, $this->env->w('Create File Here (.c)'));
+        $this->env->AppendMenuW($hFile, $mfStr, 9102, $this->env->w('Create Header Here (.h)'));
+        $this->env->AppendMenuW($hFile, $mfStr, 9103, $this->env->w('Create AVIS Script Here (.avis)'));
+        $this->env->AppendMenuW($hFile, $mfStr, 9104, $this->env->w('Create Folder Here'));
+        $this->env->AppendMenuW($hFile, $mfSep, 0,    null);
+        $this->env->AppendMenuW($hFile, $mfStr, 9105, $this->env->w('New DLL Module (.c/.h/.def)'));
+        $this->env->AppendMenuW($hFile, $mfSep, 0,    null);
+        $this->env->AppendMenuW($hFile, $mfStr, 9106, $this->env->w('Delete Selected File'));
+
+        $this->env->AppendMenuW($hRoot, $mfPop, $hFile, $this->env->w('File'));
+        $this->env->AppendMenuW($hRoot, $mfSep, 0,      null);
+        $this->env->AppendMenuW($hRoot, $mfStr, 9107,   $this->env->w('Build Selected DLL'));
+        $this->env->AppendMenuW($hRoot, $mfStr, 9108,   $this->env->w('Refresh Tree'));
+
+        $n2 = 2; $i0 = 0; $i1 = 1;
+        $pt = $this->env->hdr->new("int32_t[{$n2}]");
+        $this->env->GetCursorPos(FFI::addr($pt));
+        $this->env->SetForegroundWindow($this->win->hwnd);
+
+        $flags = $this->env->c('TPM_RETURNCMD') | $this->env->c('TPM_RIGHTBUTTON');
+        $cmd   = (int)$this->env->TrackPopupMenu($hRoot, $flags, (int)$pt[$i0], (int)$pt[$i1], 0, $this->win->hwnd, null);
+        $this->env->DestroyMenu($hRoot);
+        if ($cmd === 0) return;
+
+        $sel  = $this->selectedPath();
+        $dir  = ($sel !== '' && is_dir($sel)) ? $sel : ($sel !== '' ? dirname($sel) : ($this->env->v11Root . $ds . 'dll' . $ds . 'projects'));
+        $base = preg_replace('/[^a-zA-Z0-9_]/', '', trim($this->win->getText(2006))) ?: 'new_file';
+
+        if ($cmd === 9101 || $cmd === 9102 || $cmd === 9103) {
+            $ext = ($cmd === 9101) ? 'c' : (($cmd === 9102) ? 'h' : 'avis');
+            $f   = rtrim($dir, $ds) . $ds . $base . '.' . $ext;
+            if (!file_exists($f)) file_put_contents($f, $ext === 'avis' ? "<?php\r\n" : "// {$base}.{$ext}\r\n");
+            $this->refresh();
+            $this->editor->openFile($f);
+        } elseif ($cmd === 9104) {
+            @mkdir(rtrim($dir, $ds) . $ds . $base, 0777, true);
+            $this->refresh();
+        } elseif ($cmd === 9105) {
+            $c = $this->bld->scaffoldModule($this->win->getText(2006));
+            $this->refresh();
+            $this->editor->openFile($c);
+        } elseif ($cmd === 9106 && $sel !== '' && is_file($sel)) {
+            @unlink($sel);
+            $this->refresh();
+            $this->editor->log("[DELETE] {$sel}");
+        } elseif ($cmd === 9107) {
+            if ($sel !== '' && is_file($sel)) $this->editor->openFile($sel);
+            $src = $this->editor->saveActive();
+            if ($src !== '') $this->editor->log($this->bld->buildDll($src, false));
+        } elseif ($cmd === 9108) {
+            $this->refresh();
+        }
+    }
+};

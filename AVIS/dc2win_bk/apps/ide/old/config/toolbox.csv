@@ -1,0 +1,8 @@
+ControlName|Win32Class|StyleHex|DefaultW|DefaultH|DefaultText|EventPrefix
+CommandButton|BUTTON|0x50000000|120|32|Command1|OnClick_
+TextBox|EDIT|0x50800080|200|28|Text1|OnChange_
+Label|STATIC|0x50000000|160|22|Label1|OnStatic_
+ListBox|LISTBOX|0x50A00101|200|140||OnSelect_
+CheckBox|BUTTON|0x50000003|140|24|Check1|OnCheck_
+GroupBox|BUTTON|0x50000007|260|160|Frame1|OnFrame_
+ProgressBar|msctls_progress32|0x50000001|220|24||OnProg_

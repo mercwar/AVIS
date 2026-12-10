@@ -1,0 +1,86 @@
+# avis_treeview.avis — Composite Drive & Filtered Folder Tree View (loads from ext/)
+use_header "ext/windows_hdr.dll"
+load_dll "ext/avis_btn.dll"
+load_dll "ext/avis_edit.dll"
+load_dll "ext/avis_listbox.dll"
+load_dll "ext/avis_combo.dll"
+load_dll "ext/avis_treeview.dll"
+
+hInst = GetModuleHandleW(0)
+className = "AvisCompositeTreeWnd"
+windowTitle = "AVIS v1.0 — Drive & Filtered Folder Tree View"
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(0, MAKEINTRESOURCE(32512))
+wc.hbrBackground = CreateSolidBrush(RGB(12, 16, 26))
+wc.lpszClassName = className
+
+RegisterClassExW(&wc)
+
+hwnd = CreateWindowExW(0, className, windowTitle, WS_OVERLAPPEDWINDOW | WS_VISIBLE, 120, 70, 820, 650, 0, 0, hInst, 0)
+
+btnAll    = Btn_Create(hwnd, 40,  72, 230, 42, "ALL DRIVES")
+btnDrive  = Btn_Create(hwnd, 290, 72, 230, 42, "ONE DRIVE")
+btnFolder = Btn_Create(hwnd, 540, 72, 240, 42, "LOAD FOLDER")
+
+editTarget  = Edit_Create(hwnd, 40,  130, 440, 42, "Enter drive (C:\\) or folder path...")
+Edit_SetText(editTarget, "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS")
+
+comboFilter = Combo_Create(hwnd, 500, 130, 280, 42, "Select File Filter...")
+Combo_AddItem(comboFilter, "ALL FILES (*.*)", "*")
+Combo_AddItem(comboFilter, "AVIS SCRIPTS (*.avis)", ".avis")
+Combo_AddItem(comboFilter, "C / HEADER (*.c;*.h)", ".c;.h")
+Combo_AddItem(comboFilter, "BATCH & DEF (*.bat;*.def)", ".bat;.def")
+Combo_AddItem(comboFilter, "EXE & DLL (*.exe;*.dll)", ".exe;.dll")
+
+listTree     = List_Create(hwnd, 40, 192, 740, 340)
+editSelected = Edit_Create(hwnd, 40, 550, 740, 40, "Selected file or folder full address...")
+
+tv = Tree_Create(hwnd, listTree, comboFilter, editTarget, editSelected, btnAll, btnDrive, btnFolder)
+Tree_LoadAllDrives(tv)
+
+on_paint hwnd
+    PAINTSTRUCT ps
+    hdc = BeginPaint(hwnd, &ps)
+
+    SetBkMode(hdc, 1)
+    SetTextColor(hdc, RGB(0, 229, 255))
+    TextOutW(hdc, 40, 34, "AVIS DRIVE & FILTERED DIRECTORY TREE VIEW", 41)
+
+    Btn_Draw(btnAll, hdc)
+    Btn_Draw(btnDrive, hdc)
+    Btn_Draw(btnFolder, hdc)
+    Edit_Draw(editTarget, hdc)
+    List_Draw(listTree, hdc)
+    Edit_Draw(editSelected, hdc)
+    Combo_Draw(comboFilter, hdc)
+
+    SetTextColor(hdc, RGB(140, 175, 200))
+    TextOutW(hdc, 40, 602, "Double-Click or Press Enter on Folder/Drive to Expand | Bottom Box = Full Address Data", 86)
+
+    EndPaint(hwnd, &ps)
+end
+
+ShowWindow(hwnd, 5)
+UpdateWindow(hwnd)
+SetTimer(hwnd, 1, 16, 0)
+
+MSG msg
+while GetMessageW(&msg, 0, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+    Tree_Update(tv)
+end
+
+Tree_Destroy(tv)
+List_Destroy(listTree)
+Combo_Destroy(comboFilter)
+Edit_Destroy(editTarget)
+Edit_Destroy(editSelected)
+Btn_Destroy(btnAll)
+Btn_Destroy(btnDrive)
+Btn_Destroy(btnFolder)

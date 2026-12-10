@@ -1,0 +1,229 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><title>Module 5 - avis_json.dll</title><style>body{background:#11161d;color:#e6edf3;font-family:Segoe UI,Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5;margin:0;padding:18px}h1{color:#58a6ff;font-size:20px;margin:0 0 6px 0;border-bottom:1px solid #30363d;padding-bottom:8px}h2{color:#79c0ff;font-size:17px;margin:22px 0 8px 0}h3{color:#8b949e;font-size:13px;text-transform:uppercase;margin:16px 0 6px 0}.badge{display:inline-block;background:#1f2937;color:#58a6ff;border:1px solid #388bfd;padding:2px 8px;font-family:Consolas,monospace;font-size:12px;margin-bottom:10px}.box{background:#161b22;border:1px solid #30363d;padding:12px 14px;margin-bottom:14px}.meta{font-family:Consolas,monospace;font-size:12px;color:#c9d1d9;margin:4px 0}.dep{display:inline-block;background:#1f242c;border:1px solid #30363d;color:#3fb950;font-family:Consolas,monospace;font-size:12px;padding:2px 7px;margin:2px 4px 2px 0}table{width:100%;border-collapse:collapse;margin:6px 0 12px 0;font-size:13px}th,td{border:1px solid #30363d;padding:7px 9px;text-align:left;vertical-align:top}th{background:#1f242c;color:#8b949e}.mono{font-family:Consolas,monospace;color:#ffa657}.type{font-family:Consolas,monospace;color:#58a6ff}.fn{background:#161b22;border:1px solid #30363d;padding:12px;margin-bottom:12px}.fn-title{font-family:Consolas,monospace;font-size:15px;font-weight:bold;color:#d2a8ff}.fn-cc{font-family:Consolas,monospace;font-size:11px;color:#8b949e;margin-left:8px}.sig{background:#0d1117;border:1px solid #30363d;color:#58a6ff;font-family:Consolas,monospace;font-size:13px;padding:7px 10px;margin:8px 0}.ret{background:#122117;border-left:3px solid #3fb950;padding:6px 10px;margin-top:8px;font-size:13px}pre{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;font-family:Consolas,monospace;font-size:12px;padding:12px;white-space:pre-wrap}</style></head><body>
+<div class="badge">Module 5 of 12 - sdk_005.xml</div>
+<h1>Module 5 - avis_json.dll</h1>
+<div class="box" id="avis_json_dll">
+  <h2 style="margin-top:0;">avis_json.dll </h2>
+  <p>Wide-string cJSON parser, builder, and serializer backed by avis_fio.dll for reading, querying, mutating, and saving JSON documents in .avis scripts.</p>
+  <div class="meta"><b>DEF:</b> ext\avis_json.def</div>
+  <div class="meta"><b>Header:</b> projects\json\avis_json.h</div>
+  <h3>Dependencies</h3><div>
+    <span class="dep">ext\windows_hdr.dll</span>
+    <span class="dep">ext\avis_root.dll</span>
+    <span class="dep">ext\avis_tracker.dll</span>
+    <span class="dep">ext\avis_fio.dll</span>
+  </div>
+  <h3>Exported Functions</h3>
+<div class="fn" id="AvisJson_CreateObject">
+  <div><span class="fn-title">AvisJson_CreateObject</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_JSON_HANDLE AvisJson_CreateObject(void)</div>
+  <div>Allocates a new empty JSON object ({}) and returns its 64-bit handle.</div>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Handle to the new JSON object, or 0 on allocation failure.</div>
+</div>
+<div class="fn" id="AvisJson_CreateArray">
+  <div><span class="fn-title">AvisJson_CreateArray</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_JSON_HANDLE AvisJson_CreateArray(void)</div>
+  <div>Allocates a new empty JSON array ([]) and returns its 64-bit handle.</div>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Handle to the new JSON array, or 0 on allocation failure.</div>
+</div>
+<div class="fn" id="AvisJson_ParseStringW">
+  <div><span class="fn-title">AvisJson_ParseStringW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_JSON_HANDLE AvisJson_ParseStringW(const AVIS_WCHAR* wJsonText)</div>
+  <div>Parses a wide-character JSON string into a cJSON object or array tree.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wJsonText</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Null-terminated wide JSON string.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Root AVIS_JSON_HANDLE, or 0 if parsing fails.</div>
+</div>
+<div class="fn" id="AvisJson_ParseFileW">
+  <div><span class="fn-title">AvisJson_ParseFileW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_JSON_HANDLE AvisJson_ParseFileW(const AVIS_WCHAR* wFilePath)</div>
+  <div>Reads a UTF-8 JSON file from disk via avis_fio.dll and parses it into a cJSON tree.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wide-character path to the .json file.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Root AVIS_JSON_HANDLE, or 0 if the file cannot be read or contains invalid JSON.</div>
+</div>
+<div class="fn" id="AvisJson_Free">
+  <div><span class="fn-title">AvisJson_Free</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void AvisJson_Free(AVIS_JSON_HANDLE hJson)</div>
+  <div>Recursively frees a root JSON object or array and all of its child nodes. Do not call on child handles attached to a parent.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hJson</td><td class="type">uint64_t</td><td class="mono">in</td><td>Root handle returned by Parse or Create functions.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void)</span>: None.</div>
+</div>
+<div class="fn" id="AvisJson_SetStringW">
+  <div><span class="fn-title">AvisJson_SetStringW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisJson_SetStringW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey, const AVIS_WCHAR* wVal)</div>
+  <div>Adds or replaces a string property (&quot;wKey&quot;: &quot;wVal&quot;) on a JSON object.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hObj</td><td class="type">uint64_t</td><td class="mono">in</td><td>Target JSON object handle.</td></tr>
+    <tr><td class="mono">wKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Property key name.</td></tr>
+    <tr><td class="mono">wVal</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wide-character string value.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisJson_SetIntW">
+  <div><span class="fn-title">AvisJson_SetIntW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisJson_SetIntW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey, int64_t val)</div>
+  <div>Adds or replaces a 64-bit integer property on a JSON object.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hObj</td><td class="type">uint64_t</td><td class="mono">in</td><td>Target JSON object handle.</td></tr>
+    <tr><td class="mono">wKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Property key name.</td></tr>
+    <tr><td class="mono">val</td><td class="type">int64_t</td><td class="mono">in</td><td>Integer value.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisJson_SetBoolW">
+  <div><span class="fn-title">AvisJson_SetBoolW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisJson_SetBoolW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey, int boolVal)</div>
+  <div>Adds or replaces a boolean property (true/false) on a JSON object.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hObj</td><td class="type">uint64_t</td><td class="mono">in</td><td>Target JSON object handle.</td></tr>
+    <tr><td class="mono">wKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Property key name.</td></tr>
+    <tr><td class="mono">boolVal</td><td class="type">int</td><td class="mono">in</td><td>Non-zero for true; 0 for false.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisJson_AddItemW">
+  <div><span class="fn-title">AvisJson_AddItemW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisJson_AddItemW(AVIS_JSON_HANDLE hParentObj, const AVIS_WCHAR* wKey, AVIS_JSON_HANDLE hChild)</div>
+  <div>Attaches a child JSON object or array under wKey on hParentObj, transferring ownership of hChild to hParentObj.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hParentObj</td><td class="type">uint64_t</td><td class="mono">in</td><td>Parent JSON object handle.</td></tr>
+    <tr><td class="mono">wKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Property key name.</td></tr>
+    <tr><td class="mono">hChild</td><td class="type">uint64_t</td><td class="mono">in</td><td>Child object or array handle.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisJson_ArrayAppendItem">
+  <div><span class="fn-title">AvisJson_ArrayAppendItem</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisJson_ArrayAppendItem(AVIS_JSON_HANDLE hArray, AVIS_JSON_HANDLE hItem)</div>
+  <div>Appends an existing JSON object or array handle to the end of hArray, transferring ownership of hItem.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hArray</td><td class="type">uint64_t</td><td class="mono">in</td><td>Target JSON array handle.</td></tr>
+    <tr><td class="mono">hItem</td><td class="type">uint64_t</td><td class="mono">in</td><td>Child JSON item handle to append.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisJson_ArrayAppendStringW">
+  <div><span class="fn-title">AvisJson_ArrayAppendStringW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisJson_ArrayAppendStringW(AVIS_JSON_HANDLE hArray, const AVIS_WCHAR* wVal)</div>
+  <div>Appends a wide-character string element directly onto a JSON array.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hArray</td><td class="type">uint64_t</td><td class="mono">in</td><td>Target JSON array handle.</td></tr>
+    <tr><td class="mono">wVal</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>String element to append.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisJson_GetObjectW">
+  <div><span class="fn-title">AvisJson_GetObjectW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_JSON_HANDLE AvisJson_GetObjectW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey)</div>
+  <div>Retrieves a borrowed child object or array handle by key name (do not call AvisJson_Free on the returned child).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hObj</td><td class="type">uint64_t</td><td class="mono">in</td><td>Parent JSON object handle.</td></tr>
+    <tr><td class="mono">wKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Key name to look up.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Child AVIS_JSON_HANDLE, or 0 if not found.</div>
+</div>
+<div class="fn" id="AvisJson_GetStringW">
+  <div><span class="fn-title">AvisJson_GetStringW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisJson_GetStringW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Copies the wide-character string value of wKey into outBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hObj</td><td class="type">uint64_t</td><td class="mono">in</td><td>Source JSON object handle.</td></tr>
+    <tr><td class="mono">wKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Property key name.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Destination wide-character buffer.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length copied to outBuf, or 0 if missing or not a string.</div>
+</div>
+<div class="fn" id="AvisJson_GetIntW">
+  <div><span class="fn-title">AvisJson_GetIntW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int64_t AvisJson_GetIntW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey, int64_t defaultVal)</div>
+  <div>Reads a 64-bit integer or boolean property from hObj, returning defaultVal if the key does not exist.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hObj</td><td class="type">uint64_t</td><td class="mono">in</td><td>Source JSON object handle.</td></tr>
+    <tr><td class="mono">wKey</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Property key name.</td></tr>
+    <tr><td class="mono">defaultVal</td><td class="type">int64_t</td><td class="mono">in</td><td>Fallback value returned when wKey is absent.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int64_t)</span>: Parsed integer value or defaultVal.</div>
+</div>
+<div class="fn" id="AvisJson_GetArraySize">
+  <div><span class="fn-title">AvisJson_GetArraySize</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisJson_GetArraySize(AVIS_JSON_HANDLE hArray)</div>
+  <div>Returns the number of elements inside a JSON array.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hArray</td><td class="type">uint64_t</td><td class="mono">in</td><td>JSON array handle.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Element count, or 0 if empty or invalid.</div>
+</div>
+<div class="fn" id="AvisJson_GetArrayItem">
+  <div><span class="fn-title">AvisJson_GetArrayItem</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_JSON_HANDLE AvisJson_GetArrayItem(AVIS_JSON_HANDLE hArray, int index)</div>
+  <div>Returns a borrowed handle to the element at zero-based index inside hArray.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hArray</td><td class="type">uint64_t</td><td class="mono">in</td><td>JSON array handle.</td></tr>
+    <tr><td class="mono">index</td><td class="type">int</td><td class="mono">in</td><td>Zero-based element index.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Child AVIS_JSON_HANDLE, or 0 if out of bounds.</div>
+</div>
+<div class="fn" id="AvisJson_PrintToStringW">
+  <div><span class="fn-title">AvisJson_PrintToStringW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisJson_PrintToStringW(AVIS_JSON_HANDLE hJson, int formatted, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Serializes a JSON tree into a wide-character string (pretty-printed when formatted is 1, compact when 0).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hJson</td><td class="type">uint64_t</td><td class="mono">in</td><td>JSON object or array handle.</td></tr>
+    <tr><td class="mono">formatted</td><td class="type">int</td><td class="mono">in</td><td>1 for indented multi-line JSON; 0 for minified single-line JSON.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Destination wide-character buffer.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length written to outBuf, or 0 on failure.</div>
+</div>
+<div class="fn" id="AvisJson_SaveFileW">
+  <div><span class="fn-title">AvisJson_SaveFileW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisJson_SaveFileW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wFilePath, int formatted)</div>
+  <div>Serializes a JSON tree to UTF-8 and saves it to disk via avis_fio.dll.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hJson</td><td class="type">uint64_t</td><td class="mono">in</td><td>JSON object or array handle.</td></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Destination .json file path.</td></tr>
+    <tr><td class="mono">formatted</td><td class="type">int</td><td class="mono">in</td><td>1 for pretty-printed output; 0 for compact output.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+</div>
+<div class="box"><h2 style="margin-top:0; color:#3fb950;">.avis Script Example</h2>
+<p>Complete .avis script building a structured JSON layout manifest, saving it to disk, and reading values back.</p>
+<pre>use_header &quot;ext\windows_hdr.dll&quot;
+load_dll &quot;ext\avis_root.dll&quot;
+load_dll &quot;ext\avis_tracker.dll&quot;
+load_dll &quot;ext\avis_fio.dll&quot;
+load_dll &quot;ext\avis_json.dll&quot;
+
+// 1. Build a window blueprint JSON object
+hRoot = AvisJson_CreateObject()
+AvisJson_SetStringW(hRoot, &quot;title&quot;, &quot;AVIS Control Studio&quot;)
+AvisJson_SetIntW(hRoot, &quot;width&quot;, 1280)
+AvisJson_SetIntW(hRoot, &quot;height&quot;, 800)
+AvisJson_SetBoolW(hRoot, &quot;visible&quot;, 1)
+
+// 2. Attach an array of active modules
+hMods = AvisJson_CreateArray()
+AvisJson_ArrayAppendStringW(hMods, &quot;avis_root&quot;)
+AvisJson_ArrayAppendStringW(hMods, &quot;avis_json&quot;)
+AvisJson_ArrayAppendStringW(hMods, &quot;avis_wv2&quot;)
+AvisJson_AddItemW(hRoot, &quot;modules&quot;, hMods)
+
+// 3. Save formatted JSON to disk and free root tree
+AvisJson_SaveFileW(hRoot, &quot;config\studio_ui.json&quot;, 1)
+AvisJson_Free(hRoot)
+
+// 4. Parse the file back and inspect properties
+hLoaded = AvisJson_ParseFileW(&quot;config\studio_ui.json&quot;)
+titleBuf = alloc(256)
+AvisJson_GetStringW(hLoaded, &quot;title&quot;, titleBuf, 128)
+winW = AvisJson_GetIntW(hLoaded, &quot;width&quot;, 640)
+AvisJson_Free(hLoaded)</pre>
+</div>
+</body></html>

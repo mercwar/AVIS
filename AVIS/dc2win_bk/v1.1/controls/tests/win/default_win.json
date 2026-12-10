@@ -1,0 +1,166 @@
+{
+  "window": {
+    "id": 5001,
+    "title": "AVIS v1.1 — Window OCX (controls/win/default_win.json)",
+    "x": 200,
+    "y": 120,
+    "w": 680,
+    "h": 470,
+    "font_name": "Segoe UI",
+    "font_size": 10
+  },
+  "controls": [
+    {
+      "id": 1001,
+      "type": "groupbox",
+      "caption": "Common OCX Controls (Loaded from controls/win/*.json)",
+      "x": 16,
+      "y": 12,
+      "w": 632,
+      "h": 130,
+      "dock": "fill-width",
+      "right_margin": 16
+    },
+    {
+      "id": 1002,
+      "type": "defpush",
+      "caption": "Execute Action",
+      "show_click_count": true,
+      "x": 32,
+      "y": 40,
+      "w": 180,
+      "h": 36,
+      "events": {
+        "on_click": "run_action"
+      }
+    },
+    {
+      "id": 1003,
+      "type": "autocheckbox",
+      "caption": "Enable Text Input",
+      "checked": 1,
+      "x": 228,
+      "y": 44,
+      "w": 180,
+      "h": 28,
+      "events": {
+        "on_change": "toggle_input"
+      }
+    },
+    {
+      "id": 1004,
+      "type": "autoradio",
+      "group": true,
+      "caption": "Mode A",
+      "checked": 1,
+      "x": 32,
+      "y": 90,
+      "w": 110,
+      "h": 26
+    },
+    {
+      "id": 1005,
+      "type": "autoradio",
+      "caption": "Mode B",
+      "checked": 0,
+      "x": 152,
+      "y": 90,
+      "w": 110,
+      "h": 26
+    },
+    {
+      "id": 2001,
+      "type": "label",
+      "caption": "Input Text:",
+      "x": 16,
+      "y": 160,
+      "w": 90,
+      "h": 24
+    },
+    {
+      "id": 2002,
+      "type": "edit",
+      "text": "Loaded via window.bin + common.bin",
+      "x": 112,
+      "y": 156,
+      "w": 536,
+      "h": 28,
+      "dock": "fill-width",
+      "right_margin": 16
+    },
+    {
+      "id": 2003,
+      "type": "label",
+      "caption": "Selection:",
+      "x": 16,
+      "y": 200,
+      "w": 90,
+      "h": 24
+    },
+    {
+      "id": 2004,
+      "type": "combobox",
+      "dropdown_style": "droplist",
+      "items": ["Preset One", "Preset Two", "Preset Three"],
+      "selected_index": 0,
+      "x": 112,
+      "y": 196,
+      "w": 220,
+      "h": 28,
+      "action": "combo_changed"
+    },
+    {
+      "id": 2005,
+      "type": "listbox",
+      "items": ["Item Alpha", "Item Beta", "Item Gamma", "Item Delta"],
+      "selected_index": 0,
+      "x": 16,
+      "y": 238,
+      "w": 316,
+      "h": 115
+    },
+    {
+      "id": 2006,
+      "type": "trackbar",
+      "min": 0,
+      "max": 100,
+      "value": 60,
+      "x": 350,
+      "y": 238,
+      "w": 298,
+      "h": 36,
+      "dock": "fill-width",
+      "right_margin": 16,
+      "action": "slider_moved"
+    },
+    {
+      "id": 2007,
+      "type": "progressbar",
+      "min": 0,
+      "max": 100,
+      "value": 60,
+      "smooth": true,
+      "x": 350,
+      "y": 288,
+      "w": 298,
+      "h": 26,
+      "dock": "fill-width",
+      "right_margin": 16
+    },
+    {
+      "id": 1006,
+      "type": "push",
+      "caption": "Close",
+      "x": 548,
+      "y": 382,
+      "w": 100,
+      "h": 34,
+      "dock": "anchor-bottom-right",
+      "right_offset": 16,
+      "bottom_offset": 16,
+      "events": {
+        "on_click": "close_window"
+      }
+    }
+  ]
+}

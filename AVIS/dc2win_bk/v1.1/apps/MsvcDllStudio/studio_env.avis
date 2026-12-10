@@ -1,0 +1,180 @@
+<?php
+return new class {
+    public string $v11Root = '';
+    public string $extDir  = '';
+    public $hdr = null;
+    private $k32 = null;
+    private array $hMods   = array();
+    private array $fnCache = array();
+
+    public function init(): void {
+        $ds = DIRECTORY_SEPARATOR;
+        $this->v11Root = realpath(__DIR__ . $ds . '..' . $ds . '..') ?: (__DIR__ . $ds . '..' . $ds . '..');
+        $this->extDir  = $this->v11Root . $ds . 'ext';
+
+        foreach (array('windows_hdr', 'avis_msvc', 'avis_tree', 'avis_rich') as $mod) {
+            $dll = $this->extDir . $ds . $mod . '.dll';
+            $lib = $this->extDir . $ds . $mod . '.lib';
+            if (file_exists($lib)) {
+                if (function_exists('avis_load_lib')) avis_load_lib($lib);
+                elseif (function_exists('AvisLoadLib')) AvisLoadLib($lib);
+            }
+            if (file_exists($dll)) {
+                if (function_exists('avis_load_dll')) avis_load_dll($dll);
+                elseif (function_exists('AvisLoadDll')) AvisLoadDll($dll);
+            }
+        }
+
+        $hdrDll = $this->extDir . $ds . 'windows_hdr.dll';
+        if (file_exists($hdrDll)) {
+            $this->hdr = FFI::cdef("intptr_t AvisGetConst(const char* name); const char* AvisGetType(const char* name); void* AvisGetFunc(const char* name);", $hdrDll);
+        }
+
+        $this->k32 = FFI::cdef("uintptr_t LoadLibraryA(const char* lpLibFileName); void* GetProcAddress(uintptr_t hModule, const char* lpProcName);", "kernel32.dll");
+        foreach (array('kernel32.dll', 'user32.dll', 'gdi32.dll', 'comctl32.dll') as $sys) {
+            $this->hMods[$sys] = (int)$this->k32->LoadLibraryA($sys);
+        }
+        foreach (array('avis_msvc.dll', 'avis_tree.dll', 'avis_rich.dll') as $ext) {
+            $p = $this->extDir . $ds . $ext;
+            if (file_exists($p)) $this->hMods[$ext] = (int)$this->k32->LoadLibraryA($p);
+        }
+    }
+
+    public function getFunc(string $name) {
+        $ptr = ($this->hdr !== null) ? $this->hdr->AvisGetFunc($name) : null;
+        if ($ptr === null && $this->k32 !== null) {
+            foreach ($this->hMods as $hMod) {
+                if ($hMod !== 0) {
+                    $ptr = $this->k32->GetProcAddress($hMod, $name);
+                    if ($ptr !== null) break;
+                }
+            }
+        }
+        return $ptr;
+    }
+
+    public function has(string $name): bool {
+        return function_exists($name) || isset($this->fnCache[$name]) || $this->getFunc($name) !== null;
+    }
+
+    private function fallbackSig(string $name): ?string {
+        static $sigs = array(
+            'GetModuleHandleW'         => 'uintptr_t (*)(const uint16_t*)',
+            'LoadCursorW'              => 'uintptr_t (*)(uintptr_t, uintptr_t)',
+            'CreateSolidBrush'         => 'uintptr_t (*)(uint32_t)',
+            'RegisterClassExW'         => 'uint16_t (*)(const void*)',
+            'CreateWindowExW'          => 'uintptr_t (*)(uint32_t, const uint16_t*, const uint16_t*, uint32_t, int, int, int, int, uintptr_t, uintptr_t, uintptr_t, void*)',
+            'CreateFontW'              => 'uintptr_t (*)(int, int, int, int, int, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, const uint16_t*)',
+            'SendMessageW'             => 'intptr_t (*)(uintptr_t, uint32_t, uintptr_t, intptr_t)',
+            'GetWindowTextLengthW'     => 'int (*)(uintptr_t)',
+            'GetWindowTextW'           => 'int (*)(uintptr_t, uint16_t*, int)',
+            'SetWindowTextW'           => 'int (*)(uintptr_t, const uint16_t*)',
+            'GetClientRect'            => 'int (*)(uintptr_t, void*)',
+            'SetWindowPos'             => 'int (*)(uintptr_t, uintptr_t, int, int, int, int, uint32_t)',
+            'ShowWindow'               => 'int (*)(uintptr_t, int)',
+            'UpdateWindow'             => 'int (*)(uintptr_t)',
+            'DestroyWindow'            => 'int (*)(uintptr_t)',
+            'GetMessageW'              => 'int (*)(void*, uintptr_t, uint32_t, uint32_t)',
+            'TranslateMessage'         => 'int (*)(const void*)',
+            'DispatchMessageW'         => 'intptr_t (*)(const void*)',
+            'IsWindow'                 => 'int (*)(uintptr_t)',
+            'IsChild'                  => 'int (*)(uintptr_t, uintptr_t)',
+            'CreatePopupMenu'          => 'uintptr_t (*)(void)',
+            'AppendMenuW'              => 'int (*)(uintptr_t, uint32_t, uintptr_t, const uint16_t*)',
+            'GetCursorPos'             => 'int (*)(void*)',
+            'SetForegroundWindow'      => 'int (*)(uintptr_t)',
+            'TrackPopupMenu'           => 'int (*)(uintptr_t, uint32_t, int, int, int, uintptr_t, const void*)',
+            'DestroyMenu'              => 'int (*)(uintptr_t)',
+            'AvisMsvc_IsReady'         => 'int (*)(void)',
+            'AvisMsvc_InitX64'         => 'int (*)(void)',
+            'AvisMsvc_GetSummaryW'     => 'int (*)(uint16_t*, int)',
+            'AvisMsvc_ExecToolW'       => 'int (*)(const uint16_t*, const uint16_t*, uint16_t*, int)',
+            'AvisTree_CreateW'         => 'uintptr_t (*)(uintptr_t, int, int, int, int, int, int)',
+            'AvisTree_Clear'           => 'void (*)(uintptr_t)',
+            'AvisTree_AddNodeW'        => 'uintptr_t (*)(uintptr_t, uintptr_t, const uint16_t*, const uint16_t*, int)',
+            'AvisTree_Expand'          => 'void (*)(uintptr_t, uintptr_t, int)',
+            'AvisTree_GetSelectedItem' => 'uintptr_t (*)(uintptr_t)',
+            'AvisTree_GetItemTagW'     => 'int (*)(uintptr_t, uintptr_t, uint16_t*, int)',
+            'AvisRich_CreateW'         => 'uintptr_t (*)(uintptr_t, int, int, int, int, int, const uint16_t*)',
+            'AvisRich_SetLexerW'       => 'int (*)(uintptr_t, const uint16_t*)',
+            'AvisRich_ApplyDarkTheme'  => 'int (*)(uintptr_t, int, int)',
+            'AvisRich_SetTextW'        => 'int (*)(uintptr_t, const uint16_t*)',
+            'AvisRich_AppendTextW'     => 'int (*)(uintptr_t, const uint16_t*)',
+            'AvisRich_GetTextW'        => 'int (*)(uintptr_t, uint16_t*, int)',
+            'AvisRich_SetReadOnly'     => 'int (*)(uintptr_t, int)',
+            'AvisRich_Resize'          => 'int (*)(uintptr_t, int, int, int, int)',
+        );
+        return $sigs[$name] ?? null;
+    }
+
+    public function __call(string $name, array $args) {
+        if (function_exists($name)) return $name(...$args);
+        if (isset($this->fnCache[$name])) return ($this->fnCache[$name])(...$args);
+
+        $ptr = $this->getFunc($name);
+        if ($ptr !== null && $this->hdr !== null) {
+            $sig  = null;
+            $type = $this->hdr->AvisGetType($name);
+            if ($type !== null && $type !== '') $sig = str_replace('__stdcall', '', $type);
+            if ($sig === null) $sig = $this->fallbackSig($name);
+            if ($sig !== null) {
+                $this->fnCache[$name] = $this->hdr->cast($sig, $ptr);
+                return ($this->fnCache[$name])(...$args);
+            }
+        }
+        throw new Error("Call to undefined procedure {$name}()");
+    }
+
+    public function c(string $name): int {
+        static $consts = array(
+            'CS_HREDRAW' => 0x0002, 'CS_VREDRAW' => 0x0001, 'WS_OVERLAPPEDWINDOW' => 0x00CF0000,
+            'WS_CHILD' => 0x40000000, 'WS_VISIBLE' => 0x10000000, 'WS_TABSTOP' => 0x00010000,
+            'WS_EX_CLIENTEDGE' => 0x00000200, 'ES_AUTOHSCROLL' => 0x0080, 'BS_PUSHBUTTON' => 0x0000,
+            'BS_DEFPUSHBUTTON' => 0x0001, 'WM_SETFONT' => 0x0030, 'WM_CLOSE' => 0x0010,
+            'WM_COMMAND' => 0x0111, 'WM_LBUTTONDOWN' => 0x0201, 'WM_LBUTTONUP' => 0x0202,
+            'WM_LBUTTONDBLCLK' => 0x0203, 'WM_RBUTTONDOWN' => 0x0204, 'WM_RBUTTONUP' => 0x0205,
+            'SW_SHOW' => 5, 'SWP_NOZORDER' => 0x0004, 'MF_STRING' => 0x0000,
+            'MF_SEPARATOR' => 0x0800, 'MF_POPUP' => 0x0010, 'TPM_RETURNCMD' => 0x0100, 'TPM_RIGHTBUTTON' => 0x0002,
+        );
+        if (isset($consts[$name])) return $consts[$name];
+        if (function_exists('AvisGetConst')) return (int)AvisGetConst($name);
+        return $this->hdr !== null ? (int)$this->hdr->AvisGetConst($name) : 0;
+    }
+
+    public function wBuf(int $maxChars): FFI\CData {
+        $buf = $this->hdr->new("uint16_t[{$maxChars}]");
+        FFI::memset($buf, 0, $maxChars * 2);
+        return $buf;
+    }
+
+    public function w(string $utf8): FFI\CData {
+        $u16 = ''; $len = strlen($utf8); $i = 0;
+        while ($i < $len) {
+            $b0 = ord($utf8[$i]);
+            if ($b0 < 0x80) { $cp = $b0; $i += 1; }
+            elseif (($b0 & 0xE0) === 0xC0 && $i + 1 < $len) { $cp = (($b0 & 0x1F) << 6) | (ord($utf8[$i + 1]) & 0x3F); $i += 2; }
+            elseif (($b0 & 0xF0) === 0xE0 && $i + 2 < $len) { $cp = (($b0 & 0x0F) << 12) | ((ord($utf8[$i + 1]) & 0x3F) << 6) | (ord($utf8[$i + 2]) & 0x3F); $i += 3; }
+            elseif (($b0 & 0xF8) === 0xF0 && $i + 3 < $len) { $cp = (($b0 & 0x07) << 18) | ((ord($utf8[$i + 1]) & 0x3F) << 12) | ((ord($utf8[$i + 2]) & 0x3F) << 6) | (ord($utf8[$i + 3]) & 0x3F); $i += 4; }
+            else { $cp = 0x3F; $i += 1; }
+            if ($cp <= 0xFFFF) $u16 .= pack('v', $cp);
+            else { $cp -= 0x10000; $u16 .= pack('vv', 0xD800 | ($cp >> 10), 0xDC00 | ($cp & 0x3FF)); }
+        }
+        $u16 .= "\0\0";
+        $cnt = intdiv(strlen($u16), 2);
+        $buf = $this->hdr->new("uint16_t[{$cnt}]");
+        FFI::memcpy($buf, $u16, strlen($u16));
+        return $buf;
+    }
+
+    public function u(FFI\CData $wBuf, int $maxChars = 65536): string {
+        $raw   = FFI::string($wBuf, $maxChars * 2);
+        $units = unpack('v*', $raw); $out = '';
+        foreach ($units as $u) {
+            if ($u === 0) break;
+            if ($u < 0x80) $out .= chr($u);
+            elseif ($u < 0x800) $out .= chr(0xC0 | ($u >> 6)) . chr(0x80 | ($u & 0x3F));
+else $out .= chr(0xE0 | ($u >> 12)) . chr(0x80 | (($u >> 6) & 0x3F)) . chr(0x80 | ($u & 0x3F));
+}
+return $out;
+}
+};

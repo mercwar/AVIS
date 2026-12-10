@@ -1,0 +1,117 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\avis\MsvcDllStudio\controls\button\studio_button.avis
+return new class {
+    private $env;
+    private $win;
+    private $bin;
+    private array $actionMap = array();
+
+    public function bind($env, $win, $bin): self {
+        $this->env = $env;
+        $this->win = $win;
+        $this->bin = $bin;
+        return $this;
+    }
+
+    public function add(array $node, bool $forceRebuild = false): int {
+        $btn = $this->bin->loadNode($node, $forceRebuild);
+        $id  = (int)($btn['id'] ?? 0);
+        if ($id <= 0) return 0;
+
+        $hInst     = (int)$this->env->GetModuleHandleW(null);
+        $wmSetFont = $this->env->c('WM_SETFONT');
+        $wsBase    = $this->env->c('WS_CHILD') | $this->env->c('WS_VISIBLE') | $this->env->c('WS_TABSTOP');
+        $style     = $wsBase | (!empty($btn['default']) ? $this->env->c('BS_DEFPUSHBUTTON') : $this->env->c('BS_PUSHBUTTON'));
+
+        $hw = (int)$this->env->CreateWindowExW(
+            0,
+            $this->env->w('BUTTON'),
+            $this->env->w((string)($btn['label'] ?? 'Button')),
+            $style,
+            (int)($btn['x'] ?? 0),
+            (int)($btn['y'] ?? 0),
+            (int)($btn['width'] ?? 80),
+            (int)($btn['height'] ?? 28),
+            $this->win->hwnd,
+            $id,
+            $hInst,
+            null
+        );
+
+        if ($hw !== 0 && $this->win->hFont !== 0) {
+            $this->env->SendMessageW($hw, $wmSetFont, $this->win->hFont, 1);
+        }
+
+        $this->win->ctrls[$id] = $hw;
+        $this->actionMap[$id]  = $btn;
+        return $hw;
+    }
+
+    public function layout(int $cw, int $ch): void {
+        $noz = $this->env->c('SWP_NOZORDER');
+        foreach ($this->actionMap as $id => $btn) {
+            $hw = $this->win->ctrls[$id] ?? 0;
+            if ($hw === 0) continue;
+
+            $anchor = (string)($btn['anchor'] ?? 'top_left');
+            if ($anchor === 'top_left') continue;
+
+            $x = (int)($btn['x'] ?? 0);
+            $y = (int)($btn['y'] ?? 0);
+            $w = (int)($btn['width'] ?? 80);
+            $h = (int)($btn['height'] ?? 28);
+
+            if ($anchor === 'top_right') {
+                $x = $cw + (int)($btn['offset_x'] ?? 0);
+            } elseif ($anchor === 'bottom_right') {
+                $x = $cw + (int)($btn['offset_x'] ?? 0);
+                $y = $ch + (int)($btn['offset_y'] ?? 0);
+            } elseif ($anchor === 'bottom_left') {
+                $y = $ch + (int)($btn['offset_y'] ?? 0);
+            }
+
+            $this->env->SetWindowPos($hw, 0, $x, $y, $w, $h, $noz);
+        }
+    }
+
+    public function dispatch(int $cid, $bld, $editor, $tree): bool {
+        if (!isset($this->actionMap[$cid])) return false;
+
+        $spec   = $this->actionMap[$cid];
+        $action = (string)($spec['action'] ?? '');
+        $ds     = DIRECTORY_SEPARATOR;
+
+        if ($action === 'new_dll') {
+            $c = $bld->scaffoldModule($this->win->getText(2006));
+            $tree->refresh();
+            $editor->openFile($c);
+            $editor->log("[NEW DLL] Created {$c}");
+        } elseif ($action === 'save_active') {
+            $editor->saveActive();
+        } elseif ($action === 'build_dll') {
+            $src = $editor->saveActive();
+            if ($src !== '') {
+                $editor->log("[BUILD] {$src}");
+                $editor->log($bld->buildDll($src, !empty($spec['debug'])));
+            }
+        } elseif ($action === 'build_all') {
+            $pattern = $this->env->v11Root . $ds . 'dll' . $ds . 'projects' . $ds . '*' . $ds . '*.c';
+            foreach (glob($pattern) ?: array() as $cFile) {
+                $editor->log('[BUILD ALL] ' . basename($cFile));
+                $editor->log($bld->buildDll($cFile, false));
+            }
+        } elseif ($action === 'show_exports') {
+            $cur = trim($this->win->getText(2005));
+            if ($cur !== '') $editor->log($bld->exports($cur));
+        } elseif ($action === 'open_sibling') {
+            $editor->openSibling((string)($spec['ext'] ?? 'c'));
+        } elseif ($action === 'exec_console') {
+            $cli = trim($this->win->getText(2007));
+            if ($cli !== '') {
+                $editor->log("> {$cli}");
+                $editor->log(trim($bld->exec($cli . ' 2>&1')));
+            }
+        }
+        return true;
+    }
+};

@@ -1,0 +1,314 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><title>Module 12 - avis_wv2.dll, avis_ws2.dll</title><style>body{background:#11161d;color:#e6edf3;font-family:Segoe UI,Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5;margin:0;padding:18px}h1{color:#58a6ff;font-size:20px;margin:0 0 6px 0;border-bottom:1px solid #30363d;padding-bottom:8px}h2{color:#79c0ff;font-size:17px;margin:22px 0 8px 0}h3{color:#8b949e;font-size:13px;text-transform:uppercase;margin:16px 0 6px 0}.badge{display:inline-block;background:#1f2937;color:#58a6ff;border:1px solid #388bfd;padding:2px 8px;font-family:Consolas,monospace;font-size:12px;margin-bottom:10px}.box{background:#161b22;border:1px solid #30363d;padding:12px 14px;margin-bottom:14px}.meta{font-family:Consolas,monospace;font-size:12px;color:#c9d1d9;margin:4px 0}.dep{display:inline-block;background:#1f242c;border:1px solid #30363d;color:#3fb950;font-family:Consolas,monospace;font-size:12px;padding:2px 7px;margin:2px 4px 2px 0}table{width:100%;border-collapse:collapse;margin:6px 0 12px 0;font-size:13px}th,td{border:1px solid #30363d;padding:7px 9px;text-align:left;vertical-align:top}th{background:#1f242c;color:#8b949e}.mono{font-family:Consolas,monospace;color:#ffa657}.type{font-family:Consolas,monospace;color:#58a6ff}.fn{background:#161b22;border:1px solid #30363d;padding:12px;margin-bottom:12px}.fn-title{font-family:Consolas,monospace;font-size:15px;font-weight:bold;color:#d2a8ff}.fn-cc{font-family:Consolas,monospace;font-size:11px;color:#8b949e;margin-left:8px}.sig{background:#0d1117;border:1px solid #30363d;color:#58a6ff;font-family:Consolas,monospace;font-size:13px;padding:7px 10px;margin:8px 0}.ret{background:#122117;border-left:3px solid #3fb950;padding:6px 10px;margin-top:8px;font-size:13px}pre{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;font-family:Consolas,monospace;font-size:12px;padding:12px;white-space:pre-wrap}</style></head><body>
+<div class="badge">Module 12 of 12 - sdk_012.xml</div>
+<h1>Module 12 - avis_wv2.dll, avis_ws2.dll</h1>
+<div class="box">Final module reference covering the two network and headless browser engines: avis_wv2.dll (COM WebView2 Chromium browser &amp; JavaScript evaluator) and avis_ws2.dll (WinHTTP TLS &amp; raw WinSock2 TCP downloader).</div>
+<div class="box" id="avis_wv2_dll">
+  <h2 style="margin-top:0;">avis_wv2.dll <span class="fn-cc">[ID: 12A]</span></h2>
+  <p>Headless Microsoft Edge WebView2 COM browser engine, asynchronous JavaScript evaluator, Base64 binary fetcher, and web-message bridge tracked via avis_tracker.</p>
+  <div class="meta"><b>DEF:</b> ext\avis_wv2.def</div>
+  <div class="meta"><b>Header:</b> projects\wv2\avis_wv2.h</div>
+  <h3>Dependencies</h3><div>
+    <span class="dep">ext\windows_hdr.dll</span>
+    <span class="dep">ext\WebView2Loader.dll</span>
+    <span class="dep">ext\avis_root.dll</span>
+    <span class="dep">ext\avis_tracker.dll</span>
+    <span class="dep">ext\avis_fio.dll</span>
+    <span class="dep">ext\avis_json.dll</span>
+  </div>
+  <h3>Constants</h3><table><tr><th>Name</th><th>Value</th><th>Description</th></tr>
+    <tr><td class="mono">AVIS_WV2_INSTANCE_KEY</td><td class="mono">0x57563230</td><td>64-bit tracker key in FG_NS_ID64 storing AVIS_WV2_INSTANCE state.</td></tr>
+    <tr><td class="mono">AVIS_WV2_MAX_BUF</td><td class="mono">262144</td><td>256 KB internal response capture buffer size.</td></tr>
+  </table>
+  <h3>Exported Functions</h3>
+<div class="fn" id="AvisWv2_IsReady">
+  <div><span class="fn-title">AvisWv2_IsReady</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWv2_IsReady(void)</div>
+  <div>Waits up to 3 seconds for host AVIS exports (root, tracker, fio, json) to bind and returns readiness status.</div>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 when ready; 0 if required AVIS exports are not yet exposed.</div>
+</div>
+<div class="fn" id="AvisWv2_InitW">
+  <div><span class="fn-title">AvisWv2_InitW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWv2_InitW(const AVIS_WCHAR* wUserDataDir)</div>
+  <div>Initializes STA COM, spawns a hidden host window, creates the WebView2 environment and controller, and registers the instance in avis_tracker.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wUserDataDir</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Optional Chromium profile folder path (pass NULL or 0 to auto-create a temp cache folder).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisWv2_Shutdown">
+  <div><span class="fn-title">AvisWv2_Shutdown</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void AvisWv2_Shutdown(void)</div>
+  <div>Removes tracker entries, closes and releases the WebView2 controller and environment, destroys the hidden host HWND, and uninitializes COM.</div>
+  <div class="ret"><b>Returns</b> <span class="type">(void)</span>: None.</div>
+</div>
+<div class="fn" id="AvisWv2_GetHostHwnd">
+  <div><span class="fn-title">AvisWv2_GetHostHwnd</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_HANDLE AvisWv2_GetHostHwnd(void)</div>
+  <div>Returns the hidden parent Win32 HWND hosting the headless WebView2 control.</div>
+  <div class="ret"><b>Returns</b> <span class="type">(void*)</span>: Host HWND, or NULL if not initialized.</div>
+</div>
+<div class="fn" id="AvisWv2_NavigateW">
+  <div><span class="fn-title">AvisWv2_NavigateW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWv2_NavigateW(const AVIS_WCHAR* wUrl, uint32_t timeoutMs)</div>
+  <div>Navigates the headless browser to wUrl and pumps Windows messages until NavigationCompleted fires or timeoutMs elapses.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wUrl</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target HTTP/HTTPS URL.</td></tr>
+    <tr><td class="mono">timeoutMs</td><td class="type">uint32_t</td><td class="mono">in</td><td>Timeout in milliseconds (defaults to 15000 if 0).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if navigation completed; 0 on timeout or error.</div>
+</div>
+<div class="fn" id="AvisWv2_NavigateHtmlW">
+  <div><span class="fn-title">AvisWv2_NavigateHtmlW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWv2_NavigateHtmlW(const AVIS_WCHAR* wHtml, uint32_t timeoutMs)</div>
+  <div>Loads raw HTML markup directly into WebView2 via NavigateToString and waits for completion.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wHtml</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Wide-character HTML document string.</td></tr>
+    <tr><td class="mono">timeoutMs</td><td class="type">uint32_t</td><td class="mono">in</td><td>Timeout in milliseconds (defaults to 10000 if 0).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on timeout or error.</div>
+</div>
+<div class="fn" id="AvisWv2_ExecScriptW">
+  <div><span class="fn-title">AvisWv2_ExecScriptW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWv2_ExecScriptW(const AVIS_WCHAR* wJsCode, AVIS_WCHAR* outResultBuf, int maxChars, uint32_t timeoutMs)</div>
+  <div>Executes JavaScript inside the active WebView2 page context and copies the JSON-encoded return value into outResultBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wJsCode</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>JavaScript source code to evaluate.</td></tr>
+    <tr><td class="mono">outResultBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Optional wide buffer receiving the JSON-serialized result.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outResultBuf.</td></tr>
+    <tr><td class="mono">timeoutMs</td><td class="type">uint32_t</td><td class="mono">in</td><td>Timeout in milliseconds (defaults to 10000 if 0).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if script execution completed; 0 on timeout or failure.</div>
+</div>
+<div class="fn" id="AvisWv2_WaitWebMessageW">
+  <div><span class="fn-title">AvisWv2_WaitWebMessageW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWv2_WaitWebMessageW(AVIS_WCHAR* outMsgBuf, int maxChars, uint32_t timeoutMs)</div>
+  <div>Waits for page JavaScript to call window.chrome.webview.postMessage(...) and copies the decoded message into outMsgBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">outMsgBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Optional buffer receiving the wide message text.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outMsgBuf.</td></tr>
+    <tr><td class="mono">timeoutMs</td><td class="type">uint32_t</td><td class="mono">in</td><td>Timeout in milliseconds (defaults to 15000 if 0).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character count (or byte count if outMsgBuf is NULL), or 0 on timeout.</div>
+</div>
+<div class="fn" id="AvisWv2_FetchW">
+  <div><span class="fn-title">AvisWv2_FetchW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWv2_FetchW(const AVIS_WCHAR* wUrl, const AVIS_WCHAR* wMethod, const AVIS_WCHAR* wPostData, AVIS_WCHAR* outWideBuf, int maxChars)</div>
+  <div>Performs an in-browser Chromium fetch() request (GET, POST, etc.) with automatic Base64 binary transfer and copies the decoded response into outWideBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wUrl</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target URL.</td></tr>
+    <tr><td class="mono">wMethod</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>HTTP method (e.g., L&quot;GET&quot;, L&quot;POST&quot;; defaults to L&quot;GET&quot; if NULL).</td></tr>
+    <tr><td class="mono">wPostData</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Optional request body for POST/PUT (pass NULL or 0 for GET).</td></tr>
+    <tr><td class="mono">outWideBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Optional wide buffer receiving the decoded response body.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outWideBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Total response bytes received, or -1 on error.</div>
+</div>
+<div class="fn" id="AvisWv2_GetLastResponseW">
+  <div><span class="fn-title">AvisWv2_GetLastResponseW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWv2_GetLastResponseW(AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Converts the internal 256 KB UTF-8 capture buffer from the most recent fetch or web message into outBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Destination wide-character buffer.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Wide character length written (or byte count if outBuf is NULL).</div>
+</div>
+<div class="fn" id="AvisWv2_SaveCaptureW">
+  <div><span class="fn-title">AvisWv2_SaveCaptureW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWv2_SaveCaptureW(const AVIS_WCHAR* wOutFilePath)</div>
+  <div>Writes the raw binary/UTF-8 bytes from the last WebView2 fetch directly to wOutFilePath via avis_fio.dll.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wOutFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Destination file path.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 if buffer is empty or write fails.</div>
+</div>
+<div class="fn" id="AvisWv2_EvalToJsonW">
+  <div><span class="fn-title">AvisWv2_EvalToJsonW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_JSON_HANDLE AvisWv2_EvalToJsonW(const AVIS_WCHAR* wJsCode, uint32_t timeoutMs)</div>
+  <div>Evaluates JavaScript in WebView2 and parses the returned JSON directly into an AVIS_JSON_HANDLE via avis_json.dll.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wJsCode</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>JavaScript expression returning an object, array, or JSON string.</td></tr>
+    <tr><td class="mono">timeoutMs</td><td class="type">uint32_t</td><td class="mono">in</td><td>Timeout in milliseconds.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Parsed AVIS_JSON_HANDLE (caller must call AvisJson_Free), or 0 on failure.</div>
+</div>
+<div class="fn" id="AvisWv2_PushResponseToHwnd">
+  <div><span class="fn-title">AvisWv2_PushResponseToHwnd</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWv2_PushResponseToHwnd(AVIS_HANDLE targetHwnd)</div>
+  <div>Sends the last captured response directly to a Win32 control or window via WM_SETTEXT.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">targetHwnd</td><td class="type">void*</td><td class="mono">in</td><td>Destination Win32 HWND (such as an EDIT or STATIC control).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Number of bytes pushed, or 0 on failure.</div>
+</div>
+<div class="fn" id="DarkCom_InitEngine">
+  <div><span class="fn-title">DarkCom_InitEngine</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int DarkCom_InitEngine(void)</div>
+  <div>Legacy DarkCom compatibility wrapper for AvisWv2_InitW(NULL).</div>
+</div>
+<div class="fn" id="DarkCom_ShutdownEngine">
+  <div><span class="fn-title">DarkCom_ShutdownEngine</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void DarkCom_ShutdownEngine(void)</div>
+  <div>Legacy DarkCom compatibility wrapper for AvisWv2_Shutdown().</div>
+</div>
+<div class="fn" id="DarkCom_ExecuteFetch">
+  <div><span class="fn-title">DarkCom_ExecuteFetch</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int DarkCom_ExecuteFetch(const char* url, const char* method, const char* postData, char* outBuffer, AVIS_DWORD outBufferSize)</div>
+  <div>Legacy UTF-8 fetch/script execution entry point matching darkcom.def.</div>
+</div>
+<div class="fn" id="RunHeadlessInit">
+  <div><span class="fn-title">RunHeadlessInit</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int RunHeadlessInit(void)</div>
+  <div>Alias for DarkCom_InitEngine().</div>
+</div>
+<div class="fn" id="RunHeadlessRequest">
+  <div><span class="fn-title">RunHeadlessRequest</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int RunHeadlessRequest(const char* url, const char* method, const char* postData, char* outBuffer, AVIS_DWORD outBufferSize)</div>
+  <div>Alias for DarkCom_ExecuteFetch().</div>
+</div>
+<div class="fn" id="RunHeadlessScript">
+  <div><span class="fn-title">RunHeadlessScript</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int RunHeadlessScript(const char* jsCode, char* outBuffer, AVIS_DWORD outBufferSize)</div>
+  <div>Executes a UTF-8 JavaScript snippet in headless mode.</div>
+</div>
+<div class="fn" id="RunHeadlessShutdown">
+  <div><span class="fn-title">RunHeadlessShutdown</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void RunHeadlessShutdown(void)</div>
+  <div>Alias for DarkCom_ShutdownEngine().</div>
+</div>
+</div>
+<div class="box" id="avis_ws2_dll">
+  <h2 style="margin-top:0;">avis_ws2.dll <span class="fn-cc">[ID: 12B]</span></h2>
+  <p>Dual-pipeline network transfer engine routing https:// URLs through native WinHTTP TLS and http:// URLs through raw WinSock2 TCP sockets, committing downloads via avis_fio.dll and tracking transfer state in avis_tracker.</p>
+  <div class="meta"><b>DEF:</b> ext\avis_ws2.def</div>
+  <div class="meta"><b>Header:</b> projects\ws2\avis_ws2.h</div>
+  <h3>Dependencies</h3><div>
+    <span class="dep">ext\windows_hdr.dll</span>
+    <span class="dep">ext\avis_root.dll</span>
+    <span class="dep">ext\avis_tracker.dll</span>
+    <span class="dep">ext\avis_fio.dll</span>
+    <span class="dep">ext\avis_json.dll</span>
+  </div>
+  <h3>Constants</h3><table><tr><th>Name</th><th>Value</th><th>Description</th></tr>
+    <tr><td class="mono">AVIS_WS2_STATE_KEY</td><td class="mono">0x57533230</td><td>64-bit tracker key in FG_NS_ID64 storing AVIS_WS2_TRANSFER progress.</td></tr>
+  </table>
+  <h3>Exported Functions</h3>
+<div class="fn" id="AvisWs2_IsReady">
+  <div><span class="fn-title">AvisWs2_IsReady</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWs2_IsReady(void)</div>
+  <div>Waits up to 3 seconds for exposed AVIS host exports and returns readiness status.</div>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 when ready; 0 otherwise.</div>
+</div>
+<div class="fn" id="AvisWs2_Init">
+  <div><span class="fn-title">AvisWs2_Init</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWs2_Init(void)</div>
+  <div>Initializes WinSock 2.2 (WSAStartup) and increments the reference count.</div>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisWs2_Cleanup">
+  <div><span class="fn-title">AvisWs2_Cleanup</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void AvisWs2_Cleanup(void)</div>
+  <div>Calls WSACleanup and decrements the WinSock initialization counter.</div>
+  <div class="ret"><b>Returns</b> <span class="type">(void)</span>: None.</div>
+</div>
+<div class="fn" id="AvisWs2_DownloadW">
+  <div><span class="fn-title">AvisWs2_DownloadW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWs2_DownloadW(const AVIS_WCHAR* wUrl, const AVIS_WCHAR* wDestPath, const AVIS_WCHAR* wUserAgent)</div>
+  <div>Synchronously downloads wUrl (HTTPS via WinHTTP or HTTP via raw WinSock2) and commits the payload to wDestPath via avis_fio.dll.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wUrl</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Full http:// or https:// URL.</td></tr>
+    <tr><td class="mono">wDestPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Destination file path on disk.</td></tr>
+    <tr><td class="mono">wUserAgent</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Optional custom User-Agent string (defaults to &quot;AVIS-WS2/1.0&quot; if NULL or 0).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if download succeeded; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisWs2_DownloadAsyncW">
+  <div><span class="fn-title">AvisWs2_DownloadAsyncW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_HANDLE AvisWs2_DownloadAsyncW(const AVIS_WCHAR* wUrl, const AVIS_WCHAR* wDestPath, const AVIS_WCHAR* wUserAgent)</div>
+  <div>Spawns a background worker thread to download wUrl to wDestPath and registers the thread handle in avis_tracker (FG_NS_KERNEL).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wUrl</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Full http:// or https:// URL.</td></tr>
+    <tr><td class="mono">wDestPath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Destination file path.</td></tr>
+    <tr><td class="mono">wUserAgent</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Optional custom User-Agent string.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void*)</span>: Win32 thread HANDLE to pass to AvisWs2_WaitTransfer, or NULL on failure.</div>
+</div>
+<div class="fn" id="AvisWs2_WaitTransfer">
+  <div><span class="fn-title">AvisWs2_WaitTransfer</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWs2_WaitTransfer(AVIS_HANDLE hThread, uint32_t timeoutMs)</div>
+  <div>Waits for an asynchronous download thread handle to finish, removes it from avis_tracker, and closes the thread handle.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hThread</td><td class="type">void*</td><td class="mono">in</td><td>Thread handle returned by AvisWs2_DownloadAsyncW or Dc2ws2DownloadAsync.</td></tr>
+    <tr><td class="mono">timeoutMs</td><td class="type">uint32_t</td><td class="mono">in</td><td>Maximum wait time in milliseconds (defaults to 15000 if 0).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if completed within timeoutMs; 0 on timeout or invalid handle.</div>
+</div>
+<div class="fn" id="AvisWs2_FetchToWideW">
+  <div><span class="fn-title">AvisWs2_FetchToWideW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisWs2_FetchToWideW(const AVIS_WCHAR* wUrl, const AVIS_WCHAR* wUserAgent, AVIS_WCHAR* outWideBuf, int maxChars)</div>
+  <div>Downloads wUrl into a temporary file, reads the response into outWideBuf via avis_fio.dll, and deletes the temporary file.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wUrl</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target URL.</td></tr>
+    <tr><td class="mono">wUserAgent</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Optional User-Agent string.</td></tr>
+    <tr><td class="mono">outWideBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the wide-character response text.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outWideBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character count copied to outWideBuf, or 0 on failure.</div>
+</div>
+<div class="fn" id="AvisWs2_FetchToJsonW">
+  <div><span class="fn-title">AvisWs2_FetchToJsonW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_JSON_HANDLE AvisWs2_FetchToJsonW(const AVIS_WCHAR* wUrl, const AVIS_WCHAR* wUserAgent)</div>
+  <div>Downloads a JSON endpoint via WinHTTP/WinSock2 and parses it directly into an AVIS_JSON_HANDLE via avis_json.dll.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wUrl</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target JSON API URL.</td></tr>
+    <tr><td class="mono">wUserAgent</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Optional User-Agent string.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Parsed AVIS_JSON_HANDLE (caller must call AvisJson_Free), or 0 on failure.</div>
+</div>
+<div class="fn" id="Dc2ws2Init">
+  <div><span class="fn-title">Dc2ws2Init</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int Dc2ws2Init(void)</div>
+  <div>Legacy compatibility alias for AvisWs2_Init().</div>
+</div>
+<div class="fn" id="Dc2ws2Cleanup">
+  <div><span class="fn-title">Dc2ws2Cleanup</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void Dc2ws2Cleanup(void)</div>
+  <div>Legacy compatibility alias for AvisWs2_Cleanup().</div>
+</div>
+<div class="fn" id="Dc2ws2DownloadAsync">
+  <div><span class="fn-title">Dc2ws2DownloadAsync</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_HANDLE Dc2ws2DownloadAsync(const char* url, const char* dest_path, const NetworkConfig* config)</div>
+  <div>Legacy UTF-8 asynchronous downloader accepting a NetworkConfig struct (enable_logging, log_callback, custom_user_agent, timeout_ms).</div>
+</div>
+</div>
+<div class="box"><h2 style="margin-top:0; color:#3fb950;">.avis Script Example</h2>
+<p>Complete .avis script combining avis_ws2.dll (direct TLS/TCP download &amp; JSON fetch) with avis_wv2.dll (headless Chromium JS evaluation &amp; capture).</p>
+<pre>use_header &quot;ext\windows_hdr.dll&quot;
+load_dll &quot;ext\avis_root.dll&quot;
+load_dll &quot;ext\avis_tracker.dll&quot;
+load_dll &quot;ext\avis_fio.dll&quot;
+load_dll &quot;ext\avis_json.dll&quot;
+load_dll &quot;ext\avis_ws2.dll&quot;
+load_dll &quot;ext\avis_wv2.dll&quot;
+
+AvisRoot_EnsureDirW(&quot;downloads&quot;)
+
+// 1. Download a file asynchronously via WinHTTP/WinSock2 and wait for completion
+hJob = AvisWs2_DownloadAsyncW(&quot;https://httpbin.org&quot;, &quot;downloads\sample.json&quot;, &quot;AVIS-Client/1.0&quot;)
+AvisWs2_WaitTransfer(hJob, 15000)
+
+// 2. Fetch a JSON endpoint directly into a cJSON handle
+hApiJson = AvisWs2_FetchToJsonW(&quot;https://httpbin.org&quot;, 0)
+AvisJson_Free(hApiJson)
+
+// 3. Initialize headless WebView2, navigate, run JS, and save capture
+AvisWv2_InitW(0)
+AvisWv2_NavigateW(&quot;https://example.com&quot;, 15000)
+jsOut = alloc(2048)
+AvisWv2_ExecScriptW(&quot;document.title&quot;, jsOut, 1024, 5000)
+AvisWv2_FetchW(&quot;https://example.com&quot;, &quot;GET&quot;, 0, 0, 0)
+AvisWv2_SaveCaptureW(&quot;downloads\example_page.html&quot;)
+AvisWv2_Shutdown()</pre>
+</div>
+</body></html>

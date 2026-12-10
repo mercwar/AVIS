@@ -1,0 +1,120 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\ocx\common_ffi.avis
+class AvisOcxCommonFfi {
+    public $u32Aux = null;
+    public $u32Str = null;
+    public $gdi    = null;
+    private $k32   = null;
+
+    public function init(): void {
+        if (!isset($GLOBALS['__avis_ocx_u32_aux'])) {
+            $GLOBALS['__avis_ocx_u32_aux'] = FFI::cdef("
+                intptr_t SendMessageW(uintptr_t hWnd, uint32_t Msg, uintptr_t wParam, intptr_t lParam);
+                int      EnableWindow(uintptr_t hWnd, int bEnable);
+                int      GetWindowTextLengthW(uintptr_t hWnd);
+                int      GetWindowTextW(uintptr_t hWnd, uint16_t* lpString, int nMaxCount);
+            ", "user32.dll");
+        }
+        if (!isset($GLOBALS['__avis_ocx_u32_str'])) {
+            $GLOBALS['__avis_ocx_u32_str'] = FFI::cdef("
+                intptr_t SendMessageW(uintptr_t hWnd, uint32_t Msg, uintptr_t wParam, const uint16_t* lParam);
+                int      SetWindowTextW(uintptr_t hWnd, const uint16_t* lpString);
+            ", "user32.dll");
+        }
+        if (!isset($GLOBALS['__avis_ocx_k32'])) {
+            $GLOBALS['__avis_ocx_k32'] = FFI::cdef("
+                int MultiByteToWideChar(uint32_t CodePage, uint32_t dwFlags, const char* lpMultiByteStr, int cbMultiByte, uint16_t* lpWideCharStr, int cchWideChar);
+                int WideCharToMultiByte(uint32_t CodePage, uint32_t dwFlags, const uint16_t* lpWideCharStr, int cchWideChar, char* lpMultiByteStr, int cbMultiByte, const char* lpDefaultChar, int* lpUsedDefaultChar);
+            ", "kernel32.dll");
+        }
+        if (!isset($GLOBALS['__avis_ocx_gdi'])) {
+            $GLOBALS['__avis_ocx_gdi'] = FFI::cdef("
+                uintptr_t CreateFontW(int cHeight, int cWidth, int cEscapement, int cOrientation, int cWeight, uint32_t bItalic, uint32_t bUnderline, uint32_t bStrikeOut, uint32_t iCharSet, uint32_t iOutPrecision, uint32_t iClipPrecision, uint32_t iQuality, uint32_t iPitchAndFamily, const uint16_t* pszFaceName);
+                int       DeleteObject(uintptr_t ho);
+            ", "gdi32.dll");
+        }
+        if (!isset($GLOBALS['__avis_ocx_comctl'])) {
+            $comctl = FFI::cdef("
+                typedef struct { uint32_t dwSize; uint32_t dwICC; } INITCOMMONCONTROLSEX;
+                int InitCommonControlsEx(const INITCOMMONCONTROLSEX* picce);
+            ", "comctl32.dll");
+            $icc = $comctl->new("INITCOMMONCONTROLSEX");
+            $icc->dwSize = FFI::sizeof($icc);
+            $icc->dwICC  = 0x0000FFFF;
+            $comctl->InitCommonControlsEx(FFI::addr($icc));
+            $GLOBALS['__avis_ocx_comctl'] = $comctl;
+        }
+
+        $this->u32Aux = $GLOBALS['__avis_ocx_u32_aux'];
+        $this->u32Str = $GLOBALS['__avis_ocx_u32_str'];
+        $this->k32    = $GLOBALS['__avis_ocx_k32'];
+        $this->gdi    = $GLOBALS['__avis_ocx_gdi'];
+    }
+
+    public function toInt($val): int {
+        if (is_int($val)) return $val;
+        if ($val instanceof FFI\CData) return (int)$val->cdata;
+        return (int)$val;
+    }
+
+    public function makeWideLocal(string $utf8): FFI\CData {
+        $this->init();
+        $len = (int)$this->k32->MultiByteToWideChar(65001, 0, $utf8, -1, null, 0);
+        if ($len <= 0) $len = 1;
+        $kBuf = $this->k32->new("uint16_t[$len]");
+        $this->k32->MultiByteToWideChar(65001, 0, $utf8, -1, $kBuf, $len);
+        $uBuf = $this->u32Str->new("uint16_t[$len]");
+        FFI::memcpy($uBuf, $kBuf, $len * 2);
+        return $uBuf;
+    }
+
+    public function sendMsg(int $hwnd, int $msg, int $wParam = 0, int $lParam = 0): int {
+        $this->init();
+        return $this->toInt($this->u32Aux->SendMessageW($hwnd, $msg, $wParam, $lParam));
+    }
+
+    public function sendStr(int $hwnd, int $msg, int $wParam, FFI\CData $wideBuf): int {
+        $this->init();
+        $byteLen  = FFI::sizeof($wideBuf);
+        $elemCnt  = max(1, (int)($byteLen / 2));
+        $localBuf = $this->u32Str->new("uint16_t[$elemCnt]");
+        FFI::memcpy($localBuf, $wideBuf, $byteLen);
+        return $this->toInt($this->u32Str->SendMessageW($hwnd, $msg, $wParam, $localBuf));
+    }
+
+    public function setText(int $hwnd, string $utf8): void {
+        if ($hwnd === 0) return;
+        $this->u32Str->SetWindowTextW($hwnd, $this->makeWideLocal($utf8));
+    }
+
+    public function createFont(string $face, int $ptSize = 10, int $weight = 400, bool $italic = false, bool $underline = false): int {
+        $this->init();
+        $len = (int)$this->k32->MultiByteToWideChar(65001, 0, $face, -1, null, 0);
+        if ($len <= 0) $len = 1;
+        $kBuf = $this->k32->new("uint16_t[$len]");
+        $this->k32->MultiByteToWideChar(65001, 0, $face, -1, $kBuf, $len);
+        $gBuf = $this->gdi->new("uint16_t[$len]");
+        FFI::memcpy($gBuf, $kBuf, $len * 2);
+
+        $height = -abs((int)round($ptSize * 96 / 72));
+        return $this->toInt($this->gdi->CreateFontW(
+            $height, 0, 0, 0, $weight,
+            $italic ? 1 : 0, $underline ? 1 : 0, 0,
+            1, 0, 0, 5, 0, $gBuf
+        ));
+    }
+
+    public function readText(int $hwnd): string {
+        if ($hwnd === 0) return '';
+        $this->init();
+        $chars = (int)$this->u32Aux->GetWindowTextLengthW($hwnd);
+        if ($chars <= 0) return '';
+        $wBuf = $this->u32Aux->new("uint16_t[" . ($chars + 2) . "]");
+        $this->u32Aux->GetWindowTextW($hwnd, $wBuf, $chars + 1);
+        $bytes = (int)$this->k32->WideCharToMultiByte(65001, 0, $wBuf, -1, null, 0, null, null);
+        if ($bytes <= 1) return '';
+        $uBuf = $this->k32->new("char[$bytes]");
+        $this->k32->WideCharToMultiByte(65001, 0, $wBuf, -1, $uBuf, $bytes, null, null);
+        return FFI::string($uBuf, $bytes - 1);
+    }
+}

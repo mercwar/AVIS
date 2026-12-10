@@ -1,0 +1,176 @@
+; ============================================================================
+; test_04_tracker_gdi.avis — Tracker Buffers, Exact String Auth & GDI WM_PAINT
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "gdi32.dll"
+
+let APP_TITLE   = "AVIS Test #4 — Tracker Buffers + GDI Canvas + Exact Auth"
+let CLASS_NAME  = "AvisTrackerGdiTest04"
+
+let ID_USER     = 4001
+let ID_CODE     = 4002
+let ID_BTN_AUTH = 4003
+let ID_BTN_LOCK = 4004
+
+let hInst       = GetModuleHandleW(0)
+let hEditUser   = 0
+let hEditCode   = 0
+let isAuth      = 0
+
+; ----------------------------------------------------------------------------
+; 1. Allocate Persistent Tracked Buffers in avis_tracker.dll (_FG_Let / _FG_Get)
+; ----------------------------------------------------------------------------
+let hUserSlot   = _FG_Let(1426063376, 512)
+let pUserBuf    = _FG_Get(hUserSlot)
+
+let hCodeSlot   = _FG_Let(1426063377, 512)
+let pCodeBuf    = _FG_Get(hCodeSlot)
+
+; ----------------------------------------------------------------------------
+; 2. Exact Credential Verification Using Tracker Buffers + Kernel32 lstrcmpW
+;    Expected Username: "Admin" (case-insensitive)
+;    Expected Access Code: "1337" (exact match)
+; ----------------------------------------------------------------------------
+proc VerifyTrackedCredentials(hwnd)
+    GetWindowTextW(hEditUser, pUserBuf, 250)
+    GetWindowTextW(hEditCode, pCodeBuf, 250)
+
+    let userDiff = lstrcmpiW(pUserBuf, "Admin")
+    let codeDiff = lstrcmpW(pCodeBuf, "1337")
+
+    if userDiff == 0
+        if codeDiff == 0
+            let isAuth = 1
+            InvalidateRect(hwnd, 0, 1)
+            let okFlags = MB_OK | MB_ICONINFORMATION
+            MessageBoxW(hwnd, "ACCESS GRANTED: Tracker buffer matched Admin / 1337!", APP_TITLE, okFlags)
+            return 1
+        endif
+    endif
+
+    let isAuth = 0
+    InvalidateRect(hwnd, 0, 1)
+    let errFlags = MB_OK | MB_ICONERROR
+    MessageBoxW(hwnd, "ACCESS DENIED: Enter Username 'Admin' and Code '1337'.", APP_TITLE, errFlags)
+    return 0
+endproc
+
+; ----------------------------------------------------------------------------
+; 3. Custom GDI Paint Routine (Draws Live Status Banner in WM_PAINT)
+; ----------------------------------------------------------------------------
+proc PaintStatusBanner(hwnd)
+    struct ps = PAINTSTRUCT
+    struct rc = RECT
+
+    let hdc = BeginPaint(hwnd, &ps)
+
+    ; Banner box at top of window: (20, 16, 460, 68)
+    rc.left   = 20
+    rc.top    = 16
+    rc.right  = 460
+    rc.bottom = 68
+
+    ; Choose Dark Crimson (0x001E1E78) when Locked, or Dark Emerald (0x00285A14) when Authorized
+    let bannerColor = 1973880
+    if isAuth == 1
+        let bannerColor = 2644500
+    endif
+
+    let hBrush = CreateSolidBrush(bannerColor)
+    FillRect(hdc, &rc, hBrush)
+    DeleteObject(hBrush)
+
+    ; Transparent text background + bright white/cyan text
+    SetBkMode(hdc, TRANSPARENT)
+    SetTextColor(hdc, 16777215)
+
+    let dtFlags = DT_CENTER | DT_VCENTER | DT_SINGLELINE
+    if isAuth == 1
+        DrawTextW(hdc, "SYSTEM STATUS: AUTHORIZED (TRACKER VERIFIED)", -1, &rc, dtFlags)
+    endif
+    if isAuth == 0
+        DrawTextW(hdc, "SYSTEM STATUS: LOCKED — ENTER ADMIN / 1337", -1, &rc, dtFlags)
+    endif
+
+    EndPaint(hwnd, &ps)
+endproc
+
+; ----------------------------------------------------------------------------
+; 4. Main x64 Window Procedure
+; ----------------------------------------------------------------------------
+wndproc TrackerGdiWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let lblStyle  = WS_CHILD | WS_VISIBLE
+        let editStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL
+        let passStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL | ES_PASSWORD
+        let btnStyle  = WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON
+
+        CreateWindowExW(0, "STATIC", "Operator ID (Admin):", lblStyle, 20, 84, 200, 20, hwnd, 0, hInst, 0)
+        let hEditUser = CreateWindowExW(0, "EDIT", "Admin", editStyle, 20, 108, 440, 28, hwnd, ID_USER, hInst, 0)
+
+        CreateWindowExW(0, "STATIC", "Security Code (1337):", lblStyle, 20, 148, 200, 20, hwnd, 0, hInst, 0)
+        let hEditCode = CreateWindowExW(0, "EDIT", "", passStyle, 20, 172, 440, 28, hwnd, ID_CODE, hInst, 0)
+
+        CreateWindowExW(0, "BUTTON", "Authenticate", btnStyle, 20, 216, 210, 38, hwnd, ID_BTN_AUTH, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Lock Session", btnStyle, 250, 216, 210, 38, hwnd, ID_BTN_LOCK, hInst, 0)
+
+        SetFocus(hEditCode)
+        return 0
+    endif
+
+    if uMsg == WM_PAINT
+        PaintStatusBanner(hwnd)
+        return 0
+    endif
+
+    if uMsg == WM_COMMAND
+        if wParam == ID_BTN_AUTH
+            VerifyTrackedCredentials(hwnd)
+            return 0
+        endif
+        if wParam == ID_BTN_LOCK
+            let isAuth = 0
+            SetWindowTextW(hEditCode, "")
+            InvalidateRect(hwnd, 0, 1)
+            SetFocus(hEditCode)
+            return 0
+        endif
+    endif
+
+    if uMsg == WM_DESTROY
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+; ----------------------------------------------------------------------------
+; 5. Register Window Class & Launch
+; ----------------------------------------------------------------------------
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = TrackerGdiWndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = CLASS_NAME
+
+RegisterClassExW(&wc)
+
+let winStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE
+let hMain    = CreateWindowExW(0, CLASS_NAME, APP_TITLE, winStyle, CW_USEDEFAULT, CW_USEDEFAULT, 495, 315, 0, 0, hInst, 0)
+
+ShowWindow(hMain, SW_SHOW)
+UpdateWindow(hMain)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

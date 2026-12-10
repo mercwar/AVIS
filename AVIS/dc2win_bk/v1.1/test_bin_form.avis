@@ -1,0 +1,134 @@
+<?php
+$binPath = __DIR__ . '\\test_ctrl.bin';
+if (!file_exists($binPath)) {
+    file_put_contents(__DIR__ . '\\bin_form_err.txt', "Missing compiled module: $binPath\n");
+    exit(1);
+}
+
+$k32 = FFI::cdef("
+    uintptr_t GetModuleHandleW(const uint16_t* lpModuleName);
+    int       MultiByteToWideChar(uint32_t CodePage, uint32_t dwFlags, const char* lpMultiByteStr, int cbMultiByte, uint16_t* lpWideCharStr, int cchWideChar);
+", "kernel32.dll");
+
+$u32 = FFI::cdef("
+    typedef intptr_t (*WNDPROC)(uintptr_t hwnd, uint32_t msg, uintptr_t wParam, intptr_t lParam);
+
+    typedef struct {
+        uint32_t  cbSize;
+        uint32_t  style;
+        WNDPROC   lpfnWndProc;
+        int32_t   cbClsExtra;
+        int32_t   cbWndExtra;
+        uintptr_t hInstance;
+        uintptr_t hIcon;
+        uintptr_t hCursor;
+        uintptr_t hbrBackground;
+        const uint16_t* lpszMenuName;
+        const uint16_t* lpszClassName;
+        uintptr_t hIconSm;
+    } WNDCLASSEXW;
+
+    typedef struct {
+        uintptr_t hwnd;
+        uint32_t  message;
+        uintptr_t wParam;
+        intptr_t  lParam;
+        uint32_t  time;
+        int32_t   pt_x;
+        int32_t   pt_y;
+    } MSG;
+
+    uint16_t  RegisterClassExW(const WNDCLASSEXW* lpwcx);
+    uintptr_t CreateWindowExW(uint32_t dwExStyle, const uint16_t* lpClassName, const uint16_t* lpWindowName, uint32_t dwStyle, int x, int y, int nWidth, int nHeight, uintptr_t hWndParent, uintptr_t hMenu, uintptr_t hInstance, void* lpParam);
+    int       ShowWindow(uintptr_t hWnd, int nCmdShow);
+    int       UpdateWindow(uintptr_t hWnd);
+    int       GetMessageW(MSG* lpMsg, uintptr_t hWnd, uint32_t wMsgFilterMin, uint32_t wMsgFilterMax);
+    int       TranslateMessage(const MSG* lpMsg);
+    intptr_t  DispatchMessageW(const MSG* lpMsg);
+    intptr_t  DefWindowProcW(uintptr_t hWnd, uint32_t msg, uintptr_t wParam, intptr_t lParam);
+    void      PostQuitMessage(int nExitCode);
+    int       SetWindowTextW(uintptr_t hWnd, const uint16_t* lpString);
+    int       MessageBoxW(uintptr_t hWnd, const uint16_t* lpText, const uint16_t* lpCaption, uint32_t uType);
+    uintptr_t LoadCursorW(uintptr_t hInstance, uintptr_t lpCursorName);
+", "user32.dll");
+
+$toWide = function (string $utf8) use ($k32): FFI\CData {
+    $len = $k32->MultiByteToWideChar(65001, 0, $utf8, -1, null, 0);
+    if ($len <= 0) $len = 1;
+    $buf = FFI::new("uint16_t[$len]");
+    $k32->MultiByteToWideChar(65001, 0, $utf8, -1, $buf, $len);
+    return $buf;
+};
+
+// Load the compiled OCX-style .bin control module via avis.dll
+$mountedCtrl = avis_load_bin($binPath);
+if (!is_object($mountedCtrl)) {
+    $u32->MessageBoxW(0, $toWide("avis_load_bin() failed to load test_ctrl.bin"), $toWide("AVIS Form Error"), 16);
+    exit(1);
+}
+
+$CTRL_ID = 1001;
+$hInst   = (int)$k32->GetModuleHandleW(null);
+$clsName = $toWide("AvisBinHostFormClass");
+
+// Main Form WndProc (wrapped in try/catch so exceptions never unwind across user32.dll)
+$wndProc = function (int $hwnd, int $msg, int $wParam, int $lParam) use ($u32, $toWide, $mountedCtrl, $CTRL_ID): int {
+    try {
+        if ($msg === 0x0111) { // WM_COMMAND
+            $id         = $wParam & 0xFFFF;
+            $notifyCode = ($wParam >> 16) & 0xFFFF;
+            if ($id === $CTRL_ID) {
+                $mountedCtrl->onCommand($u32, $toWide, $notifyCode);
+                return 0;
+            }
+        } elseif ($msg === 0x0002) { // WM_DESTROY
+            $u32->PostQuitMessage(0);
+            return 0;
+        }
+    } catch (\Throwable $e) {
+        file_put_contents(__DIR__ . '\\wndproc_err.txt', $e->getMessage() . PHP_EOL, FILE_APPEND);
+    }
+    return (int)$u32->DefWindowProcW($hwnd, $msg, $wParam, $lParam);
+};
+
+$wc = $u32->new("WNDCLASSEXW");
+$wc->cbSize        = FFI::sizeof($wc);
+$wc->style         = 0x0003; // CS_HREDRAW | CS_VREDRAW
+$wc->lpfnWndProc   = $wndProc;
+$wc->hInstance     = $hInst;
+$wc->hCursor       = $u32->LoadCursorW(0, 32512); // IDC_ARROW
+$wc->hbrBackground = 6;                            // COLOR_WINDOW + 1
+$wc->lpszClassName = FFI::cast('const uint16_t*', $clsName);
+
+$atom = $u32->RegisterClassExW(FFI::addr($wc));
+if ($atom === 0) {
+    $u32->MessageBoxW(0, $toWide("RegisterClassExW failed"), $toWide("AVIS Form Error"), 16);
+    exit(1);
+}
+
+// WS_OVERLAPPEDWINDOW (0x00CF0000) | WS_VISIBLE (0x10000000)
+$hwndForm = (int)$u32->CreateWindowExW(
+    0,
+    $clsName,
+    $toWide("AVIS v1.1 — .bin Control Host Form"),
+    0x10CF0000,
+    200, 200, 460, 220,
+    0, 0, $hInst, null
+);
+
+if ($hwndForm === 0) {
+    $u32->MessageBoxW(0, $toWide("CreateWindowExW failed"), $toWide("AVIS Form Error"), 16);
+    exit(1);
+}
+
+// Mount the compiled .bin control onto the form
+$mountedCtrl->mount($u32, $k32, $toWide, $hwndForm, 40, 50, 360, 44, $CTRL_ID, "Click Mounted .bin Control (test_ctrl.bin)");
+
+$u32->ShowWindow($hwndForm, 5);
+$u32->UpdateWindow($hwndForm);
+
+$msg = $u32->new("MSG");
+while ($u32->GetMessageW(FFI::addr($msg), 0, 0, 0) > 0) {
+    $u32->TranslateMessage(FFI::addr($msg));
+    $u32->DispatchMessageW(FFI::addr($msg));
+}

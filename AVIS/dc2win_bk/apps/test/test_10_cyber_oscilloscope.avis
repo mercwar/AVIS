@@ -1,0 +1,282 @@
+; ============================================================================
+; test_10_cyber_oscilloscope.avis — Live Multi-Channel Waveform Oscilloscope
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "gdi32.dll"
+
+let APP_TITLE    = "AVIS Test #10 — Multi-Channel Cyberpunk Oscilloscope"
+let CLASS_NAME   = "AvisOscilloscope10"
+
+let ID_BTN_FEED  = 1001
+let ID_BTN_MODE  = 1002
+let ID_BTN_GAIN  = 1003
+let TIMER_SCOPE  = 1
+
+let hInst        = GetModuleHandleW(0)
+let feedActive   = 1
+let signalMode   = 0
+let highGain     = 0
+let phaseIdx     = 0
+
+; 8 Live Channel Top-Y Coordinates (Baseline = 395; smaller Y = taller bar)
+let y1           = 340
+let y2           = 290
+let y3           = 230
+let y4           = 270
+let y5           = 320
+let y6           = 250
+let y7           = 300
+let y8           = 350
+
+proc StepWaveforms()
+    let phaseIdx = phaseIdx + 1
+    if phaseIdx == 5
+        let phaseIdx = 1
+    endif
+
+    if phaseIdx == 1
+        let y1 = 345
+        let y2 = 285
+        let y3 = 215
+        let y4 = 260
+        let y5 = 325
+        let y6 = 235
+        let y7 = 295
+        let y8 = 350
+    endif
+    if phaseIdx == 2
+        let y1 = 285
+        let y2 = 220
+        let y3 = 265
+        let y4 = 330
+        let y5 = 240
+        let y6 = 300
+        let y7 = 345
+        let y8 = 275
+    endif
+    if phaseIdx == 3
+        let y1 = 225
+        let y2 = 275
+        let y3 = 335
+        let y4 = 250
+        let y5 = 210
+        let y6 = 345
+        let y7 = 255
+        let y8 = 310
+    endif
+    if phaseIdx == 4
+        let y1 = 305
+        let y2 = 345
+        let y3 = 255
+        let y4 = 215
+        let y5 = 295
+        let y6 = 280
+        let y7 = 220
+        let y8 = 330
+    endif
+
+    if highGain == 1
+        let y1 = y1 + -45
+        let y2 = y2 + -45
+        let y3 = y3 + -45
+        let y4 = y4 + -45
+        let y5 = y5 + -45
+        let y6 = y6 + -45
+        let y7 = y7 + -45
+        let y8 = y8 + -45
+    endif
+endproc
+
+proc DrawChannelBar(hdc, leftX, topY, barColor, capColor)
+    let rightX  = leftX + 46
+    let bottomY = 395
+
+    let hBarPen   = CreatePen(0, 1, capColor)
+    let hBarBrush = CreateSolidBrush(barColor)
+    let oldP      = SelectObject(hdc, hBarPen)
+    let oldB      = SelectObject(hdc, hBarBrush)
+    Rectangle(hdc, leftX, topY, rightX, bottomY)
+    SelectObject(hdc, oldP)
+    SelectObject(hdc, oldB)
+    DeleteObject(hBarPen)
+    DeleteObject(hBarBrush)
+
+    let capTop    = topY + -7
+    let hCapPen   = CreatePen(0, 1, capColor)
+    let hCapBrush = CreateSolidBrush(capColor)
+    let oldCP     = SelectObject(hdc, hCapPen)
+    let oldCB     = SelectObject(hdc, hCapBrush)
+    Rectangle(hdc, leftX, capTop, rightX, topY)
+    SelectObject(hdc, oldCP)
+    SelectObject(hdc, oldCB)
+    DeleteObject(hCapPen)
+    DeleteObject(hCapBrush)
+endproc
+
+proc RenderOscilloscope(hwnd)
+    struct ps = PAINTSTRUCT
+    let hdc = BeginPaint(hwnd, &ps)
+
+    ; Dark Obsidian Scope Screen (20, 62, 620, 420)
+    let hBgPen   = CreatePen(0, 1, 3355443)
+    let hBgBrush = CreateSolidBrush(986895)
+    let oldP0    = SelectObject(hdc, hBgPen)
+    let oldB0    = SelectObject(hdc, hBgBrush)
+    Rectangle(hdc, 20, 62, 620, 420)
+    SelectObject(hdc, oldP0)
+    SelectObject(hdc, oldB0)
+    DeleteObject(hBgPen)
+    DeleteObject(hBgBrush)
+
+    ; Scope Grid Lines
+    let hGridPen = CreatePen(0, 1, 2631720)
+    let oldGP    = SelectObject(hdc, hGridPen)
+    let gy = 110
+    while gy < 400
+        MoveToEx(hdc, 24, gy, 0)
+        LineTo(hdc, 616, gy)
+        let gy = gy + 45
+    endwhile
+    SelectObject(hdc, oldGP)
+    DeleteObject(hGridPen)
+
+    ; Theme Palette: Cyber Cyan/Emerald vs Fire-Gem Magenta/Gold
+    let barCol = 8947712
+    let capCol = 16776960
+    if signalMode == 1
+        let barCol = 4461696
+        let capCol = 65535
+    endif
+
+    ; Render All 8 Equalizer Channels
+    DrawChannelBar(hdc, 48,  y1, barCol, capCol)
+    DrawChannelBar(hdc, 116, y2, barCol, capCol)
+    DrawChannelBar(hdc, 184, y3, barCol, capCol)
+    DrawChannelBar(hdc, 252, y4, barCol, capCol)
+    DrawChannelBar(hdc, 320, y5, barCol, capCol)
+    DrawChannelBar(hdc, 388, y6, barCol, capCol)
+    DrawChannelBar(hdc, 456, y7, barCol, capCol)
+    DrawChannelBar(hdc, 524, y8, barCol, capCol)
+
+    ; Connect Channel Peaks with Live Neon Waveform Trace
+    let hTracePen = CreatePen(0, 3, 16777215)
+    let oldTP     = SelectObject(hdc, hTracePen)
+    MoveToEx(hdc, 71,  y1, 0)
+    LineTo(hdc, 139, y2)
+    LineTo(hdc, 207, y3)
+    LineTo(hdc, 275, y4)
+    LineTo(hdc, 343, y5)
+    LineTo(hdc, 411, y6)
+    LineTo(hdc, 479, y7)
+    LineTo(hdc, 547, y8)
+    SelectObject(hdc, oldTP)
+    DeleteObject(hTracePen)
+
+    ; HUD Header Readout
+    SetBkMode(hdc, TRANSPARENT)
+    SetTextColor(hdc, capCol)
+    if signalMode == 0
+        TextOutW(hdc, 32, 72, "SCOPE // 8-CH TELEMETRY  |  WAVE: CYBER HARMONIC", 49)
+    endif
+    if signalMode == 1
+        TextOutW(hdc, 32, 72, "SCOPE // 8-CH TELEMETRY  |  WAVE: FIRE-GEM OVERDRIVE", 52)
+    endif
+
+    EndPaint(hwnd, &ps)
+endproc
+
+wndproc ScopeWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let btnStyle = WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON
+
+        CreateWindowExW(0, "BUTTON", "Freeze / Resume", btnStyle, 20, 16, 190, 34, hwnd, ID_BTN_FEED, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Switch Wave Mode", btnStyle, 225, 16, 190, 34, hwnd, ID_BTN_MODE, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Toggle +35dB Gain", btnStyle, 430, 16, 190, 34, hwnd, ID_BTN_GAIN, hInst, 0)
+
+        SetTimer(hwnd, TIMER_SCOPE, 110, 0)
+        return 0
+    endif
+
+    if uMsg == WM_TIMER
+        if feedActive == 1
+            StepWaveforms()
+            InvalidateRect(hwnd, 0, 0)
+        endif
+        return 0
+    endif
+
+    if uMsg == WM_PAINT
+        RenderOscilloscope(hwnd)
+        return 0
+    endif
+
+    if uMsg == WM_COMMAND
+        if wParam == ID_BTN_FEED
+            if feedActive == 1
+                let feedActive = 0
+                return 0
+            endif
+            let feedActive = 1
+            return 0
+        endif
+
+        if wParam == ID_BTN_MODE
+            if signalMode == 0
+                let signalMode = 1
+                InvalidateRect(hwnd, 0, 0)
+                return 0
+            endif
+            let signalMode = 0
+            InvalidateRect(hwnd, 0, 0)
+            return 0
+        endif
+
+        if wParam == ID_BTN_GAIN
+            if highGain == 0
+                let highGain = 1
+                StepWaveforms()
+                InvalidateRect(hwnd, 0, 0)
+                return 0
+            endif
+            let highGain = 0
+            StepWaveforms()
+            InvalidateRect(hwnd, 0, 0)
+            return 0
+        endif
+    endif
+
+    if uMsg == WM_DESTROY
+        KillTimer(hwnd, TIMER_SCOPE)
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = ScopeWndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = CLASS_NAME
+
+RegisterClassExW(&wc)
+
+let winStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE
+let hMain    = CreateWindowExW(0, CLASS_NAME, APP_TITLE, winStyle, CW_USEDEFAULT, CW_USEDEFAULT, 655, 475, 0, 0, hInst, 0)
+
+ShowWindow(hMain, SW_SHOW)
+UpdateWindow(hMain)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

@@ -1,0 +1,179 @@
+# avis_msvc_studio.avis — Clean Button-Free MSVC / Pelles C / VS Code IDE Layout
+use_header "ext/windows_hdr.dll"
+load_dll "ext/avis_edit.dll"
+load_dll "ext/avis_textarea.dll"
+load_dll "ext/avis_listbox.dll"
+load_dll "ext/avis_combo.dll"
+load_dll "ext/avis_treeview.dll"
+
+hInst = GetModuleHandleW(0)
+className = "AvisCleanIdeStudioWnd"
+windowTitle = "MERCWAR // AVIS MSVC x64 IDE Studio"
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(0, MAKEINTRESOURCE(32512))
+wc.hbrBackground = CreateSolidBrush(RGB(12, 16, 26))
+wc.lpszClassName = className
+
+RegisterClassExW(&wc)
+
+hwnd = CreateWindowExW(0, className, windowTitle, WS_OVERLAPPEDWINDOW | WS_VISIBLE, 25, 20, 1440, 820, 0, 0, hInst, 0)
+
+# ============================================================================
+# 1. TOP WORKSPACE BAR (Project Name, Target Type, Optimization, File Filter)
+# ============================================================================
+editProjName = Edit_Create(hwnd, 20, 36, 310, 36, "Project Name...")
+Edit_SetText(editProjName, "avis_treeview")
+
+comboTarget = Combo_Create(hwnd, 350, 36, 240, 36, "Build Target...")
+Combo_AddItem(comboTarget, "DLL (/LD -> ext\\*.dll)", "/LD")
+Combo_AddItem(comboTarget, "OBJ ONLY (/c Single File)", "/c")
+Combo_AddItem(comboTarget, "EXE (Win32 GUI)", "/SUBSYSTEM:WINDOWS")
+Combo_AddItem(comboTarget, "EXE (Console)", "/SUBSYSTEM:CONSOLE")
+
+comboOpt = Combo_Create(hwnd, 606, 36, 200, 36, "Optimization...")
+Combo_AddItem(comboOpt, "/O2 (Max Speed)", "/O2")
+Combo_AddItem(comboOpt, "/Od (Debug)", "/Od")
+Combo_AddItem(comboOpt, "/O1 (Min Size)", "/O1")
+
+comboSrcFilter = Combo_Create(hwnd, 822, 36, 218, 36, "Explorer Filter...")
+Combo_AddItem(comboSrcFilter, "Filter: C / H / DEF", ".c;.h;.def")
+Combo_AddItem(comboSrcFilter, "Filter: ALL FILES (*.*)", "*")
+Combo_AddItem(comboSrcFilter, "Filter: C SOURCE (*.c)", ".c")
+Combo_AddItem(comboSrcFilter, "Filter: AVIS (*.avis)", ".avis")
+
+editOutDir = Edit_Create(hwnd, 1060, 36, 354, 36, "Output directory...")
+Edit_SetText(editOutDir, "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\ext")
+
+# ============================================================================
+# 2. LEFT SIDEBAR: Solution & Drive Explorer (Zero Buttons)
+# ============================================================================
+editBrowsePath = Edit_Create(hwnd, 20, 114, 310, 36, "Root drive or folder path...")
+Edit_SetText(editBrowsePath, "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS")
+
+listBrowser = List_Create(hwnd, 20, 162, 310, 560)
+editSelPath = Edit_Create(hwnd, 20, 734, 310, 34, "Selected file address...")
+
+tv = Tree_Create(hwnd, listBrowser, comboSrcFilter, editBrowsePath, editSelPath, 0, 0, 0)
+Tree_SetFilter(tv, ".c;.h;.def")
+Tree_LoadPath(tv, "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS")
+
+# ============================================================================
+# 3. CENTER WORKSPACE: Tabbed Document Selector + Consolas Code Editor
+# ============================================================================
+comboOpenTabs = Combo_Create(hwnd, 350, 114, 240, 36, "Open Files (4)...")
+Combo_AddItem(comboOpenTabs, "[1] avis_treeview.h *",    "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\treeview\\avis_treeview.h")
+Combo_AddItem(comboOpenTabs, "[2] avis_treeview_dll.c",  "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\treeview\\avis_treeview_dll.c")
+Combo_AddItem(comboOpenTabs, "[3] avis_treeview_core.c", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\treeview\\avis_treeview_core.c")
+Combo_AddItem(comboOpenTabs, "[4] avis_treeview_ui.c",   "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\treeview\\avis_treeview_ui.c")
+
+editActiveFile = Edit_Create(hwnd, 602, 114, 438, 36, "Active buffer path...")
+Edit_SetText(editActiveFile, "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\treeview\\avis_treeview.h")
+
+taEditor = TextArea_Create(hwnd, 350, 162, 690, 606, "Open or create a source file...")
+TextArea_SetText(taEditor, "#ifndef AVIS_TREEVIEW_H\n#define AVIS_TREEVIEW_H\n\n#ifndef UNICODE\n#define UNICODE\n#endif\n#ifndef _UNICODE\n#define _UNICODE\n#endif\n\n#include <windows.h>\n\n// Clean Button-Free IDE Workspace\n// - Left:   Drive & Filtered Directory Tree Explorer\n// - Center: Tabbed Document Switcher + Consolas Editor\n// - Right:  Translation Units + Flags + cl.exe Output Log\n\n#define TV_MAX_NODES  8192\n#define TV_LABEL_LEN  128\n#define TV_FILTER_LEN 256\n\ntypedef struct {\n    wchar_t label[TV_LABEL_LEN];\n    wchar_t fullPath[MAX_PATH];\n    int     depth;\n    int     isDir;\n    int     isDrive;\n    int     expanded;\n    int     loaded;\n} TreeNode;\n\n#endif")
+
+# ============================================================================
+# 4. RIGHT INSPECTOR: Translation Units, Flags & cl.exe Output Console
+# ============================================================================
+listQueue = List_Create(hwnd, 1060, 114, 354, 240)
+List_AddItem(listQueue, "[C] avis_treeview_dll.c",  "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\treeview\\avis_treeview_dll.c",  0, 1)
+List_AddItem(listQueue, "[C] avis_treeview_core.c", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\treeview\\avis_treeview_core.c", 0, 1)
+List_AddItem(listQueue, "[C] avis_treeview_ui.c",   "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\treeview\\avis_treeview_ui.c",   0, 1)
+List_AddItem(listQueue, "[DEF] avis_treeview.def",  "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\treeview\\avis_treeview.def",  0, 2)
+
+editFlags = Edit_Create(hwnd, 1060, 390, 354, 36, "cl.exe flags & libs...")
+Edit_SetText(editFlags, "/nologo /W3 user32.lib gdi32.lib")
+
+taConsole = TextArea_Create(hwnd, 1060, 464, 354, 304, "MSVC cl.exe Output Console...")
+TextArea_SetText(taConsole, "MERCWAR // MSVC X64 TOOLCHAIN READY\n-----------------------------------\nArchitecture : x64 (AMD64)\nTarget       : ..\\ext\\avis_treeview.dll\n\n[READY] Highlight any unit above for\nsingle-file /c compilation or full\nproject linking.\n\n> cl.exe /nologo /c /O2 /W3\n  avis_treeview_dll.c")
+
+on_paint hwnd
+    PAINTSTRUCT ps
+    hdc = BeginPaint(hwnd, &ps)
+
+    SetBkMode(hdc, 1)
+    SetTextColor(hdc, RGB(0, 229, 255))
+    TextOutW(hdc, 20,   14, "PROJECT", 7)
+    TextOutW(hdc, 350,  14, "TOOLCHAIN & FILTER CONFIGURATION", 32)
+    TextOutW(hdc, 1060, 14, "BUILD OUTPUT DIRECTORY", 22)
+
+    TextOutW(hdc, 20,   92, "EXPLORER", 8)
+    TextOutW(hdc, 350,  92, "EDITOR", 6)
+    TextOutW(hdc, 1060, 92, "TRANSLATION UNITS", 17)
+
+    SetTextColor(hdc, RGB(140, 175, 200))
+    TextOutW(hdc, 1060, 368, "COMPILER FLAGS & IMPORT LIBS", 28)
+    TextOutW(hdc, 1060, 442, "OUTPUT CONSOLE", 14)
+
+    # Top Bar
+    Edit_Draw(editProjName, hdc)
+    Edit_Draw(editOutDir, hdc)
+
+    # Left Explorer
+    Edit_Draw(editBrowsePath, hdc)
+    List_Draw(listBrowser, hdc)
+    Edit_Draw(editSelPath, hdc)
+
+    # Center Editor
+    Edit_Draw(editActiveFile, hdc)
+    TextArea_Draw(taEditor, hdc)
+
+    # Right Inspector
+    List_Draw(listQueue, hdc)
+    Edit_Draw(editFlags, hdc)
+    TextArea_Draw(taConsole, hdc)
+
+    # Draw Floating Dropdowns Last so they Overlay Cleanly
+    Combo_Draw(comboTarget, hdc)
+    Combo_Draw(comboOpt, hdc)
+    Combo_Draw(comboSrcFilter, hdc)
+    Combo_Draw(comboOpenTabs, hdc)
+
+    EndPaint(hwnd, &ps)
+end
+
+ShowWindow(hwnd, 5)
+UpdateWindow(hwnd)
+SetTimer(hwnd, 1, 16, 0)
+
+MSG msg
+while GetMessageW(&msg, 0, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+
+    Edit_Update(editProjName)
+    Combo_Update(comboTarget)
+    Combo_Update(comboOpt)
+    Edit_Update(editOutDir)
+
+    Tree_Update(tv)
+
+    Combo_Update(comboOpenTabs)
+    Edit_Update(editActiveFile)
+    TextArea_Update(taEditor)
+
+    List_Update(listQueue)
+    Edit_Update(editFlags)
+    TextArea_Update(taConsole)
+end
+
+Tree_Destroy(tv)
+List_Destroy(listBrowser)
+List_Destroy(listQueue)
+Combo_Destroy(comboTarget)
+Combo_Destroy(comboOpt)
+Combo_Destroy(comboSrcFilter)
+Combo_Destroy(comboOpenTabs)
+Edit_Destroy(editProjName)
+Edit_Destroy(editBrowsePath)
+Edit_Destroy(editSelPath)
+Edit_Destroy(editActiveFile)
+Edit_Destroy(editFlags)
+Edit_Destroy(editOutDir)
+TextArea_Destroy(taEditor)
+TextArea_Destroy(taConsole)

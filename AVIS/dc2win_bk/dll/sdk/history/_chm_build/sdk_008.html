@@ -1,0 +1,171 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><title>Module 8 - avis_csv.dll</title><style>body{background:#11161d;color:#e6edf3;font-family:Segoe UI,Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5;margin:0;padding:18px}h1{color:#58a6ff;font-size:20px;margin:0 0 6px 0;border-bottom:1px solid #30363d;padding-bottom:8px}h2{color:#79c0ff;font-size:17px;margin:22px 0 8px 0}h3{color:#8b949e;font-size:13px;text-transform:uppercase;margin:16px 0 6px 0}.badge{display:inline-block;background:#1f2937;color:#58a6ff;border:1px solid #388bfd;padding:2px 8px;font-family:Consolas,monospace;font-size:12px;margin-bottom:10px}.box{background:#161b22;border:1px solid #30363d;padding:12px 14px;margin-bottom:14px}.meta{font-family:Consolas,monospace;font-size:12px;color:#c9d1d9;margin:4px 0}.dep{display:inline-block;background:#1f242c;border:1px solid #30363d;color:#3fb950;font-family:Consolas,monospace;font-size:12px;padding:2px 7px;margin:2px 4px 2px 0}table{width:100%;border-collapse:collapse;margin:6px 0 12px 0;font-size:13px}th,td{border:1px solid #30363d;padding:7px 9px;text-align:left;vertical-align:top}th{background:#1f242c;color:#8b949e}.mono{font-family:Consolas,monospace;color:#ffa657}.type{font-family:Consolas,monospace;color:#58a6ff}.fn{background:#161b22;border:1px solid #30363d;padding:12px;margin-bottom:12px}.fn-title{font-family:Consolas,monospace;font-size:15px;font-weight:bold;color:#d2a8ff}.fn-cc{font-family:Consolas,monospace;font-size:11px;color:#8b949e;margin-left:8px}.sig{background:#0d1117;border:1px solid #30363d;color:#58a6ff;font-family:Consolas,monospace;font-size:13px;padding:7px 10px;margin:8px 0}.ret{background:#122117;border-left:3px solid #3fb950;padding:6px 10px;margin-top:8px;font-size:13px}pre{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;font-family:Consolas,monospace;font-size:12px;padding:12px;white-space:pre-wrap}</style></head><body>
+<div class="badge">Module 8 of 12 - sdk_008.xml</div>
+<h1>Module 8 - avis_csv.dll</h1>
+<div class="box" id="avis_csv_dll">
+  <h2 style="margin-top:0;">avis_csv.dll </h2>
+  <p>RFC-4180 compliant wide-string CSV table parser, builder, header-aware cell mutator, and streaming row appender backed by avis_fio.dll, avis_root.dll, and avis_tracker.dll.</p>
+  <div class="meta"><b>DEF:</b> ext\avis_csv.def</div>
+  <div class="meta"><b>Header:</b> projects\csv\avis_csv.h</div>
+  <h3>Dependencies</h3><div>
+    <span class="dep">ext\windows_hdr.dll</span>
+    <span class="dep">ext\avis_root.dll</span>
+    <span class="dep">ext\avis_tracker.dll</span>
+    <span class="dep">ext\avis_fio.dll</span>
+  </div>
+  <h3>Exported Functions</h3>
+<div class="fn" id="AvisCsv_OpenFileW">
+  <div><span class="fn-title">AvisCsv_OpenFileW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_CSV_HANDLE AvisCsv_OpenFileW(const AVIS_WCHAR* wFilePath, int hasHeader)</div>
+  <div>Reads a UTF-8 CSV file (auto-skipping UTF-8 BOM if present), parses RFC-4180 quoted fields and escaped quotes (&quot;&quot;), and returns a tracked 64-bit handle.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Relative or full path to the .csv file.</td></tr>
+    <tr><td class="mono">hasHeader</td><td class="type">int</td><td class="mono">in</td><td>1 if row 0 contains column header names; 0 otherwise.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Tracked AVIS_CSV_HANDLE, or 0 if the file cannot be read.</div>
+</div>
+<div class="fn" id="AvisCsv_Create">
+  <div><span class="fn-title">AvisCsv_Create</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">AVIS_CSV_HANDLE AvisCsv_Create(int hasHeader)</div>
+  <div>Allocates a new empty in-memory CSV document and registers it in avis_tracker (FG_NS_ID64).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hasHeader</td><td class="type">int</td><td class="mono">in</td><td>1 to treat row 0 as column headers for name-based lookups; 0 otherwise.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: Tracked AVIS_CSV_HANDLE, or 0 on allocation failure.</div>
+</div>
+<div class="fn" id="AvisCsv_SaveFileW">
+  <div><span class="fn-title">AvisCsv_SaveFileW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisCsv_SaveFileW(AVIS_CSV_HANDLE hCsv, const AVIS_WCHAR* wOutFilePath)</div>
+  <div>Serializes all rows and columns to UTF-8 with CRLF line endings, automatically quoting cells containing commas, quotes, or newlines, and writes to disk via avis_fio.dll.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hCsv</td><td class="type">uint64_t</td><td class="mono">in</td><td>Handle returned by AvisCsv_Create or AvisCsv_OpenFileW.</td></tr>
+    <tr><td class="mono">wOutFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Destination .csv file path.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+<div class="fn" id="AvisCsv_Close">
+  <div><span class="fn-title">AvisCsv_Close</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void AvisCsv_Close(AVIS_CSV_HANDLE hCsv)</div>
+  <div>Unregisters hCsv from avis_tracker (FG_NS_ID64) and frees all allocated row arrays and cell strings.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hCsv</td><td class="type">uint64_t</td><td class="mono">in</td><td>Active CSV document handle.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void)</span>: None.</div>
+</div>
+<div class="fn" id="AvisCsv_GetRowCount">
+  <div><span class="fn-title">AvisCsv_GetRowCount</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisCsv_GetRowCount(AVIS_CSV_HANDLE hCsv)</div>
+  <div>Returns the total number of rows in the CSV document (including the header row if present).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hCsv</td><td class="type">uint64_t</td><td class="mono">in</td><td>Active CSV document handle.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Total row count, or 0 if empty or invalid.</div>
+</div>
+<div class="fn" id="AvisCsv_GetColCount">
+  <div><span class="fn-title">AvisCsv_GetColCount</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisCsv_GetColCount(AVIS_CSV_HANDLE hCsv, int rowIndex)</div>
+  <div>Returns the number of columns stored in the specified zero-based row.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hCsv</td><td class="type">uint64_t</td><td class="mono">in</td><td>Active CSV document handle.</td></tr>
+    <tr><td class="mono">rowIndex</td><td class="type">int</td><td class="mono">in</td><td>Zero-based row index.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Column count for rowIndex, or 0 if out of range.</div>
+</div>
+<div class="fn" id="AvisCsv_FindColByNameW">
+  <div><span class="fn-title">AvisCsv_FindColByNameW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisCsv_FindColByNameW(AVIS_CSV_HANDLE hCsv, const AVIS_WCHAR* wColName)</div>
+  <div>Performs a case-insensitive search across row 0 when hasHeader is 1 and returns the matching zero-based column index.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hCsv</td><td class="type">uint64_t</td><td class="mono">in</td><td>Active CSV document handle created or opened with hasHeader = 1.</td></tr>
+    <tr><td class="mono">wColName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Column header name to locate.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Zero-based column index, or -1 if not found or hasHeader is 0.</div>
+</div>
+<div class="fn" id="AvisCsv_GetCellW">
+  <div><span class="fn-title">AvisCsv_GetCellW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisCsv_GetCellW(AVIS_CSV_HANDLE hCsv, int rowIndex, int colIndex, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Copies the wide-character cell value at (rowIndex, colIndex) into outBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hCsv</td><td class="type">uint64_t</td><td class="mono">in</td><td>Active CSV document handle.</td></tr>
+    <tr><td class="mono">rowIndex</td><td class="type">int</td><td class="mono">in</td><td>Zero-based row index.</td></tr>
+    <tr><td class="mono">colIndex</td><td class="type">int</td><td class="mono">in</td><td>Zero-based column index.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the wide-character cell value.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length copied to outBuf, or 0 if out of range or empty.</div>
+</div>
+<div class="fn" id="AvisCsv_GetCellByNameW">
+  <div><span class="fn-title">AvisCsv_GetCellByNameW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisCsv_GetCellByNameW(AVIS_CSV_HANDLE hCsv, int rowIndex, const AVIS_WCHAR* wColName, AVIS_WCHAR* outBuf, int maxChars)</div>
+  <div>Resolves wColName against row 0 and copies the cell value at rowIndex into outBuf.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hCsv</td><td class="type">uint64_t</td><td class="mono">in</td><td>Active CSV document handle with hasHeader = 1.</td></tr>
+    <tr><td class="mono">rowIndex</td><td class="type">int</td><td class="mono">in</td><td>Zero-based data row index (typically 1 or higher).</td></tr>
+    <tr><td class="mono">wColName</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Case-insensitive column header name.</td></tr>
+    <tr><td class="mono">outBuf</td><td class="type">AVIS_WCHAR*</td><td class="mono">out</td><td>Buffer receiving the wide-character cell value.</td></tr>
+    <tr><td class="mono">maxChars</td><td class="type">int</td><td class="mono">in</td><td>Maximum character capacity of outBuf.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Character length copied to outBuf, or 0 if column or row is not found.</div>
+</div>
+<div class="fn" id="AvisCsv_SetCellW">
+  <div><span class="fn-title">AvisCsv_SetCellW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisCsv_SetCellW(AVIS_CSV_HANDLE hCsv, int rowIndex, int colIndex, const AVIS_WCHAR* wValue)</div>
+  <div>Sets or overwrites a cell at (rowIndex, colIndex), automatically expanding rows and padding intermediate columns if needed.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hCsv</td><td class="type">uint64_t</td><td class="mono">in</td><td>Active CSV document handle.</td></tr>
+    <tr><td class="mono">rowIndex</td><td class="type">int</td><td class="mono">in</td><td>Zero-based row index.</td></tr>
+    <tr><td class="mono">colIndex</td><td class="type">int</td><td class="mono">in</td><td>Zero-based column index.</td></tr>
+    <tr><td class="mono">wValue</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>New wide-character cell text.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on allocation or parameter failure.</div>
+</div>
+<div class="fn" id="AvisCsv_AddRowW">
+  <div><span class="fn-title">AvisCsv_AddRowW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisCsv_AddRowW(AVIS_CSV_HANDLE hCsv, const AVIS_WCHAR* wPipeSeparatedFields)</div>
+  <div>Splits a pipe-delimited string (&quot;Col1|Col2|Col3&quot;) into individual cells and appends them as a new row at the end of hCsv.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hCsv</td><td class="type">uint64_t</td><td class="mono">in</td><td>Active CSV document handle.</td></tr>
+    <tr><td class="mono">wPipeSeparatedFields</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Fields separated by &apos;|&apos; characters (commas inside fields are preserved safely).</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Zero-based index of the newly added row, or -1 on failure.</div>
+</div>
+<div class="fn" id="AvisCsv_AppendRowToFileW">
+  <div><span class="fn-title">AvisCsv_AppendRowToFileW</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int AvisCsv_AppendRowToFileW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wPipeSeparatedFields)</div>
+  <div>Appends a single pipe-delimited row directly to the end of wFilePath on disk with automatic RFC-4180 escaping, without loading the entire CSV into memory.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">wFilePath</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Target .csv file path (created if it does not exist).</td></tr>
+    <tr><td class="mono">wPipeSeparatedFields</td><td class="type">const AVIS_WCHAR*</td><td class="mono">in</td><td>Fields separated by &apos;|&apos; characters.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 on failure.</div>
+</div>
+</div>
+<div class="box"><h2 style="margin-top:0; color:#3fb950;">.avis Script Example</h2>
+<p>Complete .avis script creating a header-indexed CSV table, appending rows with embedded commas, querying cells by header name, and streaming a direct disk append.</p>
+<pre>use_header &quot;ext\windows_hdr.dll&quot;
+load_dll &quot;ext\avis_root.dll&quot;
+load_dll &quot;ext\avis_tracker.dll&quot;
+load_dll &quot;ext\avis_fio.dll&quot;
+load_dll &quot;ext\avis_csv.dll&quot;
+
+AvisRoot_EnsureDirW(&quot;data&quot;)
+
+// 1. Create a CSV table with row 0 as headers
+hCsv = AvisCsv_Create(1)
+AvisCsv_AddRowW(hCsv, &quot;Module|Category|Notes&quot;)
+AvisCsv_AddRowW(hCsv, &quot;avis_json|Storage|cJSON parser, writer&quot;)
+AvisCsv_AddRowW(hCsv, &quot;avis_csv|Storage|RFC-4180 quoted engine&quot;)
+AvisCsv_SaveFileW(hCsv, &quot;data\modules.csv&quot;)
+AvisCsv_Close(hCsv)
+
+// 2. Append a new row directly to disk without reopening the whole table
+AvisCsv_AppendRowToFileW(&quot;data\modules.csv&quot;, &quot;avis_dos|System|Registry &amp; EXE generator&quot;)
+
+// 3. Reopen the CSV and read cell values by column header name
+hRead = AvisCsv_OpenFileW(&quot;data\modules.csv&quot;, 1)
+totalRows = AvisCsv_GetRowCount(hRead)
+notesBuf = alloc(512)
+AvisCsv_GetCellByNameW(hRead, 1, &quot;Notes&quot;, notesBuf, 256)
+AvisCsv_Close(hRead)</pre>
+</div>
+</body></html>

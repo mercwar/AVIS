@@ -1,0 +1,53 @@
+{
+  "default_node": "main",
+  "windows": {
+    "main": {
+      "window": {
+        "id": 5201,
+        "title": "AVIS MSVC DLL Studio",
+        "x": 60,
+        "y": 40,
+        "w": 1400,
+        "h": 860,
+        "font_name": "Segoe UI"
+      },
+      "controls": [
+        { "id": 2006, "class": "EDIT", "ex_style": 512, "style": 1342242944, "text": "avis_new_mod", "x": 8, "y": 7, "w": 136, "h": 26 },
+        { "id": 1001, "class": "BUTTON", "style": 1342259200, "caption": "New DLL (.c/.h/.def)", "events": { "0": "dll_new_module" }, "x": 148, "y": 6, "w": 134, "h": 28 },
+        { "id": 1002, "class": "BUTTON", "style": 1342259200, "caption": "Save", "events": { "0": "dll_save" }, "x": 286, "y": 6, "w": 54, "h": 28 },
+        {
+          "id": 2004,
+          "class": "COMBOBOX",
+          "style": 1344340227,
+          "messages": [
+            { "msg": 323, "text": "Release DLL (/LD /O2)" },
+            { "msg": 323, "text": "Debug DLL (/LD /Od /Zi)" },
+            { "msg": 334, "wparam": 0 }
+          ],
+          "x": 344,
+          "y": 7,
+          "w": 164,
+          "h": 180
+        },
+        { "id": 1003, "class": "BUTTON", "style": 1342259201, "caption": "Build DLL", "events": { "0": "dll_build" }, "x": 512, "y": 6, "w": 84, "h": 28 },
+        { "id": 1004, "class": "BUTTON", "style": 1342259200, "caption": "Build All", "events": { "0": "dll_build_all" }, "x": 600, "y": 6, "w": 76, "h": 28 },
+        { "id": 1005, "class": "BUTTON", "style": 1342259200, "caption": "Exports", "events": { "0": "dll_exports" }, "x": 680, "y": 6, "w": 68, "h": 28 },
+        { "id": 2005, "class": "EDIT", "ex_style": 512, "style": 1342242944, "text": "", "x": 754, "y": 7, "w": 456, "h": 26, "dock": "fill-width", "right_margin": 190 },
+        { "id": 1006, "class": "BUTTON", "style": 1342259200, "caption": "Open .c", "events": { "0": "dll_open_c" }, "x": 1216, "y": 6, "w": 58, "h": 28, "dock": "anchor-right", "right_offset": 126 },
+        { "id": 1007, "class": "BUTTON", "style": 1342259200, "caption": "Open .h", "events": { "0": "dll_open_h" }, "x": 1278, "y": 6, "w": 58, "h": 28, "dock": "anchor-right", "right_offset": 64 },
+        { "id": 1008, "class": "BUTTON", "style": 1342259200, "caption": ".def", "events": { "0": "dll_open_def" }, "x": 1340, "y": 6, "w": 50, "h": 28, "dock": "anchor-right", "right_offset": 10 },
+
+        { "id": 3001, "class": "STATIC", "style": 1342177536, "caption": "Drives & DLL Projects (Right-Click for File Menu)", "x": 8, "y": 40, "w": 280, "h": 20 },
+        { "id": 2001, "class": "SysTreeView32", "ex_style": 512, "style": 1342242855, "events": { "-451": "tree_selected", "-5": "tree_rclick" }, "x": 8, "y": 62, "w": 280, "h": 530, "dock": "fill-height", "bottom_margin": 268 },
+
+        { "id": 3002, "class": "STATIC", "style": 1342177536, "caption": "Code Editor", "x": 296, "y": 40, "w": 1094, "h": 20, "dock": "fill-width", "right_margin": 10 },
+        { "id": 2002, "class": "EDIT", "ex_style": 512, "style": 1345392708, "text": "// Select a file in the TreeView or right-click to create one.\r\n", "x": 296, "y": 62, "w": 1094, "h": 530, "dock": "fill-client", "right_margin": 10, "bottom_margin": 268 },
+
+        { "id": 3003, "class": "STATIC", "style": 1342177536, "caption": "Console >", "x": 8, "y": 602, "w": 72, "h": 22, "dock": "anchor-bottom", "bottom_offset": 236 },
+        { "id": 2007, "class": "EDIT", "ex_style": 512, "style": 1342242944, "text": "", "x": 84, "y": 600, "w": 1216, "h": 24, "dock": "fill-width", "right_margin": 100 },
+        { "id": 1010, "class": "BUTTON", "style": 1342259200, "caption": "Exec", "events": { "0": "dll_run_terminal" }, "x": 1304, "y": 599, "w": 86, "h": 26, "dock": "anchor-bottom-right", "right_offset": 10, "bottom_offset": 235 },
+        { "id": 2003, "class": "EDIT", "ex_style": 512, "style": 1345394756, "text": "[AVIS MSVC DLL Studio Ready]\r\n", "x": 8, "y": 628, "w": 1382, "h": 222, "dock": "anchor-bottom", "bottom_offset": 10 }
+      ]
+    }
+  }
+}

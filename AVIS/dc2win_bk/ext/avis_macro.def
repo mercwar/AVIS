@@ -1,0 +1,18 @@
+LIBRARY avis_macro
+EXPORTS
+    AvisMacro_IsReady           @1
+    AvisMacro_SetMode           @2
+    AvisMacro_GetMode           @3
+    AvisMacro_SetHotWirePhpW    @4
+    AvisMacro_SetCallback       @5
+    AvisMacro_FilterWndProc     @6
+    AvisMacro_GetRecordedCount  @7
+    AvisMacro_GetRecordedMsg    @8
+    AvisMacro_ClearBuffer       @9
+    AvisMacro_ReplayAll         @10
+    AvisMacro_RegisterCustomW   @11
+    AvisMacro_RemoveCustom      @12
+    AvisMacro_GetCustomCount    @13
+    AvisMacro_GetCustom         @14
+    AvisMacro_RunCustomById     @15
+    AvisMacro_RunCustomByNameW  @16

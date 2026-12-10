@@ -1,0 +1,36 @@
+{
+    "name": "HelloAvis",
+    "type": "exe",
+    "subsystem": "WINDOWS",
+    "outDir": "bin",
+    "objDir": "build/obj",
+    "outName": "HelloAvis.exe",
+    "defFile": "",
+    "rcFile": "app.rc",
+    "cyborgCfg": "",
+    "globalFlags": "/nologo /O2 /W3 /MD /DUNICODE /D_UNICODE",
+    "incDirs": [
+        ".",
+        ".."
+    ],
+    "libDirs": [],
+    "libs": [
+        "kernel32.lib",
+        "user32.lib",
+        "gdi32.lib",
+        "comctl32.lib",
+        "advapi32.lib"
+    ],
+    "files": [
+        {
+            "path": "form_gen.c",
+            "flags": "",
+            "enabled": true
+        },
+        {
+            "path": "events.c",
+            "flags": "",
+            "enabled": true
+        }
+    ]
+}

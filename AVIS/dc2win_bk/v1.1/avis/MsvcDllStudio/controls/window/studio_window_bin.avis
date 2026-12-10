@@ -1,0 +1,68 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\avis\MsvcDllStudio\controls\window\studio_window_bin.avis
+return new class {
+    private $env;
+    public string $binDir     = '';
+    public string $jsonDir    = '';
+    public string $configBin  = '';
+    public string $configJson = '';
+    public array  $config     = array();
+
+    public function bind($env): self {
+        $this->env        = $env;
+        $ds               = DIRECTORY_SEPARATOR;
+        $avisRoot         = dirname($this->env->v11Root);
+
+        $this->binDir     = $this->env->v11Root . $ds . 'bin' . $ds . 'MsvcDllStudio' . $ds . 'controls' . $ds . 'window';
+        $this->jsonDir    = $avisRoot . $ds . 'apps' . $ds . 'MsvcDllStudio' . $ds . 'controls' . $ds . 'window' . $ds . 'json';
+
+        @mkdir($this->binDir, 0777, true);
+        @mkdir($this->jsonDir, 0777, true);
+
+        $this->configBin  = $this->binDir . $ds . 'window_config.bin';
+        $this->configJson = $this->jsonDir . $ds . 'window_config.json';
+        return $this;
+    }
+
+    public function compileJsonToBin(): array {
+        if (!file_exists($this->configJson)) {
+            return array();
+        }
+        $cfg = json_decode((string)file_get_contents($this->configJson), true);
+        if (!is_array($cfg)) return array();
+
+        $this->config = $cfg;
+        $payload = json_encode($cfg, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($payload === false) $payload = '{}';
+
+        $hdr = pack('a4VV', 'AVWN', strlen($payload), crc32($payload));
+        file_put_contents($this->configBin, $hdr . $payload);
+        return $this->config;
+    }
+
+    public function loadBin(bool $forceRebuild = false): array {
+        if ($forceRebuild || !file_exists($this->configBin)) {
+            return $this->compileJsonToBin();
+        }
+        if (file_exists($this->configJson) && filemtime($this->configJson) > filemtime($this->configBin)) {
+            return $this->compileJsonToBin();
+        }
+
+        $raw = (string)file_get_contents($this->configBin);
+        if (strlen($raw) < 12) return $this->compileJsonToBin();
+
+        $hdr = unpack('a4magic/Vlen/Vcrc', substr($raw, 0, 12));
+        if (($hdr['magic'] ?? '') !== 'AVWN') return $this->compileJsonToBin();
+
+        $json = substr($raw, 12, (int)$hdr['len']);
+        if (strlen($json) !== (int)$hdr['len'] || (crc32($json) & 0xFFFFFFFF) !== ((int)$hdr['crc'] & 0xFFFFFFFF)) {
+            return $this->compileJsonToBin();
+        }
+
+        $cfg = json_decode($json, true);
+        if (!is_array($cfg)) return $this->compileJsonToBin();
+
+        $this->config = $cfg;
+        return $this->config;
+    }
+};

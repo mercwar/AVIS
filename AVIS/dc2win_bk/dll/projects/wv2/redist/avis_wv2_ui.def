@@ -1,0 +1,17 @@
+LIBRARY avis_wv2_ui
+EXPORTS
+    AvisBrowser_IsReady
+    AvisBrowser_OpenWindowW
+    AvisBrowser_OpenToolbarWindowW
+    AvisBrowser_AttachW
+    AvisBrowser_NavigateW
+    AvisBrowser_SetHtmlW
+    AvisBrowser_ExecScriptW
+    AvisBrowser_Resize
+    AvisBrowser_SetVisible
+    AvisBrowser_GoBack
+    AvisBrowser_GoForward
+    AvisBrowser_Reload
+    AvisBrowser_GetHwnd
+    AvisBrowser_WaitClosed
+    AvisBrowser_Close

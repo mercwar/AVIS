@@ -1,0 +1,19 @@
+LIBRARY avis_reg
+EXPORTS
+    AvisReg_KeyExistsW
+    AvisReg_WriteStrW
+    AvisReg_ReadStrW
+    AvisReg_WriteDwordW
+    AvisReg_ReadDwordW
+    AvisReg_DeleteValueW
+    AvisReg_DeleteKeyW
+    AvisRegDos_ExecCmdW
+    AvisRegDos_AddStrW
+    AvisRegDos_AddDwordW
+    AvisRegDos_DeleteKeyW
+    AvisRegDos_ImportRegFileW
+    AvisRegDos_ExportRegFileW
+    AvisRegWin_RegisterExtW
+    AvisRegWin_UnregisterExtW
+    AvisRegWin_RegisterAvisDefaultW
+    AvisRegWin_NotifyShellRefresh

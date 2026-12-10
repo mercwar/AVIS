@@ -1,0 +1,172 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\avis\MsvcDllStudio\controls\tree\studio_tree.avis
+return new class {
+    private $env;
+    private $win;
+    private $editor;
+    private $bld;
+    private $bin;
+
+    public function bind($env, $win, $editor, $bld, $bin): self {
+        $this->env    = $env;
+        $this->win    = $win;
+        $this->editor = $editor;
+        $this->bld    = $bld;
+        $this->bin    = $bin;
+        return $this;
+    }
+
+    public function create(): int {
+        if (!$this->env->has('AvisTree_CreateW')) return 0;
+        $c = $this->bin->config['control'] ?? array();
+        $this->win->hTree = (int)$this->env->AvisTree_CreateW(
+            $this->win->hwnd,
+            (int)($c['id'] ?? 2001),
+            (int)($c['x'] ?? 8),
+            (int)($c['y'] ?? 62),
+            (int)($c['width'] ?? 280),
+            (int)($c['height'] ?? 530),
+            (int)($c['dark_theme'] ?? 1)
+        );
+        return $this->win->hTree;
+    }
+
+    public function loadFromBins(bool $forceRebuild = false): void {
+        if ($this->win->hTree === 0) $this->create();
+        if ($this->win->hTree === 0 || !$this->env->has('AvisTree_Clear')) return;
+
+        $this->env->AvisTree_Clear($this->win->hTree);
+        $nodes   = $forceRebuild ? $this->bin->rebuildFromDisk() : $this->bin->loadBins();
+        $handles = array(0 => 0);
+
+        foreach ($nodes as $n) {
+            $id       = (int)$n['id'];
+            $parentId = (int)$n['parent_id'];
+            $hParent  = $handles[$parentId] ?? 0;
+            $hNode    = (int)$this->env->AvisTree_AddNodeW(
+                $this->win->hTree,
+                $hParent,
+                $this->env->w((string)$n['label']),
+                $this->env->w((string)$n['path']),
+                (int)$n['is_dir']
+            );
+            $handles[$id] = $hNode;
+            if ($hNode !== 0 && !empty($n['expanded'])) {
+                $this->env->AvisTree_Expand($this->win->hTree, $hNode, 1);
+            }
+        }
+    }
+
+    public function refresh(): void {
+        $this->loadFromBins(true);
+    }
+
+    public function addDirNodes(int $hParent, string $dir, int $depth, int $maxDepth): void {
+        if ($depth > $maxDepth || !is_dir($dir) || !$this->env->has('AvisTree_AddNodeW')) return;
+        $ds    = DIRECTORY_SEPARATOR;
+        $items = @scandir($dir) ?: array();
+        foreach ($items as $entry) {
+            if ($entry === '.' || $entry === '..') continue;
+            $full  = rtrim($dir, $ds) . $ds . $entry;
+            $isDir = is_dir($full) ? 1 : 0;
+            $hNode = (int)$this->env->AvisTree_AddNodeW($this->win->hTree, $hParent, $this->env->w($entry), $this->env->w($full), $isDir);
+            if ($hNode !== 0 && $isDir === 1 && $depth < $maxDepth) {
+                $this->addDirNodes($hNode, $full, $depth + 1, $maxDepth);
+            }
+        }
+    }
+
+    public function selectedPath(): string {
+        if ($this->win->hTree === 0 || !$this->env->has('AvisTree_GetSelectedItem')) return '';
+        $hSel = (int)$this->env->AvisTree_GetSelectedItem($this->win->hTree);
+        if ($hSel === 0) return '';
+        $buf = $this->env->wBuf(1024);
+        $this->env->AvisTree_GetItemTagW($this->win->hTree, $hSel, $buf, 1024);
+        return trim($this->env->u($buf, 1024));
+    }
+
+    private function buildMenuRecursive(array $items, array &$actionMap, array &$subMenus): int {
+        $hMenu = (int)$this->env->CreatePopupMenu();
+        $mfStr = $this->env->c('MF_STRING');
+        $mfSep = $this->env->c('MF_SEPARATOR');
+        $mfPop = $this->env->c('MF_POPUP');
+
+        foreach ($items as $item) {
+            $type = (string)($item['type'] ?? 'item');
+            if ($type === 'separator') {
+                $this->env->AppendMenuW($hMenu, $mfSep, 0, null);
+            } elseif ($type === 'popup') {
+                $hSub = $this->buildMenuRecursive($item['items'] ?? array(), $actionMap, $subMenus);
+                $subMenus[] = $hSub;
+                $this->env->AppendMenuW($hMenu, $mfPop, $hSub, $this->env->w((string)($item['label'] ?? 'Menu')));
+            } else {
+                $id = (int)($item['id'] ?? 0);
+                if ($id > 0) {
+                    $actionMap[$id] = $item;
+                    $this->env->AppendMenuW($hMenu, $mfStr, $id, $this->env->w((string)($item['label'] ?? 'Item')));
+                }
+            }
+        }
+        return $hMenu;
+    }
+
+    public function showMenu(): void {
+        $menuDef = $this->bin->config['context_menu'] ?? array();
+        if (empty($menuDef)) return;
+
+        $actionMap = array();
+        $subMenus  = array();
+        $hRoot     = $this->buildMenuRecursive($menuDef, $actionMap, $subMenus);
+
+        $n2 = 2; $i0 = 0; $i1 = 1;
+        $pt = $this->env->hdr->new("int32_t[{$n2}]");
+        $this->env->GetCursorPos(FFI::addr($pt));
+        $this->env->SetForegroundWindow($this->win->hwnd);
+
+        $flags = $this->env->c('TPM_RETURNCMD') | $this->env->c('TPM_RIGHTBUTTON');
+        $cmd   = (int)$this->env->TrackPopupMenu($hRoot, $flags, (int)$pt[$i0], (int)$pt[$i1], 0, $this->win->hwnd, null);
+        $this->env->DestroyMenu($hRoot);
+
+        if ($cmd === 0 || !isset($actionMap[$cmd])) return;
+
+        $spec         = $actionMap[$cmd];
+        $action       = (string)($spec['action'] ?? '');
+        $ds           = DIRECTORY_SEPARATOR;
+        $ctrlCfg      = $this->bin->config['control'] ?? array();
+        $nameCid      = (int)($ctrlCfg['default_name_control_id'] ?? 2006);
+        $fallbackName = (string)($ctrlCfg['fallback_name'] ?? 'new_file');
+
+        $sel        = $this->selectedPath();
+        $defaultDir = $this->env->v11Root . $ds . 'dll' . $ds . 'projects';
+        $dir        = ($sel !== '' && is_dir($sel)) ? $sel : ($sel !== '' ? dirname($sel) : $defaultDir);
+        $base       = preg_replace('/[^a-zA-Z0-9_]/', '', trim($this->win->getText($nameCid))) ?: $fallbackName;
+
+        if ($action === 'create_file') {
+            $ext  = (string)($spec['ext'] ?? 'c');
+            $f    = rtrim($dir, $ds) . $ds . $base . '.' . $ext;
+            $tmpl = (string)($this->bin->config['templates'][$ext] ?? "// {name}.{$ext}\r\n");
+            $body = str_replace(array('{name}', '{NAME}'), array($base, strtoupper($base)), $tmpl);
+            if (!file_exists($f)) file_put_contents($f, $body);
+            $this->refresh();
+            $this->editor->openFile($f);
+        } elseif ($action === 'create_folder') {
+            @mkdir(rtrim($dir, $ds) . $ds . $base, 0777, true);
+            $this->refresh();
+        } elseif ($action === 'scaffold_module') {
+            $c = $this->bld->scaffoldModule($this->win->getText($nameCid));
+            $this->refresh();
+            $this->editor->openFile($c);
+        } elseif ($action === 'delete_file' && $sel !== '' && is_file($sel)) {
+            @unlink($sel);
+            $this->refresh();
+            $this->editor->log("[DELETE] {$sel}");
+        } elseif ($action === 'build_selected') {
+            if ($sel !== '' && is_file($sel)) $this->editor->openFile($sel);
+            $src = $this->editor->saveActive();
+            if ($src !== '') $this->editor->log($this->bld->buildDll($src, false));
+        } elseif ($action === 'rebuild_bins') {
+            $this->refresh();
+            $this->editor->log('[TREE] Rebuilt tree_index.bin & tree_nodes.bin from JSON');
+        }
+    }
+};

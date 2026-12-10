@@ -1,0 +1,60 @@
+# avis_edit.avis — Custom GDI Edit Box + Shaded Button Demo
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_edit.dll"
+load_dll "ext\avis_btn.dll"
+
+hInst = GetModuleHandleW(0)
+className = "AvisCustomEditWnd"
+windowTitle = "AVIS v1.0 — Custom GDI Edit Window"
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(0, MAKEINTRESOURCE(32512))
+wc.hbrBackground = CreateSolidBrush(RGB(12, 16, 26))
+wc.lpszClassName = className
+
+RegisterClassExW(&wc)
+
+hwnd = CreateWindowExW(0, className, windowTitle, WS_OVERLAPPEDWINDOW | WS_VISIBLE, 180, 160, 560, 340, 0, 0, hInst, 0)
+
+edit1 = Edit_Create(hwnd, 70, 95, 400, 42, "Click here and type command...")
+btn1  = Btn_Create(hwnd, 70, 165, 190, 48, "TEST ACTION")
+
+on_paint hwnd
+    PAINTSTRUCT ps
+    hdc = BeginPaint(hwnd, &ps)
+
+    bgBrush = CreateSolidBrush(RGB(12, 16, 26))
+    FillRect(hdc, &ps.rcPaint, bgBrush)
+    DeleteObject(bgBrush)
+
+    SetBkMode(hdc, 1)
+    SetTextColor(hdc, RGB(0, 229, 255))
+    TextOutW(hdc, 70, 52, "CUSTOM GDI EDIT BOX // HOVER & FOCUS GLOW", 41)
+
+    Edit_Draw(edit1, hdc)
+    Btn_Draw(btn1, hdc)
+
+    SetTextColor(hdc, RGB(140, 175, 200))
+    TextOutW(hdc, 70, 240, "Supports typing, Backspace/Delete, Arrows, Ctrl+C / Ctrl+V.", 59)
+
+    EndPaint(hwnd, &ps)
+end
+
+ShowWindow(hwnd, 5)
+UpdateWindow(hwnd)
+SetTimer(hwnd, 1, 16, 0)
+
+MSG msg
+while GetMessageW(&msg, 0, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+    Edit_Update(edit1)
+    Btn_Update(btn1)
+end
+
+Edit_Destroy(edit1)
+Btn_Destroy(btn1)

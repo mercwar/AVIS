@@ -1,0 +1,161 @@
+<?php
+return new class {
+    private $env;
+    public int $hwnd  = 0;
+    public int $hTree = 0;
+    public int $hCode = 0;
+    public int $hLog  = 0;
+    public array $ctrls = array();
+    private array $pin  = array();
+
+    public function bind($env): self {
+        $this->env = $env;
+        return $this;
+    }
+
+    public function create(): void {
+        $env = $this->env;
+        $hdr = $env->hdr;
+
+        $hInst      = (int)$env->GetModuleHandleW(null);
+        $defWndProc = $env->getFunc('DefWindowProcW');
+        $clsBuf     = $env->w('AvisHdrStudioWndClass');
+        $this->pin[] = $clsBuf;
+        $clsPtr     = $hdr->cast('const uint16_t*', $clsBuf);
+
+        $hCursor = (int)$env->LoadCursorW(0, 32512);
+        $hBrush  = (int)$env->CreateSolidBrush(0x00221E1E);
+
+        $wcSize = 80;
+        $wc = $hdr->new("uint8_t[{$wcSize}]");
+        $this->pin[] = $wc;
+        FFI::memset($wc, 0, $wcSize);
+
+        $o0 = 0; $o4 = 4; $o8 = 8; $o24 = 24; $o40 = 40; $o48 = 48; $o64 = 64; $z = 0;
+        $hdr->cast('uint32_t*',        FFI::addr($wc[$o0]))[$z]  = 80;
+        $hdr->cast('uint32_t*',        FFI::addr($wc[$o4]))[$z]  = $env->c('CS_HREDRAW') | $env->c('CS_VREDRAW');
+        $hdr->cast('void**',           FFI::addr($wc[$o8]))[$z]  = $defWndProc;
+        $hdr->cast('uintptr_t*',       FFI::addr($wc[$o24]))[$z] = $hInst;
+        $hdr->cast('uintptr_t*',       FFI::addr($wc[$o40]))[$z] = $hCursor;
+        $hdr->cast('uintptr_t*',       FFI::addr($wc[$o48]))[$z] = $hBrush;
+        $hdr->cast('const uint16_t**', FFI::addr($wc[$o64]))[$z] = $clsPtr;
+
+        $env->RegisterClassExW(FFI::addr($wc));
+
+        $this->hwnd = (int)$env->CreateWindowExW(
+            0, $clsPtr, $env->w('AVIS MSVC DLL Studio'),
+            $env->c('WS_OVERLAPPEDWINDOW'), 60, 40, 1400, 860, 0, 0, $hInst, null
+        );
+
+        $hFont = (int)$env->CreateFontW(
+            -14, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, $env->w('Segoe UI')
+        );
+        $wmSetFont = $env->c('WM_SETFONT');
+
+        $mk = function (int $id, string $cls, string $txt, int $st, int $ex, int $x, int $y, int $w, int $h) use ($env, $hInst, $hFont, $wmSetFont): int {
+            $hw = (int)$env->CreateWindowExW($ex, $env->w($cls), $env->w($txt), $st, $x, $y, $w, $h, $this->hwnd, $id, $hInst, null);
+            if ($hw !== 0 && $hFont !== 0) {
+                $env->SendMessageW($hw, $wmSetFont, $hFont, 1);
+            }
+            $this->ctrls[$id] = $hw;
+            return $hw;
+        };
+
+        $wsChild   = $env->c('WS_CHILD') | $env->c('WS_VISIBLE') | $env->c('WS_TABSTOP');
+        $wsStatic  = $env->c('WS_CHILD') | $env->c('WS_VISIBLE');
+        $exEdge    = $env->c('WS_EX_CLIENTEDGE');
+        $editStyle = $wsChild | $env->c('ES_AUTOHSCROLL');
+        $btnStyle  = $wsChild | $env->c('BS_PUSHBUTTON');
+
+        $mk(2006, 'EDIT',   'avis_new_mod',  $editStyle, $exEdge,   8, 7, 136, 26);
+        $mk(1001, 'BUTTON', 'New DLL',       $btnStyle,  0,       148, 6,  84, 28);
+        $mk(1002, 'BUTTON', 'Save',          $btnStyle,  0,       236, 6,  58, 28);
+        $mk(1003, 'BUTTON', 'Build Release', $wsChild | $env->c('BS_DEFPUSHBUTTON'), 0, 298, 6, 102, 28);
+        $mk(1009, 'BUTTON', 'Build Debug',   $btnStyle,  0,       404, 6,  94, 28);
+        $mk(1004, 'BUTTON', 'Build All',     $btnStyle,  0,       502, 6,  76, 28);
+        $mk(1005, 'BUTTON', 'Exports',       $btnStyle,  0,       582, 6,  68, 28);
+        $mk(2005, 'EDIT',   '',              $editStyle, $exEdge, 656, 7, 554, 26);
+        $mk(1006, 'BUTTON', 'Open .c',       $btnStyle,  0,      1216, 6,  58, 28);
+        $mk(1007, 'BUTTON', 'Open .h',       $btnStyle,  0,      1278, 6,  58, 28);
+        $mk(1008, 'BUTTON', '.def',          $btnStyle,  0,      1340, 6,  50, 28);
+
+        $mk(3001, 'STATIC', 'Drives & DLL Projects (Double-Click to Open)', $wsStatic, 0, 8, 40, 280, 20);
+        $mk(3002, 'STATIC', 'Scintilla Code Editor', $wsStatic, 0, 296, 40, 1094, 20);
+        $mk(3003, 'STATIC', 'Console >', $wsStatic, 0, 8, 602, 72, 22);
+        $mk(2007, 'EDIT',   '', $editStyle, $exEdge, 84, 600, 1216, 24);
+        $mk(1010, 'BUTTON', 'Exec', $btnStyle, 0, 1304, 599, 86, 26);
+
+        if ($env->has('AvisTree_CreateW')) {
+            $this->hTree = (int)$env->AvisTree_CreateW($this->hwnd, 2001, 8, 62, 280, 530, 1);
+        }
+        if ($env->has('AvisRich_CreateW')) {
+            $this->hCode = (int)$env->AvisRich_CreateW($this->hwnd, 2002, 296, 62, 1094, 530, $env->w('cpp'));
+            $env->AvisRich_ApplyDarkTheme($this->hCode, 10, 1);
+            $env->AvisRich_SetTextW($this->hCode, $env->w("// Double-click a file in the TreeView to open it.\r\n"));
+
+            $this->hLog = (int)$env->AvisRich_CreateW($this->hwnd, 2003, 8, 628, 1382, 222, $env->w('props'));
+            $env->AvisRich_ApplyDarkTheme($this->hLog, 9, 0);
+            $env->AvisRich_SetReadOnly($this->hLog, 1);
+        }
+    }
+
+    public function getText(int $cid): string {
+        $hw = $this->ctrls[$cid] ?? 0;
+        if ($hw === 0) return '';
+        $len = (int)$this->env->GetWindowTextLengthW($hw);
+        if ($len <= 0) return '';
+        $buf = $this->env->wBuf($len + 2);
+        $this->env->GetWindowTextW($hw, $buf, $len + 1);
+        return $this->env->u($buf, $len + 2);
+    }
+
+    public function setText(int $cid, string $val): void {
+        $hw = $this->ctrls[$cid] ?? 0;
+        if ($hw !== 0) {
+            $this->env->SetWindowTextW($hw, $this->env->w($val));
+        }
+    }
+
+    public function layout(): void {
+        $n4 = 4; $i0 = 0; $i1 = 1; $i2 = 2; $i3 = 3;
+        $rc = $this->env->hdr->new("int32_t[{$n4}]");
+        $this->env->GetClientRect($this->hwnd, FFI::addr($rc));
+        $cw = (int)$rc[$i2] - (int)$rc[$i0];
+        $ch = (int)$rc[$i3] - (int)$rc[$i1];
+        if ($cw < 400 || $ch < 300) return;
+
+        $noz   = $this->env->c('SWP_NOZORDER');
+        $cliY  = $ch - 236;
+        $logY  = $ch - 208;
+        $bodyH = $cliY - 68;
+
+        $id2005 = 2005; $id1006 = 1006; $id1007 = 1007; $id1008 = 1008;
+        $id3003 = 3003; $id2007 = 2007; $id1010 = 1010;
+
+        $this->env->SetWindowPos($this->ctrls[$id2005], 0, 656, 7, $cw - 656 - 190, 26, $noz);
+        $this->env->SetWindowPos($this->ctrls[$id1006], 0, $cw - 184, 6, 58, 28, $noz);
+        $this->env->SetWindowPos($this->ctrls[$id1007], 0, $cw - 122, 6, 58, 28, $noz);
+        $this->env->SetWindowPos($this->ctrls[$id1008], 0, $cw - 60,  6, 50, 28, $noz);
+
+        if ($this->hTree !== 0) {
+            $this->env->SetWindowPos($this->hTree, 0, 8, 62, 280, $bodyH, $noz);
+        }
+        if ($this->hCode !== 0 && $this->env->has('AvisRich_Resize')) {
+            $this->env->AvisRich_Resize($this->hCode, 296, 62, $cw - 306, $bodyH);
+        }
+
+        $this->env->SetWindowPos($this->ctrls[$id3003], 0, 8, $cliY + 2, 72, 22, $noz);
+        $this->env->SetWindowPos($this->ctrls[$id2007], 0, 84, $cliY, $cw - 184, 24, $noz);
+        $this->env->SetWindowPos($this->ctrls[$id1010], 0, $cw - 96, $cliY - 1, 86, 26, $noz);
+
+        if ($this->hLog !== 0 && $this->env->has('AvisRich_Resize')) {
+            $this->env->AvisRich_Resize($this->hLog, 8, $logY, $cw - 18, 198);
+        }
+    }
+
+    public function show(): void {
+        $this->layout();
+        $this->env->ShowWindow($this->hwnd, $this->env->c('SW_SHOW'));
+        $this->env->UpdateWindow($this->hwnd);
+    }
+};

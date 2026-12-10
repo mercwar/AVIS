@@ -1,0 +1,276 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\ocx\common.avis
+return new class {
+    public int $hwnd = 0;
+    public int $id   = 0;
+    public string $controlType = 'button';
+    public array $spec = [];
+
+    private $ffi      = null;
+    private $types    = null;
+    private $u32Ref   = null;
+    private $toWideFn = null;
+
+    private int $hFont = 0;
+    private int $clickCount = 0;
+    private string $baseCaption = '';
+    private bool $showClickCount = false;
+    private array $items = [];
+    private array $listeners = [];
+
+    private function boot(): void {
+        if (!isset($GLOBALS['__avis_cmn_ffi']) || !isset($GLOBALS['__avis_cmn_types'])) {
+            $ocxDir = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\controls\\ocx';
+            require_once $ocxDir . '\\common_ffi.avis';
+            require_once $ocxDir . '\\common_types.avis';
+            $GLOBALS['__avis_cmn_ffi']   = new \AvisOcxCommonFfi();
+            $GLOBALS['__avis_cmn_types'] = new \AvisOcxCommonTypes();
+            $GLOBALS['__avis_cmn_ffi']->init();
+        }
+        $this->ffi   = $GLOBALS['__avis_cmn_ffi'];
+        $this->types = $GLOBALS['__avis_cmn_types'];
+    }
+
+    public function mountFromJson($u32, $k32, callable $toWide, int $parentHwnd, array $spec): int {
+        $this->boot();
+
+        $this->u32Ref         = $u32;
+        $this->toWideFn       = $toWide;
+        $this->spec           = $spec;
+        $this->id             = (int)($spec['id'] ?? 1001);
+        $this->baseCaption    = (string)($spec['caption'] ?? ($spec['text'] ?? ''));
+        $this->showClickCount = (bool)($spec['show_click_count'] ?? false);
+
+        $params = $this->types->resolveCreateParams($spec);
+        $this->controlType = $params['type'];
+
+        $created = $u32->CreateWindowExW(
+            $params['ex'],
+            $toWide($params['class']),
+            $toWide($params['text']),
+            $params['style'],
+            (int)($spec['x'] ?? 0),
+            (int)($spec['y'] ?? 0),
+            $params['w'],
+            $params['h'],
+            $parentHwnd,
+            $this->id,
+            $k32->GetModuleHandleW(null),
+            null
+        );
+
+        $this->hwnd = $this->ffi->toInt($created);
+        if ($this->hwnd !== 0) {
+            $this->applyJson($spec);
+        }
+        return $this->hwnd;
+    }
+
+    public function mount($u32, $k32, callable $toWide, int $parentHwnd, int $x, int $y, int $w, int $h, int $id, string $caption = ''): int {
+        return $this->mountFromJson($u32, $k32, $toWide, $parentHwnd, [
+            'id'      => $id,
+            'x'       => $x,
+            'y'       => $y,
+            'w'       => $w,
+            'h'       => $h,
+            'caption' => $caption,
+        ]);
+    }
+
+    public function applyJson(array $patch): void {
+        $this->spec = array_merge($this->spec, $patch);
+        if ($this->hwnd === 0 || $this->ffi === null) return;
+
+        if (isset($patch['caption']) || isset($patch['text'])) {
+            $this->baseCaption = (string)($patch['caption'] ?? $patch['text']);
+            $display = ($this->controlType === 'button' && $this->showClickCount)
+                ? "{$this->baseCaption} [{$this->clickCount}]"
+                : $this->baseCaption;
+            $this->ffi->setText($this->hwnd, $display);
+        }
+
+        if (isset($patch['items']) && is_array($patch['items'])) {
+            $this->items = array_values(array_map('strval', $patch['items']));
+            if ($this->controlType === 'combobox') {
+                $this->ffi->sendMsg($this->hwnd, 0x014B, 0, 0); // CB_RESETCONTENT
+                foreach ($this->items as $t) {
+                    $this->ffi->sendStr($this->hwnd, 0x0143, 0, $this->ffi->makeWideLocal($t));
+                }
+            } elseif ($this->controlType === 'listbox') {
+                $this->ffi->sendMsg($this->hwnd, 0x0184, 0, 0); // LB_RESETCONTENT
+                foreach ($this->items as $t) {
+                    $this->ffi->sendStr($this->hwnd, 0x0180, 0, $this->ffi->makeWideLocal($t));
+                }
+            }
+        }
+
+        if (isset($patch['selected_index'])) {
+            $idx = (int)$patch['selected_index'];
+            if ($this->controlType === 'combobox') $this->ffi->sendMsg($this->hwnd, 0x014E, $idx, 0);
+            elseif ($this->controlType === 'listbox') $this->ffi->sendMsg($this->hwnd, 0x0186, $idx, 0);
+        }
+
+        if (array_key_exists('checked', $patch) && $this->controlType === 'button') {
+            $this->ffi->sendMsg($this->hwnd, 0x00F1, (int)$patch['checked'], 0); // BM_SETCHECK
+        }
+
+        if ($this->controlType === 'progressbar') {
+            if (isset($patch['min']) || isset($patch['max'])) {
+                $this->ffi->sendMsg($this->hwnd, 0x0406, (int)($this->spec['min'] ?? 0), (int)($this->spec['max'] ?? 100));
+            }
+            if (isset($patch['value'])) {
+                $this->ffi->sendMsg($this->hwnd, 0x0402, (int)$patch['value'], 0);
+            }
+        } elseif ($this->controlType === 'trackbar') {
+            if (isset($patch['min']))   $this->ffi->sendMsg($this->hwnd, 0x0407, 1, (int)$patch['min']);
+            if (isset($patch['max']))   $this->ffi->sendMsg($this->hwnd, 0x0408, 1, (int)$patch['max']);
+            if (isset($patch['value'])) $this->ffi->sendMsg($this->hwnd, 0x0405, 1, (int)$patch['value']);
+        }
+
+        if ($this->controlType === 'edit') {
+            if (isset($patch['max_length'])) $this->ffi->sendMsg($this->hwnd, 0x00C5, (int)$patch['max_length'], 0);
+            if (array_key_exists('readonly', $patch)) $this->ffi->sendMsg($this->hwnd, 0x00CF, $patch['readonly'] ? 1 : 0, 0);
+        }
+
+        if (array_key_exists('enabled', $patch)) {
+            $this->ffi->u32Aux->EnableWindow($this->hwnd, $patch['enabled'] ? 1 : 0);
+        }
+        if (array_key_exists('visible', $patch) && $this->u32Ref !== null) {
+            $this->u32Ref->ShowWindow($this->hwnd, $patch['visible'] ? 5 : 0);
+        }
+
+        if (isset($patch['font_name']) || isset($patch['font_size']) || $this->hFont === 0) {
+            if ($this->hFont !== 0) {
+                $this->ffi->gdi->DeleteObject($this->hFont);
+                $this->hFont = 0;
+            }
+            $this->hFont = $this->ffi->createFont(
+                (string)($this->spec['font_name'] ?? 'Segoe UI'),
+                (int)($this->spec['font_size'] ?? 10),
+                (int)($this->spec['font_weight'] ?? 400),
+                !empty($this->spec['italic']),
+                !empty($this->spec['underline'])
+            );
+            if ($this->hFont !== 0) {
+                $this->ffi->sendMsg($this->hwnd, 0x0030, $this->hFont, 1);
+            }
+        }
+    }
+
+    public function getValue() {
+        if ($this->hwnd === 0 || $this->ffi === null) return null;
+        if ($this->controlType === 'button')      return $this->ffi->sendMsg($this->hwnd, 0x00F0, 0, 0);
+        if ($this->controlType === 'edit')        return $this->ffi->readText($this->hwnd);
+        if ($this->controlType === 'label')       return $this->baseCaption;
+        if ($this->controlType === 'combobox')    return $this->ffi->sendMsg($this->hwnd, 0x0147, 0, 0);
+        if ($this->controlType === 'listbox')     return $this->ffi->sendMsg($this->hwnd, 0x0188, 0, 0);
+        if ($this->controlType === 'trackbar')    return $this->ffi->sendMsg($this->hwnd, 0x0400, 0, 0);
+        if ($this->controlType === 'progressbar') return $this->ffi->sendMsg($this->hwnd, 0x0408, 0, 0);
+        return null;
+    }
+
+    public function setValue($val): void {
+        if ($this->controlType === 'edit' || $this->controlType === 'label') {
+            $this->applyJson(['text' => (string)$val]);
+        } elseif ($this->controlType === 'combobox' || $this->controlType === 'listbox') {
+            $this->applyJson(['selected_index' => (int)$val]);
+        } elseif ($this->controlType === 'button') {
+            $this->applyJson(['checked' => (int)$val]);
+        } else {
+            $this->applyJson(['value' => (int)$val]);
+        }
+    }
+
+    public function invoke(string $method, array $args = []) {
+        $m = strtolower(trim($method));
+        if ($m === 'set_value' || $m === 'setvalue') {
+            $this->setValue($args['value'] ?? ($args[0] ?? ''));
+            return true;
+        }
+        if ($m === 'apply_json' || $m === 'applyjson') {
+            $this->applyJson($args);
+            return true;
+        }
+        if ($m === 'enable')  { $this->applyJson(['enabled' => true]); return true; }
+        if ($m === 'disable') { $this->applyJson(['enabled' => false]); return true; }
+        if ($m === 'show')    { $this->applyJson(['visible' => true]); return true; }
+        if ($m === 'hide')    { $this->applyJson(['visible' => false]); return true; }
+        if ($m === 'clear') {
+            if ($this->controlType === 'combobox' || $this->controlType === 'listbox') {
+                $this->applyJson(['items' => []]);
+            } else {
+                $this->setValue('');
+            }
+            return true;
+        }
+        if ($m === 'append_item') {
+            $next = $this->items;
+            $next[] = (string)($args['text'] ?? ($args['value'] ?? ''));
+            $this->applyJson(['items' => $next]);
+            return true;
+        }
+        return null;
+    }
+
+    public function on(string $eventName, callable $handler): void {
+        $this->listeners[strtolower(trim($eventName))][] = $handler;
+    }
+
+    public function onCommand($u32, callable $toWide, int $notifyCode): array {
+        if ($this->hwnd === 0 || $this->types === null) return [];
+
+        $evtName = $this->types->resolveEventName($this->controlType, $notifyCode);
+        if ($this->controlType === 'button' && $notifyCode === 0) {
+            $this->clickCount++;
+            if ($this->showClickCount && $this->ffi !== null) {
+                $this->ffi->setText($this->hwnd, "{$this->baseCaption} [{$this->clickCount}]");
+            }
+            $bType = strtolower((string)($this->spec['button_type'] ?? 'push'));
+            if (in_array($bType, ['checkbox', 'autocheckbox', '3state', 'auto3state', 'radio', 'autoradio'], true)) {
+                $evtName = 'on_change';
+            }
+        }
+
+        $action = (string)($this->spec['events'][$evtName] ?? ($this->spec['action'] ?? ''));
+        $val    = $this->getValue();
+        $args   = [
+            'event'   => $evtName,
+            'type'    => $this->controlType,
+            'id'      => $this->id,
+            'hwnd'    => $this->hwnd,
+            'action'  => $action,
+            'value'   => $val,
+            'checked' => ($this->controlType === 'button') ? (int)$val : 0,
+            'clicks'  => $this->clickCount,
+            'text'    => is_int($val) ? ($this->items[$val] ?? '') : (string)$val,
+        ];
+
+        foreach ($this->listeners[$evtName] ?? [] as $fn) $fn($this, $args);
+        foreach ($this->listeners['*'] ?? [] as $fn) $fn($this, $args);
+        return $args;
+    }
+
+    public function onScroll(): array {
+        return $this->onCommand($this->u32Ref, $this->toWideFn, 0);
+    }
+
+    public function resize($u32, int $x, int $y, int $w, int $h): void {
+        if ($this->hwnd === 0) return;
+        $targetH = ($this->controlType === 'combobox')
+            ? (int)($this->spec['dropdown_height'] ?? max($h, 200))
+            : $h;
+        $u32->SetWindowPos($this->hwnd, 0, $x, $y, $w, $targetH, 0x0004);
+    }
+
+    public function destroy($u32, $k32): void {
+        if ($this->hFont !== 0 && $this->ffi !== null && $this->ffi->gdi !== null) {
+            $this->ffi->gdi->DeleteObject($this->hFont);
+            $this->hFont = 0;
+        }
+        if ($this->hwnd !== 0) {
+            $u32->DestroyWindow($this->hwnd);
+            $this->hwnd = 0;
+        }
+        $this->listeners = [];
+    }
+};

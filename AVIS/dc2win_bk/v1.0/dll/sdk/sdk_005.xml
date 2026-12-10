@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AvisDllReference module="5" totalModules="12">
+  <Library>
+    <Name>avis_json.dll</Name>
+    <DefFile>ext\avis_json.def</DefFile>
+    <HeaderFile>projects\json\avis_json.h</HeaderFile>
+    <Role>Wide-string cJSON parser, builder, and serializer backed by avis_fio.dll for reading, querying, mutating, and saving JSON documents in .avis scripts.</Role>
+    <Dependencies>
+      <Dependency>ext\windows_hdr.dll</Dependency>
+      <Dependency>ext\avis_root.dll</Dependency>
+      <Dependency>ext\avis_tracker.dll</Dependency>
+      <Dependency>ext\avis_fio.dll</Dependency>
+    </Dependencies>
+    <SecurityConstraint>Never store database connection strings or authentication credentials inside JSON configuration files.</SecurityConstraint>
+  </Library>
+
+  <Exports>
+    <Function name="AvisJson_CreateObject" callingConvention="__stdcall">
+      <Signature>AVIS_JSON_HANDLE AvisJson_CreateObject(void)</Signature>
+      <Description>Allocates a new empty JSON object ({}) and returns its 64-bit handle.</Description>
+      <Parameters />
+      <Returns type="uint64_t">Handle to the new JSON object, or 0 on allocation failure.</Returns>
+    </Function>
+
+    <Function name="AvisJson_CreateArray" callingConvention="__stdcall">
+      <Signature>AVIS_JSON_HANDLE AvisJson_CreateArray(void)</Signature>
+      <Description>Allocates a new empty JSON array ([]) and returns its 64-bit handle.</Description>
+      <Parameters />
+      <Returns type="uint64_t">Handle to the new JSON array, or 0 on allocation failure.</Returns>
+    </Function>
+
+    <Function name="AvisJson_ParseStringW" callingConvention="__stdcall">
+      <Signature>AVIS_JSON_HANDLE AvisJson_ParseStringW(const AVIS_WCHAR* wJsonText)</Signature>
+      <Description>Parses a wide-character JSON string into a cJSON object or array tree.</Description>
+      <Parameters>
+        <Param name="wJsonText" type="const AVIS_WCHAR*" direction="in">Null-terminated wide JSON string.</Param>
+      </Parameters>
+      <Returns type="uint64_t">Root AVIS_JSON_HANDLE, or 0 if parsing fails.</Returns>
+    </Function>
+
+    <Function name="AvisJson_ParseFileW" callingConvention="__stdcall">
+      <Signature>AVIS_JSON_HANDLE AvisJson_ParseFileW(const AVIS_WCHAR* wFilePath)</Signature>
+      <Description>Reads a UTF-8 JSON file from disk via avis_fio.dll and parses it into a cJSON tree.</Description>
+      <Parameters>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">Wide-character path to the .json file.</Param>
+      </Parameters>
+      <Returns type="uint64_t">Root AVIS_JSON_HANDLE, or 0 if the file cannot be read or contains invalid JSON.</Returns>
+    </Function>
+
+    <Function name="AvisJson_Free" callingConvention="__stdcall">
+      <Signature>void AvisJson_Free(AVIS_JSON_HANDLE hJson)</Signature>
+      <Description>Recursively frees a root JSON object or array and all of its child nodes. Do not call on child handles attached to a parent.</Description>
+      <Parameters>
+        <Param name="hJson" type="uint64_t" direction="in">Root handle returned by Parse or Create functions.</Param>
+      </Parameters>
+      <Returns type="void">None.</Returns>
+    </Function>
+
+    <Function name="AvisJson_SetStringW" callingConvention="__stdcall">
+      <Signature>int AvisJson_SetStringW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey, const AVIS_WCHAR* wVal)</Signature>
+      <Description>Adds or replaces a string property ("wKey": "wVal") on a JSON object.</Description>
+      <Parameters>
+        <Param name="hObj" type="uint64_t" direction="in">Target JSON object handle.</Param>
+        <Param name="wKey" type="const AVIS_WCHAR*" direction="in">Property key name.</Param>
+        <Param name="wVal" type="const AVIS_WCHAR*" direction="in">Wide-character string value.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisJson_SetIntW" callingConvention="__stdcall">
+      <Signature>int AvisJson_SetIntW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey, int64_t val)</Signature>
+      <Description>Adds or replaces a 64-bit integer property on a JSON object.</Description>
+      <Parameters>
+        <Param name="hObj" type="uint64_t" direction="in">Target JSON object handle.</Param>
+        <Param name="wKey" type="const AVIS_WCHAR*" direction="in">Property key name.</Param>
+        <Param name="val" type="int64_t" direction="in">Integer value.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisJson_SetBoolW" callingConvention="__stdcall">
+      <Signature>int AvisJson_SetBoolW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey, int boolVal)</Signature>
+      <Description>Adds or replaces a boolean property (true/false) on a JSON object.</Description>
+      <Parameters>
+        <Param name="hObj" type="uint64_t" direction="in">Target JSON object handle.</Param>
+        <Param name="wKey" type="const AVIS_WCHAR*" direction="in">Property key name.</Param>
+        <Param name="boolVal" type="int" direction="in">Non-zero for true; 0 for false.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisJson_AddItemW" callingConvention="__stdcall">
+      <Signature>int AvisJson_AddItemW(AVIS_JSON_HANDLE hParentObj, const AVIS_WCHAR* wKey, AVIS_JSON_HANDLE hChild)</Signature>
+      <Description>Attaches a child JSON object or array under wKey on hParentObj, transferring ownership of hChild to hParentObj.</Description>
+      <Parameters>
+        <Param name="hParentObj" type="uint64_t" direction="in">Parent JSON object handle.</Param>
+        <Param name="wKey" type="const AVIS_WCHAR*" direction="in">Property key name.</Param>
+        <Param name="hChild" type="uint64_t" direction="in">Child object or array handle.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisJson_ArrayAppendItem" callingConvention="__stdcall">
+      <Signature>int AvisJson_ArrayAppendItem(AVIS_JSON_HANDLE hArray, AVIS_JSON_HANDLE hItem)</Signature>
+      <Description>Appends an existing JSON object or array handle to the end of hArray, transferring ownership of hItem.</Description>
+      <Parameters>
+        <Param name="hArray" type="uint64_t" direction="in">Target JSON array handle.</Param>
+        <Param name="hItem" type="uint64_t" direction="in">Child JSON item handle to append.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisJson_ArrayAppendStringW" callingConvention="__stdcall">
+      <Signature>int AvisJson_ArrayAppendStringW(AVIS_JSON_HANDLE hArray, const AVIS_WCHAR* wVal)</Signature>
+      <Description>Appends a wide-character string element directly onto a JSON array.</Description>
+      <Parameters>
+        <Param name="hArray" type="uint64_t" direction="in">Target JSON array handle.</Param>
+        <Param name="wVal" type="const AVIS_WCHAR*" direction="in">String element to append.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisJson_GetObjectW" callingConvention="__stdcall">
+      <Signature>AVIS_JSON_HANDLE AvisJson_GetObjectW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey)</Signature>
+      <Description>Retrieves a borrowed child object or array handle by key name (do not call AvisJson_Free on the returned child).</Description>
+      <Parameters>
+        <Param name="hObj" type="uint64_t" direction="in">Parent JSON object handle.</Param>
+        <Param name="wKey" type="const AVIS_WCHAR*" direction="in">Key name to look up.</Param>
+      </Parameters>
+      <Returns type="uint64_t">Child AVIS_JSON_HANDLE, or 0 if not found.</Returns>
+    </Function>
+
+    <Function name="AvisJson_GetStringW" callingConvention="__stdcall">
+      <Signature>int AvisJson_GetStringW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey, AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Copies the wide-character string value of wKey into outBuf.</Description>
+      <Parameters>
+        <Param name="hObj" type="uint64_t" direction="in">Source JSON object handle.</Param>
+        <Param name="wKey" type="const AVIS_WCHAR*" direction="in">Property key name.</Param>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Destination wide-character buffer.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length copied to outBuf, or 0 if missing or not a string.</Returns>
+    </Function>
+
+    <Function name="AvisJson_GetIntW" callingConvention="__stdcall">
+      <Signature>int64_t AvisJson_GetIntW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey, int64_t defaultVal)</Signature>
+      <Description>Reads a 64-bit integer or boolean property from hObj, returning defaultVal if the key does not exist.</Description>
+      <Parameters>
+        <Param name="hObj" type="uint64_t" direction="in">Source JSON object handle.</Param>
+        <Param name="wKey" type="const AVIS_WCHAR*" direction="in">Property key name.</Param>
+        <Param name="defaultVal" type="int64_t" direction="in">Fallback value returned when wKey is absent.</Param>
+      </Parameters>
+      <Returns type="int64_t">Parsed integer value or defaultVal.</Returns>
+    </Function>
+
+    <Function name="AvisJson_GetArraySize" callingConvention="__stdcall">
+      <Signature>int AvisJson_GetArraySize(AVIS_JSON_HANDLE hArray)</Signature>
+      <Description>Returns the number of elements inside a JSON array.</Description>
+      <Parameters>
+        <Param name="hArray" type="uint64_t" direction="in">JSON array handle.</Param>
+      </Parameters>
+      <Returns type="int">Element count, or 0 if empty or invalid.</Returns>
+    </Function>
+
+    <Function name="AvisJson_GetArrayItem" callingConvention="__stdcall">
+      <Signature>AVIS_JSON_HANDLE AvisJson_GetArrayItem(AVIS_JSON_HANDLE hArray, int index)</Signature>
+      <Description>Returns a borrowed handle to the element at zero-based index inside hArray.</Description>
+      <Parameters>
+        <Param name="hArray" type="uint64_t" direction="in">JSON array handle.</Param>
+        <Param name="index" type="int" direction="in">Zero-based element index.</Param>
+      </Parameters>
+      <Returns type="uint64_t">Child AVIS_JSON_HANDLE, or 0 if out of bounds.</Returns>
+    </Function>
+
+    <Function name="AvisJson_PrintToStringW" callingConvention="__stdcall">
+      <Signature>int AvisJson_PrintToStringW(AVIS_JSON_HANDLE hJson, int formatted, AVIS_WCHAR* outBuf, int maxChars)</Signature>
+      <Description>Serializes a JSON tree into a wide-character string (pretty-printed when formatted is 1, compact when 0).</Description>
+      <Parameters>
+        <Param name="hJson" type="uint64_t" direction="in">JSON object or array handle.</Param>
+        <Param name="formatted" type="int" direction="in">1 for indented multi-line JSON; 0 for minified single-line JSON.</Param>
+        <Param name="outBuf" type="AVIS_WCHAR*" direction="out">Destination wide-character buffer.</Param>
+        <Param name="maxChars" type="int" direction="in">Maximum character capacity of outBuf.</Param>
+      </Parameters>
+      <Returns type="int">Character length written to outBuf, or 0 on failure.</Returns>
+    </Function>
+
+    <Function name="AvisJson_SaveFileW" callingConvention="__stdcall">
+      <Signature>int AvisJson_SaveFileW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wFilePath, int formatted)</Signature>
+      <Description>Serializes a JSON tree to UTF-8 and saves it to disk via avis_fio.dll.</Description>
+      <Parameters>
+        <Param name="hJson" type="uint64_t" direction="in">JSON object or array handle.</Param>
+        <Param name="wFilePath" type="const AVIS_WCHAR*" direction="in">Destination .json file path.</Param>
+        <Param name="formatted" type="int" direction="in">1 for pretty-printed output; 0 for compact output.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 on failure.</Returns>
+    </Function>
+  </Exports>
+
+  <AvisScriptExample>
+    <Description>Complete .avis script building a structured JSON layout manifest, saving it to disk, and reading values back.</Description>
+    <Code><![CDATA[
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_root.dll"
+load_dll "ext\avis_tracker.dll"
+load_dll "ext\avis_fio.dll"
+load_dll "ext\avis_json.dll"
+
+// 1. Build a window blueprint JSON object
+hRoot = AvisJson_CreateObject()
+AvisJson_SetStringW(hRoot, "title", "AVIS Control Studio")
+AvisJson_SetIntW(hRoot, "width", 1280)
+AvisJson_SetIntW(hRoot, "height", 800)
+AvisJson_SetBoolW(hRoot, "visible", 1)
+
+// 2. Attach an array of active modules
+hMods = AvisJson_CreateArray()
+AvisJson_ArrayAppendStringW(hMods, "avis_root")
+AvisJson_ArrayAppendStringW(hMods, "avis_json")
+AvisJson_ArrayAppendStringW(hMods, "avis_wv2")
+AvisJson_AddItemW(hRoot, "modules", hMods)
+
+// 3. Save formatted JSON to disk and free root tree
+AvisJson_SaveFileW(hRoot, "config\studio_ui.json", 1)
+AvisJson_Free(hRoot)
+
+// 4. Parse the file back and inspect properties
+hLoaded = AvisJson_ParseFileW("config\studio_ui.json")
+titleBuf = alloc(256)
+AvisJson_GetStringW(hLoaded, "title", titleBuf, 128)
+winW = AvisJson_GetIntW(hLoaded, "width", 640)
+AvisJson_Free(hLoaded)
+    ]]></Code>
+  </AvisScriptExample>
+</AvisDllReference>

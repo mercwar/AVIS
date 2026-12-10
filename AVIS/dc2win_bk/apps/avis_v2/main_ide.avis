@@ -1,0 +1,146 @@
+; ============================================================================
+; avis/apps/avis/tree_click_test.avis — Working TreeView File Opener
+; ============================================================================
+
+include "ext\avis_root.dll"
+include "apps\avis\mods\avis_common.avis"
+include "apps\avis\mods\avis_tree_mod.avis"
+
+_FG_LetEx(0, 1902, 512)
+let pTagW       = _FG_GetEx(0, 1902)
+
+_FG_LetEx(0, 1903, 512)
+let pTxtW       = _FG_GetEx(0, 1903)
+
+_FG_LetEx(0, 1904, 1024)
+let pFullFileW  = _FG_GetEx(0, 1904)
+
+_FG_LetEx(0, 1905, 65536)
+let pFileRawA   = _FG_GetEx(0, 1905)
+
+_FG_LetEx(0, 1906, 131072)
+let pFileWideW  = _FG_GetEx(0, 1906)
+
+_FG_LetEx(0, 1907, 16)
+let pBytesRead  = _FG_GetEx(0, 1907)
+
+let TEST_CLASS  = "AvisTreeTestWnd"
+let OUT_ID      = 1403
+let BTN_POLL_ID = 1404
+
+proc Test_InspectSelection(hwnd)
+    let hTree = GetDlgItem(hwnd, AVIS_TREE_ID)
+    let hOut  = GetDlgItem(hwnd, OUT_ID)
+    if hTree == 0
+        SetWindowTextW(hOut, "[ERR] hTree == 0")
+        return 0
+    endif
+
+    let hSel = AvisTree_GetSelectedItem(hTree)
+    if hSel == 0
+        SetWindowTextW(hOut, "[TREE] GetSelectedItem() returned 0 (no item selected)")
+        return 0
+    endif
+
+    let isDir = AvisTree_IsItemFolder(hTree, hSel)
+    if isDir == 1
+        SetWindowTextW(hOut, "[TREE] Selected item is a FOLDER (isFolder == 1)")
+        return 0
+    endif
+
+    RtlZeroMemory(pTagW, 512)
+    let tagLen = AvisTree_GetItemTagW(hTree, hSel, pTagW, 250)
+    if tagLen == 0
+        RtlZeroMemory(pTxtW, 512)
+        AvisTree_GetItemTextW(hTree, hSel, pTxtW, 250)
+        lstrcpyW(pTagW, pTxtW)
+    endif
+
+    RtlZeroMemory(pFullFileW, 1024)
+    AvisRoot_MakePathW(pAppDirW, pTagW, pFullFileW, 500)
+
+    ; Open file using Win32 CreateFileW (0x80000000 = -2147483648, OPEN_EXISTING = 3)
+    let hFile = CreateFileW(pFullFileW, -2147483648, 1, 0, 3, 128, 0)
+    if hFile == -1
+        SetWindowTextW(hOut, pFullFileW)
+        return 0
+    endif
+
+    RtlZeroMemory(pFileRawA, 65536)
+    RtlZeroMemory(pBytesRead, 16)
+    ReadFile(hFile, pFileRawA, 65530, pBytesRead, 0)
+    CloseHandle(hFile)
+
+    RtlZeroMemory(pFileWideW, 131072)
+    MultiByteToWideChar(65001, 0, pFileRawA, -1, pFileWideW, 65000)
+
+    SetWindowTextW(hwnd, pFullFileW)
+    SetWindowTextW(hOut, pFileWideW)
+    return 1
+endproc
+
+wndproc TestWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let hTree = AvisTreeMod_Create(hwnd, 12, 12, 320, 420)
+        AvisTreeMod_LoadFromPhp(hTree, "Project1 (AVIS + MSVC)", "", "")
+
+        let btnStyle = WS_CHILD | WS_VISIBLE
+        CreateWindowExW(0, "BUTTON", "Read Selected Item Now", btnStyle, 350, 12, 220, 34, hwnd, BTN_POLL_ID, AVIS_HINST, 0)
+
+        let outStyle = WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL | 4
+        CreateWindowExW(EX_CLIENTEDGE, "EDIT", "Click or double-click any item in the TreeView on the left...", outStyle, 350, 60, 410, 372, hwnd, OUT_ID, AVIS_HINST, 0)
+        return 0
+    endif
+
+    if uMsg == 78
+        let hOutN  = GetDlgItem(hwnd, OUT_ID)
+        let pCode  = lParam + 16
+        let nmCode = 0
+        RtlMoveMemory(&nmCode, pCode, 4)
+
+        if nmCode == 4294967293
+            Test_InspectSelection(hwnd)
+            return 0
+        endif
+        if nmCode == 4294967294
+            SetWindowTextW(hOutN, "[EVENT] WM_NOTIFY -> NM_CLICK fired!")
+            return 0
+        endif
+        if nmCode == 4294966845
+            SetWindowTextW(hOutN, "[EVENT] WM_NOTIFY -> TVN_SELCHANGEDW fired!")
+            return 0
+        endif
+        return 0
+    endif
+
+    if uMsg == 273
+        if wParam == TREE_CMD_OPEN
+            Test_InspectSelection(hwnd)
+            return 0
+        endif
+        if wParam == BTN_POLL_ID
+            Test_InspectSelection(hwnd)
+            return 0
+        endif
+        return 0
+    endif
+
+    if uMsg == MSG_DESTROY
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+Avis_RegisterClass(TEST_CLASS, TestWndProc, COLOR_WINDOW + 1)
+let winStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE
+let hwndTest = CreateWindowExW(0, TEST_CLASS, "AVIS TreeView Event Test Dummy", winStyle, 100, 100, 800, 500, 0, 0, AVIS_HINST, 0)
+ShowWindow(hwndTest, SW_SHOW)
+UpdateWindow(hwndTest)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

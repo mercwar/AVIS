@@ -1,0 +1,293 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\apps\mod\MsvcDllStudio\dll_studio_app.avis
+return new class {
+    public function create($ffi, $comp, string $v11Root) {
+        return new class($ffi, $comp, $v11Root) {
+            private $ffi;
+            private $comp;
+            private string $v11Root;
+            private string $projRoot;
+            private string $extDir;
+            private array  $nodePaths = [];
+            private int    $selectedNode = 0;
+
+            public function __construct($ffi, $comp, string $v11Root) {
+                $this->ffi      = $ffi;
+                $this->comp     = $comp;
+                $this->v11Root  = $v11Root;
+                $this->projRoot = $v11Root . '\\dll\\projects';
+                $this->extDir   = $v11Root . '\\ext';
+            }
+
+            public function log($win, string $msg): void {
+                $cur  = $win->getControlValue(2003);
+                $line = '[' . date('H:i:s') . "] {$msg}\r\n";
+                $win->setControlValue(2003, $cur . $line);
+            }
+
+            public function populateTree($win): void {
+                $tv = $win->getControl(2001);
+                if ($tv === null || $tv->hwnd === 0) return;
+
+                $u32 = $this->ffi->u32;
+                $u32->SendMessageW($tv->hwnd, 0x1101, 0, 0); // TVM_DELETEITEM (TVI_ROOT)
+                $this->nodePaths = [];
+                $widePin = [];
+
+                $insertNode = function (int $hParent, string $label, string $fullPath) use ($u32, $tv, &$widePin): int {
+                    $buf = $u32->new("uint8_t[128]");
+                    FFI::memset($buf, 0, 128);
+                    $ptr = FFI::cast("intptr_t*", $buf);
+                    $ptr[0] = $hParent;
+                    $ptr[1] = -65534; // TVI_LAST
+                    $u32Fields = FFI::cast("uint32_t*", FFI::addr($buf[16]));
+                    $u32Fields[0] = 0x0001; // TVIF_TEXT
+                    $wTxt = $this->ffi->wide($u32, $label);
+                    $widePin[] = $wTxt;
+                    $pTxt = FFI::cast("intptr_t*", FFI::addr($buf[40]));
+                    $pTxt[0] = (int)FFI::cast("intptr_t", $wTxt);
+
+
+                    $hItem = (int)$u32->SendMessageW($tv->hwnd, 0x1132, 0, (int)FFI::cast("intptr_t", $buf));
+                    if ($hItem !== 0) {
+                        $this->nodePaths[$hItem] = $fullPath;
+                    }
+                    return $hItem;
+                };
+
+                $addDirTree = function (int $hParent, string $dir, int $depth, int $maxDepth) use (&$addDirTree, $insertNode): void {
+                    if ($depth > $maxDepth || !is_dir($dir)) return;
+                    $items = @scandir($dir) ?: [];
+                    foreach ($items as $entry) {
+                        if ($entry === '.' || $entry === '..') continue;
+                        $full = rtrim($dir, '\\') . '\\' . $entry;
+                        $hNode = $insertNode($hParent, $entry, $full);
+                        if ($hNode !== 0 && is_dir($full) && $depth < $maxDepth) {
+                            $addDirTree($hNode, $full, $depth + 1, $maxDepth);
+                        }
+                    }
+                };
+
+                if (is_dir($this->projRoot)) {
+                    $hProj = $insertNode(0, 'projects (' . $this->projRoot . ')', $this->projRoot);
+                    $addDirTree($hProj, $this->projRoot, 0, 1);
+                    $u32->SendMessageW($tv->hwnd, 0x1102, 2, $hProj); // TVM_EXPAND
+                }
+
+                // Add drives without deep-scanning C:\Windows or Program Files
+                foreach (['C', 'D', 'E', 'F'] as $ltr) {
+                    $drv = "{$ltr}:\\";
+                    if (is_dir($drv)) {
+                        $insertNode(0, $drv, rtrim($drv, '\\'));
+                    }
+                }
+            }
+
+
+            public function getSelectedTreePath($win): string {
+                $tv = $win->getControl(2001);
+                if ($tv === null || $tv->hwnd === 0) return $this->projRoot;
+                $hSel = (int)$this->ffi->u32->SendMessageW($tv->hwnd, 0x110A, 9, 0); // TVM_GETNEXTITEM (TVGN_CARET)
+                if ($hSel !== 0 && isset($this->nodePaths[$hSel])) {
+                    $this->selectedNode = $hSel;
+                    return $this->nodePaths[$hSel];
+                }
+                return $this->projRoot;
+            }
+
+            public function showTreeMenu($win): void {
+                $menuFile = $this->v11Root . '\\apps\\json\\ide_tree_menu.json';
+                if (!file_exists($menuFile)) return;
+                $dec = json_decode((string)file_get_contents($menuFile), true);
+                $items = $dec['menu'] ?? [];
+                if (empty($items)) return;
+
+                $u32    = $this->ffi->u32;
+                $cmdMap = [];
+                $nextId = 9100;
+
+                $build = function (array $list) use (&$build, &$cmdMap, &$nextId, $u32): int {
+                    $hMenu = (int)$u32->CreatePopupMenu();
+                    foreach ($list as $it) {
+                        if (($it['type'] ?? '') === 'separator') {
+                            $u32->AppendMenuW($hMenu, 0x0800, 0, null);
+                        } elseif (!empty($it['items'])) {
+                            $hSub = $build($it['items']);
+                            $u32->AppendMenuW($hMenu, 0x0010, $hSub, $this->ffi->wide($u32, (string)$it['caption']));
+                        } else {
+                            $id = $nextId++;
+                            $cmdMap[$id] = $it;
+                            $u32->AppendMenuW($hMenu, 0x0000, $id, $this->ffi->wide($u32, (string)$it['caption']));
+                        }
+                    }
+                    return $hMenu;
+                };
+
+                $hRoot = $build($items);
+                $pt = $u32->new("POINT");
+                $u32->GetCursorPos(FFI::addr($pt));
+                $u32->SetForegroundWindow($win->hwnd);
+                $picked = (int)$u32->TrackPopupMenu($hRoot, 0x0102, (int)$pt->x, (int)$pt->y, 0, $win->hwnd, null);
+                $u32->DestroyMenu($hRoot);
+
+                if ($picked > 0 && isset($cmdMap[$picked])) {
+                    $target = $this->getSelectedTreePath($win);
+                    $ev = [
+                        'action' => (string)($cmdMap[$picked]['action'] ?? ''),
+                        'ext'    => (string)($cmdMap[$picked]['ext'] ?? 'c'),
+                        'path'   => $target,
+                        'dir'    => is_dir($target) ? $target : dirname($target),
+                    ];
+                    $vars = ['active_file' => trim($win->getControlValue(2005))];
+                    $this->handleAction($win, $ev['action'], $ev, $vars);
+                }
+            }
+
+            public function openFile($win, string $path, array &$vars): void {
+                if (!file_exists($path) || is_dir($path)) return;
+                $crlf = str_replace(["\r\n", "\r", "\n"], "\r\n", (string)file_get_contents($path));
+                $win->setControlValue(2005, $path);
+                $win->setControlValue(2002, $crlf);
+                $win->setControlValue(3002, 'Code Editor — ' . basename($path) . '  [' . basename(dirname($path)) . ']');
+                $win->invoke('set_title', ['title' => 'AVIS MSVC DLL Studio — ' . $path]);
+                $vars['active_file'] = $path;
+            }
+
+            public function saveActive($win, array &$vars): string {
+                $path = trim($win->getControlValue(2005));
+                if ($path === '') $path = (string)($vars['active_file'] ?? '');
+                if ($path === '') {
+                    $this->log($win, '[WARN] No active file path to save.');
+                    return '';
+                }
+                @mkdir(dirname($path), 0777, true);
+                if (file_put_contents($path, $win->getControlValue(2002)) !== false) {
+                    $vars['active_file'] = $path;
+                    $this->log($win, "[SAVED] {$path}");
+                } else {
+                    $this->log($win, "[ERR] Failed saving {$path}");
+                }
+                return $path;
+            }
+            public function scaffoldDllModule($win, string $rawName, array &$vars): void {
+                $clean = preg_replace('/[^a-zA-Z0-9_]/', '', trim($rawName));
+                if ($clean === '') $clean = 'avis_custom';
+                if (stripos($clean, 'avis_') !== 0) $clean = 'avis_' . $clean;
+
+                $short  = strtolower(substr($clean, 5));
+                $upper  = strtoupper($clean);
+                $modDir = $this->projRoot . '\\' . $short;
+                @mkdir($modDir, 0777, true);
+
+                $hPath   = "{$modDir}\\{$clean}.h";
+                $cPath   = "{$modDir}\\{$clean}.c";
+                $defPath = "{$modDir}\\{$clean}.def";
+                $fn      = 'Avis' . ucfirst($short) . '_IsReady';
+
+                if (!file_exists($hPath)) {
+                    file_put_contents($hPath, "#ifndef {$upper}_H\r\n#define {$upper}_H\r\n#include \"..\\root\\avis_root.h\"\r\n#if defined({$upper}_EXPORTS)\r\n  #define {$upper}_API __declspec(dllexport)\r\n#else\r\n  #define {$upper}_API __declspec(dllimport)\r\n#endif\r\n#ifdef __cplusplus\r\nextern \"C\" {\r\n#endif\r\n{$upper}_API int AVIS_CALL {$fn}(void);\r\n#ifdef __cplusplus\r\n}\r\n#endif\r\n#endif\r\n");
+                }
+                if (!file_exists($cPath)) {
+                    file_put_contents($cPath, "#define {$upper}_EXPORTS\r\n#include \"{$clean}.h\"\r\n{$upper}_API int AVIS_CALL {$fn}(void) { return 1; }\r\nBOOL WINAPI DllMain(HINSTANCE h, DWORD r, LPVOID p) { (void)h;(void)r;(void)p; return TRUE; }\r\n");
+                }
+                if (!file_exists($defPath)) {
+                    file_put_contents($defPath, "LIBRARY {$clean}\r\nEXPORTS\r\n    {$fn}\r\n");
+                }
+                $this->populateTree($win);
+                $this->openFile($win, $cPath, $vars);
+                $this->log($win, "[NEW DLL] Scaffolded {$clean} in {$modDir}");
+            }
+
+            public function handleAction($win, string $action, array $ev, array &$vars): void {
+                $act  = strtolower(trim($action));
+                $path = (string)($ev['path'] ?? $this->getSelectedTreePath($win));
+                $dir  = (string)($ev['dir'] ?? (is_dir($path) ? $path : dirname($path)));
+
+                if ($act === 'tree_selected') {
+                    $sel = $this->getSelectedTreePath($win);
+                    if (is_file($sel)) $this->openFile($win, $sel, $vars);
+                    elseif ($sel !== '') $win->setControlValue(2005, $sel);
+                    return;
+                }
+                if ($act === 'tree_rclick') {
+                    $this->showTreeMenu($win);
+                    return;
+                }
+                if ($act === 'dll_new_module' || $act === 'ctx_new_dll') {
+                    $this->scaffoldDllModule($win, $win->getControlValue(2006), $vars);
+                    return;
+                }
+                if ($act === 'ctx_create_file') {
+                    $base = preg_replace('/[^a-zA-Z0-9_]/', '', trim($win->getControlValue(2006))) ?: ('file_' . date('His'));
+                    $ext  = ltrim((string)($ev['ext'] ?? 'c'), '.');
+                    $file = rtrim($dir, '\\') . "\\{$base}.{$ext}";
+                    if (!file_exists($file)) file_put_contents($file, ($ext === 'avis' ? "<?php\r\n" : "// {$base}.{$ext}\r\n"));
+                    $this->populateTree($win);
+                    $this->openFile($win, $file, $vars);
+                    $this->log($win, "[FILE] Created {$file}");
+                    return;
+                }
+                if ($act === 'ctx_create_folder') {
+                    $sub  = preg_replace('/[^a-zA-Z0-9_\-]/', '', trim($win->getControlValue(2006))) ?: ('dir_' . date('His'));
+                    $full = rtrim($dir, '\\') . "\\{$sub}";
+                    @mkdir($full, 0777, true);
+                    $this->populateTree($win);
+                    $this->log($win, "[FOLDER] Created {$full}");
+                    return;
+                }
+                if ($act === 'ctx_refresh') {
+                    $this->populateTree($win);
+                    $this->log($win, '[TREE] Refreshed.');
+                    return;
+                }
+                if ($act === 'ctx_delete' && is_file($path)) {
+                    @unlink($path);
+                    $this->populateTree($win);
+                    $this->log($win, "[DELETE] {$path}");
+                    return;
+                }
+                if ($act === 'dll_save') {
+                    $this->saveActive($win, $vars);
+                    return;
+                }
+                if ($act === 'dll_build' || $act === 'ctx_build_dll') {
+                    if (is_file($path)) $this->openFile($win, $path, $vars);
+                    $src = $this->saveActive($win, $vars);
+                    if ($src === '') return;
+                    $opt = (int)$this->ffi->u32->SendMessageW($win->getControl(2004)->hwnd, 0x0147, 0, 0);
+                    $this->log($win, "[BUILD] {$src}");
+                    $res = $this->comp->compileDll($src, $this->extDir, $opt);
+                    $this->log($win, trim((string)$res['log']));
+                    return;
+                }
+                if ($act === 'dll_build_all') {
+                    $opt = (int)$this->ffi->u32->SendMessageW($win->getControl(2004)->hwnd, 0x0147, 0, 0);
+                    foreach (glob($this->projRoot . '\\*\\*.c') ?: [] as $cFile) {
+                        $res = $this->comp->compileDll($cFile, $this->extDir, $opt);
+                        $this->log($win, (!empty($res['ok']) ? '[OK] ' : '[ERR] ') . basename($cFile));
+                    }
+                    return;
+                }
+                if ($act === 'dll_exports') {
+                    $cur = trim($win->getControlValue(2005));
+                    $dll = $this->extDir . '\\' . pathinfo($cur, PATHINFO_FILENAME) . '.dll';
+                    $this->log($win, $this->comp->dumpExports($dll));
+                    return;
+                }
+                if ($act === 'dll_open_c' || $act === 'dll_open_h' || $act === 'dll_open_def') {
+                    $ext  = substr($act, 9);
+                    $cur  = trim($win->getControlValue(2005));
+                    $cand = dirname($cur) . '\\' . pathinfo($cur, PATHINFO_FILENAME) . ".{$ext}";
+                    if (file_exists($cand)) $this->openFile($win, $cand, $vars);
+                    return;
+                }
+                if ($act === 'dll_run_terminal') {
+                    $cmd = trim($win->getControlValue(2007));
+                    if ($cmd !== '') {
+                        $this->log($win, "> {$cmd}\r\n" . trim($this->comp->runCmd($cmd . ' 2>&1', $this->v11Root)));
+                    }
+                }
+            }
+        };
+    }
+};

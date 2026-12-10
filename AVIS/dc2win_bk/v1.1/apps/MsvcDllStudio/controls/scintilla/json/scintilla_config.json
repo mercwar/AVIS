@@ -1,0 +1,47 @@
+{
+  "code_editor": {
+    "id": 2002,
+    "x": 296,
+    "y": 62,
+    "width": 1094,
+    "height": 530,
+    "default_lexer": "cpp",
+    "font_size_pt": 10,
+    "show_line_numbers": 1,
+    "read_only": 0,
+    "max_chars": 262144,
+    "welcome_text": "// Double-click a file in the TreeView to open it.\r\n",
+    "path_edit_id": 2005,
+    "header_label_id": 3002,
+    "header_format": "Scintilla [{lexer}] — {filename}"
+  },
+  "console_log": {
+    "id": 2003,
+    "x": 8,
+    "y": 628,
+    "width": 1382,
+    "height": 222,
+    "default_lexer": "props",
+    "font_size_pt": 9,
+    "show_line_numbers": 0,
+    "read_only": 1,
+    "timestamp_format": "H:i:s"
+  },
+  "lexers": {
+    "c": "cpp",
+    "cpp": "cpp",
+    "cc": "cpp",
+    "cxx": "cpp",
+    "h": "cpp",
+    "hpp": "cpp",
+    "def": "cpp",
+    "avis": "php",
+    "php": "php",
+    "json": "json",
+    "ini": "props",
+    "txt": "props",
+    "log": "props"
+  },
+  "default_lexer": "props"
+}
+

@@ -1,0 +1,26 @@
+[OPTIONS]
+Compatibility=1.1 or later
+Compiled file=avis_sdk.chm
+Contents file=avis_sdk.hhc
+Default topic=sdk_001.html
+Display compile progress=No
+Full-text search=Yes
+Index file=avis_sdk.hhk
+Language=0x409 English (United States)
+Title=AVIS SDK Reference
+
+[FILES]
+sdk_001.html
+sdk_002.html
+sdk_003.html
+sdk_004.html
+sdk_005.html
+sdk_006.html
+sdk_007.html
+sdk_008.html
+sdk_009.html
+sdk_010.html
+sdk_011.html
+sdk_012.html
+
+[INFOTYPES]

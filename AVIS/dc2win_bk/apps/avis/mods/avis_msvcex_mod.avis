@@ -1,0 +1,43 @@
+; ============================================================================
+; avis_msvcex_mod.avis — VB6-Style Target Launcher & Live Debugger (avis_msvcex.dll)
+; ============================================================================
+
+include "ext\avis_msvcex.dll"
+
+_FG_LetEx(0, 1425, 32768)
+let pDebugLog = _FG_GetEx(0, 1425)
+
+proc AvisMsvcExMod_Start(hOutEdit, exePathW, argsW, workDirW, debugMode)
+    if AvisMsvcEx_IsRunning() == 1
+        AvisMsvcEx_StopTarget()
+    endif
+
+    AvisMsvcEx_ClearDebugLog()
+    let pid = AvisMsvcEx_LaunchTargetW(exePathW, argsW, workDirW, debugMode)
+    if pid == 0
+        SetWindowTextW(hOutEdit, "AVIS Debugger: Failed to launch target executable.")
+        return 0
+    endif
+
+    SetWindowTextW(hOutEdit, "AVIS Debugger: Target running (OutputDebugString capture active)...")
+    return pid
+endproc
+
+proc AvisMsvcExMod_Stop(hOutEdit)
+    if AvisMsvcEx_IsRunning() == 1
+        AvisMsvcEx_StopTarget()
+    endif
+
+    AvisMsvcEx_ReadDebugLogW(pDebugLog, 16000)
+    SetWindowTextW(hOutEdit, pDebugLog)
+    return 1
+endproc
+
+proc AvisMsvcExMod_PollLog(hOutEdit)
+    let n = AvisMsvcEx_ReadDebugLogW(pDebugLog, 16000)
+    if n == 0
+        return 0
+    endif
+    SetWindowTextW(hOutEdit, pDebugLog)
+    return n
+endproc

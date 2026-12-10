@@ -1,0 +1,237 @@
+; ============================================================================
+; test_14_mdi_treeview.avis — MDI Frame + ext\avis_tree.dll + Auto-Resize
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "gdi32.dll"
+include "ext\avis_tree.dll"
+
+let APP_TITLE       = "AVIS Test #14 — MDI IDE Workspace + Dark TreeView (ext\\avis_tree.dll)"
+let FRAME_CLASS     = "AvisMdiFrameClass14"
+let CHILD_CLASS     = "AvisMdiChildClass14"
+
+let ID_TREEVIEW     = 1401
+let ID_MDICLIENT    = 1402
+let ID_MDI_FIRST    = 2000
+
+; Context menu commands from avis_tree.h
+let CMD_TREE_OPEN   = 3101
+let CMD_TREE_NEWF   = 3102
+let CMD_TREE_REFR   = 3107
+
+let hInst           = GetModuleHandleW(0)
+let hTreeView       = 0
+let hMdiClient      = 0
+let treeWidth       = 240
+let childCount      = 0
+
+; Allocate Tracker buffers for reading selected TreeView label & path tag
+_FG_LetEx(0, 1410, 512)
+let pSelLabel       = _FG_GetEx(0, 1410)
+
+_FG_LetEx(0, 1411, 512)
+let pSelTag         = _FG_GetEx(0, 1411)
+
+_FG_LetEx(0, 1412, 512)
+let pChildTitle     = _FG_GetEx(0, 1412)
+
+; ----------------------------------------------------------------------------
+; 1. Helper: Resize Docked TreeView & MDICLIENT Together on WM_SIZE
+; ----------------------------------------------------------------------------
+proc LayoutMdiWorkspace(hwnd)
+    if hTreeView == 0
+        return 0
+    endif
+    if hMdiClient == 0
+        return 0
+    endif
+
+    struct rc = RECT
+    GetClientRect(hwnd, &rc)
+
+    let totalW = rc.right
+    let totalH = rc.bottom
+
+    ; Dock avis_tree.dll control on the left (x=0, y=0, w=240, h=totalH)
+    MoveWindow(hTreeView, 0, 0, treeWidth, totalH, 1)
+
+    ; Dock MDICLIENT workspace to the right of the TreeView (x=242 .. totalW)
+    let mdiLeft = treeWidth + 2
+    let negLeft = -242
+    let mdiW    = totalW + negLeft
+    MoveWindow(hMdiClient, mdiLeft, 0, mdiW, totalH, 1)
+    return 1
+endproc
+
+; ----------------------------------------------------------------------------
+; 2. Helper: Populate Project Hierarchy via AvisTree_AddNodeW
+; ----------------------------------------------------------------------------
+proc PopulateProjectTree()
+    AvisTree_Clear(hTreeView)
+
+    let hRoot    = AvisTree_AddNodeW(hTreeView, 0, "AVIS_WORKSPACE", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS", 1)
+    let hCoreDir = AvisTree_AddNodeW(hTreeView, hRoot, "core", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\core", 1)
+    let hExtDir  = AvisTree_AddNodeW(hTreeView, hRoot, "ext", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\ext", 1)
+    let hScrDir  = AvisTree_AddNodeW(hTreeView, hRoot, "scripts", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS", 1)
+
+    AvisTree_AddNodeW(hTreeView, hCoreDir, "avis.dll", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\avis.dll", 0)
+    AvisTree_AddNodeW(hTreeView, hCoreDir, "avis_root.dll", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\avis_root.dll", 0)
+
+    AvisTree_AddNodeW(hTreeView, hExtDir, "avis_tracker.dll", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\ext\\avis_tracker.dll", 0)
+    AvisTree_AddNodeW(hTreeView, hExtDir, "avis_fio.dll", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\ext\\avis_fio.dll", 0)
+    AvisTree_AddNodeW(hTreeView, hExtDir, "avis_reg.dll", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\ext\\avis_reg.dll", 0)
+    AvisTree_AddNodeW(hTreeView, hExtDir, "avis_tree.dll", "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\ext\\avis_tree.dll", 0)
+
+    AvisTree_AddNodeW(hTreeView, hScrDir, "test_12_cyber_arcade_v2.avis", "test_12_cyber_arcade_v2.avis", 0)
+    AvisTree_AddNodeW(hTreeView, hScrDir, "test_13_module_readiness.avis", "test_13_module_readiness.avis", 0)
+    AvisTree_AddNodeW(hTreeView, hScrDir, "test_14_mdi_treeview.avis", "test_14_mdi_treeview.avis", 0)
+
+    AvisTree_Expand(hTreeView, hRoot, 1)
+    AvisTree_Expand(hTreeView, hExtDir, 1)
+    AvisTree_Expand(hTreeView, hScrDir, 1)
+endproc
+
+; ----------------------------------------------------------------------------
+; 3. Helper: Spawn a New MDI Child Document Inside MDICLIENT
+; ----------------------------------------------------------------------------
+proc SpawnMdiChildDoc(wTitle)
+    let childCount = childCount + 1
+    let offset     = childCount + 16
+    let childStyle = WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW
+    CreateWindowExW(64, CHILD_CLASS, wTitle, childStyle, offset, offset, 480, 310, hMdiClient, 0, hInst, 0)
+endproc
+
+; ----------------------------------------------------------------------------
+; 4. MDI Child Window Procedure (Delegates to DefMDIChildProcW)
+; ----------------------------------------------------------------------------
+wndproc MdiChildWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_PAINT
+        struct ps = PAINTSTRUCT
+        let hdc = BeginPaint(hwnd, &ps)
+
+        struct crc = RECT
+        GetClientRect(hwnd, &crc)
+
+        let hBrush = CreateSolidBrush(1579032)
+        FillRect(hdc, &crc, hBrush)
+        DeleteObject(hBrush)
+
+        SetBkMode(hdc, TRANSPARENT)
+        SetTextColor(hdc, 16776960)
+        TextOutW(hdc, 20, 20, "MDI CHILD DOCUMENT // Right-click any TreeView item -> Open!", 60)
+
+        EndPaint(hwnd, &ps)
+        return 0
+    endif
+
+    return DefMDIChildProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+; ----------------------------------------------------------------------------
+; 5. MDI Frame Window Procedure (Delegates Unhandled Msgs to DefFrameProcW)
+; ----------------------------------------------------------------------------
+wndproc MdiFrameWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        ; 1. Create Dark-Themed TreeView via ext\avis_tree.dll (darkTheme = 1)
+        let hTreeView = AvisTree_CreateW(hwnd, ID_TREEVIEW, 0, 0, treeWidth, 440, 1)
+
+        ; 2. Populate Project Nodes
+        PopulateProjectTree()
+
+        ; 3. Create MDICLIENT Workspace Window
+        struct ccs = POINT
+        ccs.x = 0
+        ccs.y = ID_MDI_FIRST
+
+        let mdiStyle   = WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_VSCROLL | WS_HSCROLL
+        let hMdiClient = CreateWindowExW(0, "MDICLIENT", 0, mdiStyle, 242, 0, 560, 440, hwnd, ID_MDICLIENT, hInst, &ccs)
+
+        ; 4. Open Initial MDI Child Document
+        SpawnMdiChildDoc("AVIS Document — test_14_mdi_treeview.avis")
+        LayoutMdiWorkspace(hwnd)
+        return 0
+    endif
+
+    if uMsg == WM_SIZE
+        LayoutMdiWorkspace(hwnd)
+        return 0
+    endif
+
+    if uMsg == WM_COMMAND
+        ; Context Menu: Open Selected TreeView Node in a New MDI Child
+        if wParam == CMD_TREE_OPEN
+            let hSel = AvisTree_GetSelectedItem(hTreeView)
+            if hSel != 0
+                AvisTree_GetItemTextW(hTreeView, hSel, pSelLabel, 250)
+                AvisTree_GetItemTagW(hTreeView, hSel, pSelTag, 250)
+                wsprintfW(pChildTitle, "AVIS Editor — %s", pSelLabel)
+                SpawnMdiChildDoc(pChildTitle)
+            endif
+            return 0
+        endif
+
+        ; Context Menu: New File -> Spawn Untitled MDI Child
+        if wParam == CMD_TREE_NEWF
+            SpawnMdiChildDoc("AVIS Editor — untitled.avis")
+            return 0
+        endif
+
+        ; Context Menu: Refresh Tree
+        if wParam == CMD_TREE_REFR
+            PopulateProjectTree()
+            return 0
+        endif
+    endif
+
+    if uMsg == WM_DESTROY
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefFrameProcW(hwnd, hMdiClient, uMsg, wParam, lParam)
+endwndproc
+
+; ----------------------------------------------------------------------------
+; 6. Register MDI Child & Frame Classes
+; ----------------------------------------------------------------------------
+struct wcChild = WNDCLASSEXW
+wcChild.cbSize        = sizeof(WNDCLASSEXW)
+wcChild.style         = CS_HREDRAW | CS_VREDRAW
+wcChild.lpfnWndProc   = MdiChildWndProc
+wcChild.hInstance     = hInst
+wcChild.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wcChild.hCursor       = LoadCursorW(0, IDC_ARROW)
+wcChild.hbrBackground = COLOR_WINDOW + 1
+wcChild.lpszClassName = CHILD_CLASS
+RegisterClassExW(&wcChild)
+
+struct wcFrame = WNDCLASSEXW
+wcFrame.cbSize        = sizeof(WNDCLASSEXW)
+wcFrame.style         = CS_HREDRAW | CS_VREDRAW
+wcFrame.lpfnWndProc   = MdiFrameWndProc
+wcFrame.hInstance     = hInst
+wcFrame.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wcFrame.hCursor       = LoadCursorW(0, IDC_ARROW)
+wcFrame.hbrBackground = COLOR_APPWORKSPACE + 1
+wcFrame.lpszClassName = FRAME_CLASS
+RegisterClassExW(&wcFrame)
+
+; ----------------------------------------------------------------------------
+; 7. Launch MDI Frame & Run Accelerator Loop
+; ----------------------------------------------------------------------------
+let frameStyle = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE
+let hFrameWnd  = CreateWindowExW(0, FRAME_CLASS, APP_TITLE, frameStyle, CW_USEDEFAULT, CW_USEDEFAULT, 860, 540, 0, 0, hInst, 0)
+
+ShowWindow(hFrameWnd, SW_SHOW)
+UpdateWindow(hFrameWnd)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    let isMdiMsg = TranslateMDISysAccel(hMdiClient, &msg)
+    if isMdiMsg == 0
+        TranslateMessage(&msg)
+        DispatchMessageW(&msg)
+    endif
+endwhile

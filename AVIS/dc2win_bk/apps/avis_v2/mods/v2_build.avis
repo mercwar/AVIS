@@ -1,0 +1,29 @@
+; ============================================================================
+; avis_v2/mods/v2_build.avis — MSVC x64 Build & Target Process Runner
+; ============================================================================
+
+proc V2Build_CompileExe(hwnd)
+    V2Editor_SaveActive(hwnd)
+    let hOut = GetDlgItem(hwnd, IDC_V2_OUT)
+    return AvisMsvcMod_BuildExe(hOut, V2_WORK_DIR, "app.exe")
+endproc
+
+proc V2Build_CompileDll(hwnd)
+    V2Editor_SaveActive(hwnd)
+    let hOut = GetDlgItem(hwnd, IDC_V2_OUT)
+    return AvisMsvcMod_BuildDll(hOut, V2_WORK_DIR)
+endproc
+
+proc V2Build_BuildAndRun(hwnd)
+    let hOut = GetDlgItem(hwnd, IDC_V2_OUT)
+    let rc   = V2Build_CompileExe(hwnd)
+    if rc == 0
+        AvisMsvcExMod_Start(hOut, V2_TARGET_EXE, "", V2_WORK_DIR, 1)
+    endif
+    return rc
+endproc
+
+proc V2Build_Stop(hwnd)
+    let hOut = GetDlgItem(hwnd, IDC_V2_OUT)
+    return AvisMsvcExMod_Stop(hOut)
+endproc

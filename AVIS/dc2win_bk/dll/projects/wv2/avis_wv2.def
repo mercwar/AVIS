@@ -1,0 +1,22 @@
+LIBRARY avis_wv2
+EXPORTS
+    AvisWv2_IsReady             @1
+    AvisWv2_InitW               @2
+    AvisWv2_Shutdown            @3
+    AvisWv2_GetHostHwnd         @4
+    AvisWv2_NavigateW           @5
+    AvisWv2_NavigateHtmlW       @6
+    AvisWv2_ExecScriptW         @7
+    AvisWv2_WaitWebMessageW     @8
+    AvisWv2_FetchW              @9
+    AvisWv2_GetLastResponseW    @10
+    AvisWv2_SaveCaptureW        @11
+    AvisWv2_EvalToJsonW         @12
+    AvisWv2_PushResponseToHwnd  @13
+    DarkCom_InitEngine          @14
+    DarkCom_ShutdownEngine      @15
+    DarkCom_ExecuteFetch        @16
+    RunHeadlessInit             @17
+    RunHeadlessRequest          @18
+    RunHeadlessScript           @19
+    RunHeadlessShutdown         @20

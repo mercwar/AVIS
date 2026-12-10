@@ -1,0 +1,114 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><title>Module 2 - avis_tracker.dll</title><style>body{background:#11161d;color:#e6edf3;font-family:Segoe UI,Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5;margin:0;padding:18px}h1{color:#58a6ff;font-size:20px;margin:0 0 6px 0;border-bottom:1px solid #30363d;padding-bottom:8px}h2{color:#79c0ff;font-size:17px;margin:22px 0 8px 0}h3{color:#8b949e;font-size:13px;text-transform:uppercase;margin:16px 0 6px 0}.badge{display:inline-block;background:#1f2937;color:#58a6ff;border:1px solid #388bfd;padding:2px 8px;font-family:Consolas,monospace;font-size:12px;margin-bottom:10px}.box{background:#161b22;border:1px solid #30363d;padding:12px 14px;margin-bottom:14px}.meta{font-family:Consolas,monospace;font-size:12px;color:#c9d1d9;margin:4px 0}.dep{display:inline-block;background:#1f242c;border:1px solid #30363d;color:#3fb950;font-family:Consolas,monospace;font-size:12px;padding:2px 7px;margin:2px 4px 2px 0}table{width:100%;border-collapse:collapse;margin:6px 0 12px 0;font-size:13px}th,td{border:1px solid #30363d;padding:7px 9px;text-align:left;vertical-align:top}th{background:#1f242c;color:#8b949e}.mono{font-family:Consolas,monospace;color:#ffa657}.type{font-family:Consolas,monospace;color:#58a6ff}.fn{background:#161b22;border:1px solid #30363d;padding:12px;margin-bottom:12px}.fn-title{font-family:Consolas,monospace;font-size:15px;font-weight:bold;color:#d2a8ff}.fn-cc{font-family:Consolas,monospace;font-size:11px;color:#8b949e;margin-left:8px}.sig{background:#0d1117;border:1px solid #30363d;color:#58a6ff;font-family:Consolas,monospace;font-size:13px;padding:7px 10px;margin:8px 0}.ret{background:#122117;border-left:3px solid #3fb950;padding:6px 10px;margin-top:8px;font-size:13px}pre{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;font-family:Consolas,monospace;font-size:12px;padding:12px;white-space:pre-wrap}</style></head><body>
+<div class="badge">Module 2 of 12 - sdk_002.xml</div>
+<h1>Module 2 - avis_tracker.dll</h1>
+<div class="box" id="avis_tracker_dll">
+  <h2 style="margin-top:0;">avis_tracker.dll </h2>
+  <p>64-bit sparse-matrix handle, memory block, and runtime object tracker shared across all AVIS extension DLLs and scripts.</p>
+  <div class="meta"><b>DEF:</b> ext\avis_tracker.def</div>
+  <div class="meta"><b>Header:</b> projects\tracker\avis_tracker.h</div>
+  <h3>Dependencies</h3><div>
+    <span class="dep">ext\windows_hdr.dll</span>
+  </div>
+  <h3>Exported Functions</h3>
+<div class="fn" id="_FG_Set">
+  <div><span class="fn-title">_FG_Set</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void _FG_Set(FG_Handle handle, void* src, size_t size)</div>
+  <div>Stores or updates a binary data block under a 64-bit handle in the default user namespace (FG_NS_USER).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>Unique 64-bit handle or slot key.</td></tr>
+    <tr><td class="mono">src</td><td class="type">void*</td><td class="mono">in</td><td>Pointer to source bytes to copy into tracker memory.</td></tr>
+    <tr><td class="mono">size</td><td class="type">size_t</td><td class="mono">in</td><td>Number of bytes to store.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void)</span>: None.</div>
+</div>
+<div class="fn" id="_FG_Get">
+  <div><span class="fn-title">_FG_Get</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void* _FG_Get(FG_Handle handle)</div>
+  <div>Retrieves a direct pointer to the tracked memory block stored under handle in FG_NS_USER.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">handle</td><td class="type">uint64_t</td><td class="mono">in</td><td>64-bit handle or slot key to look up.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void*)</span>: Pointer to stored data, or NULL (0) if not found.</div>
+</div>
+<div class="fn" id="_FG_SetEx">
+  <div><span class="fn-title">_FG_SetEx</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void _FG_SetEx(FG_NAMESPACE ns, uint64_t id, void* src, size_t size)</div>
+  <div>Stores or updates a binary data block inside a specific tracker namespace (FG_NS_USER through FG_NS_ID64).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">ns</td><td class="type">FG_NAMESPACE (int)</td><td class="mono">in</td><td>Target namespace ID (0..5).</td></tr>
+    <tr><td class="mono">id</td><td class="type">uint64_t</td><td class="mono">in</td><td>Unique 64-bit identifier within that namespace.</td></tr>
+    <tr><td class="mono">src</td><td class="type">void*</td><td class="mono">in</td><td>Pointer to source bytes to store.</td></tr>
+    <tr><td class="mono">size</td><td class="type">size_t</td><td class="mono">in</td><td>Size of the payload in bytes.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void)</span>: None.</div>
+</div>
+<div class="fn" id="_FG_GetEx">
+  <div><span class="fn-title">_FG_GetEx</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">void* _FG_GetEx(FG_NAMESPACE ns, uint64_t id)</div>
+  <div>Retrieves a direct pointer to the tracked payload stored under (ns, id).</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">ns</td><td class="type">FG_NAMESPACE (int)</td><td class="mono">in</td><td>Target namespace ID (0..5).</td></tr>
+    <tr><td class="mono">id</td><td class="type">uint64_t</td><td class="mono">in</td><td>64-bit identifier to retrieve.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(void*)</span>: Pointer to stored payload, or NULL (0) if not present.</div>
+</div>
+<div class="fn" id="_FG_DelEx">
+  <div><span class="fn-title">_FG_DelEx</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int _FG_DelEx(FG_NAMESPACE ns, uint64_t id)</div>
+  <div>Frees and removes a tracked entry from the specified namespace.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">ns</td><td class="type">FG_NAMESPACE (int)</td><td class="mono">in</td><td>Target namespace ID (0..5).</td></tr>
+    <tr><td class="mono">id</td><td class="type">uint64_t</td><td class="mono">in</td><td>64-bit identifier to delete.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 if the entry was found and removed; 0 otherwise.</div>
+</div>
+<div class="fn" id="MW_CreateTabView">
+  <div><span class="fn-title">MW_CreateTabView</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">uint64_t MW_CreateTabView(int tabCount)</div>
+  <div>Allocates and tracks a multi-tab UI state structure with tabCount slots.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">tabCount</td><td class="type">int</td><td class="mono">in</td><td>Number of tabs to initialize.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(uint64_t)</span>: 64-bit tracker handle representing the TabView state.</div>
+</div>
+<div class="fn" id="MW_SetActiveTab">
+  <div><span class="fn-title">MW_SetActiveTab</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int MW_SetActiveTab(uint64_t hTabView, int tabIndex)</div>
+  <div>Sets the active tab index on a tracked TabView handle.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hTabView</td><td class="type">uint64_t</td><td class="mono">in</td><td>Handle returned by MW_CreateTabView.</td></tr>
+    <tr><td class="mono">tabIndex</td><td class="type">int</td><td class="mono">in</td><td>Zero-based tab index to activate.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: 1 on success; 0 if hTabView or tabIndex is invalid.</div>
+</div>
+<div class="fn" id="MW_GetActiveTab">
+  <div><span class="fn-title">MW_GetActiveTab</span><span class="fn-cc">[__stdcall]</span></div>
+  <div class="sig">int MW_GetActiveTab(uint64_t hTabView)</div>
+  <div>Returns the currently selected zero-based tab index for a tracked TabView handle.</div>
+  <table><tr><th>Parameter</th><th>Type</th><th>Dir</th><th>Description</th></tr>
+    <tr><td class="mono">hTabView</td><td class="type">uint64_t</td><td class="mono">in</td><td>Handle returned by MW_CreateTabView.</td></tr>
+  </table>
+  <div class="ret"><b>Returns</b> <span class="type">(int)</span>: Active tab index, or -1 if invalid.</div>
+</div>
+</div>
+<div class="box"><h2 style="margin-top:0; color:#3fb950;">.avis Script Example</h2>
+<p>Complete .avis script storing shared state across DLL boundaries using avis_tracker.dll.</p>
+<pre>use_header &quot;ext\windows_hdr.dll&quot;
+load_dll &quot;ext\avis_tracker.dll&quot;
+
+// 1. Store a 64-byte state block under user key 0x1001
+stateBuf = alloc(64)
+_FG_Set(0x1001, stateBuf, 64)
+
+// 2. Store a cross-DLL record inside FG_NS_ID64 (namespace 5)
+_FG_SetEx(5, 0x9001, stateBuf, 64)
+ptr = _FG_GetEx(5, 0x9001)
+
+// 3. Manage multi-tab UI state and clean up when done
+hTabs = MW_CreateTabView(4)
+MW_SetActiveTab(hTabs, 2)
+curTab = MW_GetActiveTab(hTabs)
+_FG_DelEx(5, 0x9001)</pre>
+</div>
+</body></html>

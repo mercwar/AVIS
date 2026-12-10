@@ -1,0 +1,2106 @@
+[
+    {
+        "id": 1,
+        "parent_id": 0,
+        "label": "projects",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects",
+        "is_dir": 1,
+        "expanded": 1
+    },
+    {
+        "id": 2,
+        "parent_id": 1,
+        "label": "avis_new_mod",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\avis_new_mod",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 3,
+        "parent_id": 1,
+        "label": "box",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\box",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 4,
+        "parent_id": 3,
+        "label": "avis_box.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\box\\avis_box.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 5,
+        "parent_id": 3,
+        "label": "avis_box.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\box\\avis_box.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 6,
+        "parent_id": 3,
+        "label": "avis_box.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\box\\avis_box.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 7,
+        "parent_id": 3,
+        "label": "avis_box.obj",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\box\\avis_box.obj",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 8,
+        "parent_id": 3,
+        "label": "build_avis_box.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\box\\build_avis_box.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 9,
+        "parent_id": 1,
+        "label": "chm",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\chm",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 10,
+        "parent_id": 9,
+        "label": "avis_chm.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\chm\\avis_chm.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 11,
+        "parent_id": 9,
+        "label": "avis_chm.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\chm\\avis_chm.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 12,
+        "parent_id": 9,
+        "label": "avis_chm.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\chm\\avis_chm.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 13,
+        "parent_id": 9,
+        "label": "avis_chm.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\chm\\avis_chm.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 14,
+        "parent_id": 9,
+        "label": "build_avis_chm.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\chm\\build_avis_chm.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 15,
+        "parent_id": 9,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\chm\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 16,
+        "parent_id": 15,
+        "label": "avis_chm.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\chm\\redist\\avis_chm.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 17,
+        "parent_id": 1,
+        "label": "console",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\console",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 18,
+        "parent_id": 17,
+        "label": "avis_console.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\console\\avis_console.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 19,
+        "parent_id": 17,
+        "label": "avis_console.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\console\\avis_console.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 20,
+        "parent_id": 17,
+        "label": "avis_console.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\console\\avis_console.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 21,
+        "parent_id": 17,
+        "label": "avis_console.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\console\\avis_console.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 22,
+        "parent_id": 17,
+        "label": "build_avis_console.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\console\\build_avis_console.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 23,
+        "parent_id": 17,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\console\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 24,
+        "parent_id": 23,
+        "label": "avis_console.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\console\\redist\\avis_console.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 25,
+        "parent_id": 1,
+        "label": "csv",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\csv",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 26,
+        "parent_id": 25,
+        "label": "avis_csv.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\csv\\avis_csv.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 27,
+        "parent_id": 25,
+        "label": "avis_csv.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\csv\\avis_csv.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 28,
+        "parent_id": 25,
+        "label": "avis_csv.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\csv\\avis_csv.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 29,
+        "parent_id": 25,
+        "label": "avis_csv.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\csv\\avis_csv.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 30,
+        "parent_id": 25,
+        "label": "build_avis_csv.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\csv\\build_avis_csv.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 31,
+        "parent_id": 25,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\csv\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 32,
+        "parent_id": 31,
+        "label": "avis_csv.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\csv\\redist\\avis_csv.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 33,
+        "parent_id": 1,
+        "label": "dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dll",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 34,
+        "parent_id": 33,
+        "label": "avis_dll.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dll\\avis_dll.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 35,
+        "parent_id": 33,
+        "label": "avis_dll.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dll\\avis_dll.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 36,
+        "parent_id": 33,
+        "label": "avis_dll.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dll\\avis_dll.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 37,
+        "parent_id": 33,
+        "label": "avis_dll.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dll\\avis_dll.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 38,
+        "parent_id": 33,
+        "label": "build_avis_dll.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dll\\build_avis_dll.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 39,
+        "parent_id": 33,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dll\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 40,
+        "parent_id": 39,
+        "label": "avis_dll.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dll\\redist\\avis_dll.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 41,
+        "parent_id": 1,
+        "label": "dos",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dos",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 42,
+        "parent_id": 41,
+        "label": "avis_dos.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dos\\avis_dos.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 43,
+        "parent_id": 41,
+        "label": "avis_dos.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dos\\avis_dos.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 44,
+        "parent_id": 41,
+        "label": "avis_dos.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dos\\avis_dos.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 45,
+        "parent_id": 41,
+        "label": "avis_dos.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dos\\avis_dos.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 46,
+        "parent_id": 41,
+        "label": "build_avis_dos.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dos\\build_avis_dos.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 47,
+        "parent_id": 41,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dos\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 48,
+        "parent_id": 47,
+        "label": "avis_dos.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\dos\\redist\\avis_dos.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 49,
+        "parent_id": 1,
+        "label": "fio",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\fio",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 50,
+        "parent_id": 49,
+        "label": "avis_fio.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\fio\\avis_fio.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 51,
+        "parent_id": 49,
+        "label": "avis_fio.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\fio\\avis_fio.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 52,
+        "parent_id": 49,
+        "label": "avis_fio.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\fio\\avis_fio.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 53,
+        "parent_id": 49,
+        "label": "avis_fio.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\fio\\avis_fio.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 54,
+        "parent_id": 49,
+        "label": "build_avis_fio.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\fio\\build_avis_fio.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 55,
+        "parent_id": 49,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\fio\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 56,
+        "parent_id": 55,
+        "label": "avis_fio.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\fio\\redist\\avis_fio.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 57,
+        "parent_id": 1,
+        "label": "ini",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ini",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 58,
+        "parent_id": 57,
+        "label": "avis_ini.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ini\\avis_ini.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 59,
+        "parent_id": 57,
+        "label": "avis_ini.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ini\\avis_ini.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 60,
+        "parent_id": 57,
+        "label": "avis_ini.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ini\\avis_ini.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 61,
+        "parent_id": 57,
+        "label": "avis_ini.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ini\\avis_ini.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 62,
+        "parent_id": 57,
+        "label": "build_avis_ini.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ini\\build_avis_ini.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 63,
+        "parent_id": 57,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ini\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 64,
+        "parent_id": 63,
+        "label": "avis_ini.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ini\\redist\\avis_ini.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 65,
+        "parent_id": 1,
+        "label": "json",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\json",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 66,
+        "parent_id": 65,
+        "label": "avis_json.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\json\\avis_json.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 67,
+        "parent_id": 65,
+        "label": "avis_json.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\json\\avis_json.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 68,
+        "parent_id": 65,
+        "label": "avis_json.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\json\\avis_json.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 69,
+        "parent_id": 65,
+        "label": "avis_json.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\json\\avis_json.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 70,
+        "parent_id": 65,
+        "label": "build_avis_json.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\json\\build_avis_json.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 71,
+        "parent_id": 65,
+        "label": "cJSON.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\json\\cJSON.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 72,
+        "parent_id": 65,
+        "label": "cJSON.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\json\\cJSON.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 73,
+        "parent_id": 65,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\json\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 74,
+        "parent_id": 73,
+        "label": "avis_json.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\json\\redist\\avis_json.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 75,
+        "parent_id": 1,
+        "label": "lex",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 76,
+        "parent_id": 75,
+        "label": "avis_rich.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\avis_rich.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 77,
+        "parent_id": 75,
+        "label": "avis_rich.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\avis_rich.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 78,
+        "parent_id": 75,
+        "label": "avis_rich.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\avis_rich.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 79,
+        "parent_id": 75,
+        "label": "avis_rich.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\avis_rich.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 80,
+        "parent_id": 75,
+        "label": "build_avis_rich.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\build_avis_rich.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 81,
+        "parent_id": 75,
+        "label": "build_lex.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\build_lex.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 82,
+        "parent_id": 75,
+        "label": "lexilla",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 83,
+        "parent_id": 82,
+        "label": ".gitattributes",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\.gitattributes",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 84,
+        "parent_id": 82,
+        "label": ".github",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\.github",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 85,
+        "parent_id": 82,
+        "label": ".gitignore",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\.gitignore",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 86,
+        "parent_id": 82,
+        "label": ".travis.yml",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\.travis.yml",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 87,
+        "parent_id": 82,
+        "label": "CONTRIBUTING",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\CONTRIBUTING",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 88,
+        "parent_id": 82,
+        "label": "License.txt",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\License.txt",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 89,
+        "parent_id": 82,
+        "label": "README",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\README",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 90,
+        "parent_id": 82,
+        "label": "access",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\access",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 91,
+        "parent_id": 82,
+        "label": "bin",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\bin",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 92,
+        "parent_id": 82,
+        "label": "cppcheck.suppress",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\cppcheck.suppress",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 93,
+        "parent_id": 82,
+        "label": "delbin.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\delbin.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 94,
+        "parent_id": 82,
+        "label": "doc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\doc",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 95,
+        "parent_id": 82,
+        "label": "examples",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\examples",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 96,
+        "parent_id": 82,
+        "label": "include",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\include",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 97,
+        "parent_id": 82,
+        "label": "lexers",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\lexers",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 98,
+        "parent_id": 82,
+        "label": "lexlib",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\lexlib",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 99,
+        "parent_id": 82,
+        "label": "scripts",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\scripts",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 100,
+        "parent_id": 82,
+        "label": "src",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\src",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 101,
+        "parent_id": 82,
+        "label": "test",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\test",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 102,
+        "parent_id": 82,
+        "label": "tgzsrc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\tgzsrc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 103,
+        "parent_id": 82,
+        "label": "version.txt",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\version.txt",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 104,
+        "parent_id": 82,
+        "label": "zipsrc.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\lexilla\\zipsrc.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 105,
+        "parent_id": 75,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 106,
+        "parent_id": 105,
+        "label": "Scintilla.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\redist\\Scintilla.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 107,
+        "parent_id": 105,
+        "label": "avis_rich.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\redist\\avis_rich.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 108,
+        "parent_id": 105,
+        "label": "avis_rich.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\redist\\avis_rich.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 109,
+        "parent_id": 105,
+        "label": "lexilla.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\redist\\lexilla.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 110,
+        "parent_id": 75,
+        "label": "scintilla",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 111,
+        "parent_id": 110,
+        "label": "CONTRIBUTING",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\CONTRIBUTING",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 112,
+        "parent_id": 110,
+        "label": "License.txt",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\License.txt",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 113,
+        "parent_id": 110,
+        "label": "README",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\README",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 114,
+        "parent_id": 110,
+        "label": "bin",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\bin",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 115,
+        "parent_id": 110,
+        "label": "call",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\call",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 116,
+        "parent_id": 110,
+        "label": "cocoa",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\cocoa",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 117,
+        "parent_id": 110,
+        "label": "cppcheck.suppress",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\cppcheck.suppress",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 118,
+        "parent_id": 110,
+        "label": "delbin.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\delbin.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 119,
+        "parent_id": 110,
+        "label": "doc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\doc",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 120,
+        "parent_id": 110,
+        "label": "gtk",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\gtk",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 121,
+        "parent_id": 110,
+        "label": "include",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\include",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 122,
+        "parent_id": 110,
+        "label": "qt",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\qt",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 123,
+        "parent_id": 110,
+        "label": "scripts",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\scripts",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 124,
+        "parent_id": 110,
+        "label": "src",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\src",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 125,
+        "parent_id": 110,
+        "label": "test",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\test",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 126,
+        "parent_id": 110,
+        "label": "tgzsrc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\tgzsrc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 127,
+        "parent_id": 110,
+        "label": "version.txt",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\version.txt",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 128,
+        "parent_id": 110,
+        "label": "win32",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\win32",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 129,
+        "parent_id": 110,
+        "label": "zipsrc.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\lex\\scintilla\\zipsrc.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 130,
+        "parent_id": 1,
+        "label": "msvc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvc",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 131,
+        "parent_id": 130,
+        "label": "avis_msvc.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvc\\avis_msvc.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 132,
+        "parent_id": 130,
+        "label": "avis_msvc.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvc\\avis_msvc.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 133,
+        "parent_id": 130,
+        "label": "avis_msvc.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvc\\avis_msvc.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 134,
+        "parent_id": 130,
+        "label": "avis_msvc.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvc\\avis_msvc.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 135,
+        "parent_id": 130,
+        "label": "build_avis_msvc.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvc\\build_avis_msvc.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 136,
+        "parent_id": 130,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvc\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 137,
+        "parent_id": 136,
+        "label": "avis_msvc.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvc\\redist\\avis_msvc.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 138,
+        "parent_id": 136,
+        "label": "avis_msvc.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvc\\redist\\avis_msvc.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 139,
+        "parent_id": 1,
+        "label": "msvcex",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvcex",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 140,
+        "parent_id": 139,
+        "label": "avis_msvcex.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvcex\\avis_msvcex.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 141,
+        "parent_id": 139,
+        "label": "avis_msvcex.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvcex\\avis_msvcex.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 142,
+        "parent_id": 139,
+        "label": "avis_msvcex.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvcex\\avis_msvcex.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 143,
+        "parent_id": 139,
+        "label": "avis_msvcex.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvcex\\avis_msvcex.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 144,
+        "parent_id": 139,
+        "label": "build_avis_msvcex.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\msvcex\\build_avis_msvcex.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 145,
+        "parent_id": 1,
+        "label": "php",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 146,
+        "parent_id": 145,
+        "label": "avis_php.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php\\avis_php.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 147,
+        "parent_id": 145,
+        "label": "avis_php.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php\\avis_php.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 148,
+        "parent_id": 145,
+        "label": "avis_php.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php\\avis_php.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 149,
+        "parent_id": 145,
+        "label": "avis_php_main.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php\\avis_php_main.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 150,
+        "parent_id": 145,
+        "label": "avis_php_sapi.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php\\avis_php_sapi.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 151,
+        "parent_id": 145,
+        "label": "avis_php_stream.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php\\avis_php_stream.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 152,
+        "parent_id": 145,
+        "label": "build_avis_php.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php\\build_avis_php.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 153,
+        "parent_id": 145,
+        "label": "import_php.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php\\import_php.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 154,
+        "parent_id": 145,
+        "label": "php-dev",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php\\php-dev",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 155,
+        "parent_id": 154,
+        "label": "include",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php\\php-dev\\include",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 156,
+        "parent_id": 154,
+        "label": "lib",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php\\php-dev\\lib",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 157,
+        "parent_id": 145,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 158,
+        "parent_id": 157,
+        "label": "avis_php.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\php\\redist\\avis_php.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 159,
+        "parent_id": 1,
+        "label": "root",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\root",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 160,
+        "parent_id": 159,
+        "label": "avis_root.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\root\\avis_root.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 161,
+        "parent_id": 159,
+        "label": "avis_root.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\root\\avis_root.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 162,
+        "parent_id": 159,
+        "label": "avis_root.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\root\\avis_root.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 163,
+        "parent_id": 159,
+        "label": "avis_root.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\root\\avis_root.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 164,
+        "parent_id": 159,
+        "label": "build_avis_root.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\root\\build_avis_root.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 165,
+        "parent_id": 159,
+        "label": "dev_ref",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\root\\dev_ref",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 166,
+        "parent_id": 165,
+        "label": "avis_root.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\root\\dev_ref\\avis_root.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 167,
+        "parent_id": 165,
+        "label": "avis_root.lib",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\root\\dev_ref\\avis_root.lib",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 168,
+        "parent_id": 159,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\root\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 169,
+        "parent_id": 168,
+        "label": "avis_root.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\root\\redist\\avis_root.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 170,
+        "parent_id": 168,
+        "label": "windows_hdr.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\root\\redist\\windows_hdr.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 171,
+        "parent_id": 1,
+        "label": "tab",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tab",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 172,
+        "parent_id": 171,
+        "label": "avis_tab.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tab\\avis_tab.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 173,
+        "parent_id": 171,
+        "label": "avis_tab.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tab\\avis_tab.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 174,
+        "parent_id": 171,
+        "label": "avis_tab.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tab\\avis_tab.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 175,
+        "parent_id": 171,
+        "label": "avis_tab.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tab\\avis_tab.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 176,
+        "parent_id": 171,
+        "label": "build_avis_tab.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tab\\build_avis_tab.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 177,
+        "parent_id": 1,
+        "label": "test",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\test",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 178,
+        "parent_id": 177,
+        "label": "avis_new_mod.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\test\\avis_new_mod.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 179,
+        "parent_id": 177,
+        "label": "math_test.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\test\\math_test.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 180,
+        "parent_id": 177,
+        "label": "math_testc.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\test\\math_testc.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 181,
+        "parent_id": 1,
+        "label": "tracker",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tracker",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 182,
+        "parent_id": 181,
+        "label": "avis_tracker.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tracker\\avis_tracker.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 183,
+        "parent_id": 181,
+        "label": "avis_tracker.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tracker\\avis_tracker.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 184,
+        "parent_id": 181,
+        "label": "avis_tracker.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tracker\\avis_tracker.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 185,
+        "parent_id": 181,
+        "label": "avis_tracker.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tracker\\avis_tracker.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 186,
+        "parent_id": 181,
+        "label": "build_avis_tracker.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tracker\\build_avis_tracker.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 187,
+        "parent_id": 181,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tracker\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 188,
+        "parent_id": 187,
+        "label": "avis_tracker.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tracker\\redist\\avis_tracker.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 189,
+        "parent_id": 1,
+        "label": "tree",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tree",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 190,
+        "parent_id": 189,
+        "label": "avis_tree.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tree\\avis_tree.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 191,
+        "parent_id": 189,
+        "label": "avis_tree.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tree\\avis_tree.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 192,
+        "parent_id": 189,
+        "label": "avis_tree.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tree\\avis_tree.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 193,
+        "parent_id": 189,
+        "label": "avis_tree.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tree\\avis_tree.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 194,
+        "parent_id": 189,
+        "label": "build_avis_tree.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\tree\\build_avis_tree.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 195,
+        "parent_id": 1,
+        "label": "win32",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 196,
+        "parent_id": 195,
+        "label": ".redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\.redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 197,
+        "parent_id": 196,
+        "label": "windows_hdr.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\.redist\\windows_hdr.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 198,
+        "parent_id": 196,
+        "label": "windows_hdr.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\.redist\\windows_hdr.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 199,
+        "parent_id": 196,
+        "label": "windows_meta.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\.redist\\windows_meta.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 200,
+        "parent_id": 195,
+        "label": "avis_hc.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\avis_hc.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 201,
+        "parent_id": 195,
+        "label": "avis_hc.exe",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\avis_hc.exe",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 202,
+        "parent_id": 195,
+        "label": "avis_hc.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\avis_hc.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 203,
+        "parent_id": 195,
+        "label": "avis_hc.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\avis_hc.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 204,
+        "parent_id": 195,
+        "label": "build_avis_hc.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\build_avis_hc.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 205,
+        "parent_id": 195,
+        "label": "favi-con.ico",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\favi-con.ico",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 206,
+        "parent_id": 195,
+        "label": "hc_emit.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\hc_emit.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 207,
+        "parent_id": 195,
+        "label": "hc_expr.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\hc_expr.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 208,
+        "parent_id": 195,
+        "label": "hc_main.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\hc_main.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 209,
+        "parent_id": 195,
+        "label": "hc_parse.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\hc_parse.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 210,
+        "parent_id": 195,
+        "label": "windows_hdr.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\windows_hdr.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 211,
+        "parent_id": 195,
+        "label": "windows_meta.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\win32\\windows_meta.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 212,
+        "parent_id": 1,
+        "label": "ws2",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ws2",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 213,
+        "parent_id": 212,
+        "label": "avis_ws2.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ws2\\avis_ws2.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 214,
+        "parent_id": 212,
+        "label": "avis_ws2.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ws2\\avis_ws2.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 215,
+        "parent_id": 212,
+        "label": "avis_ws2.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ws2\\avis_ws2.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 216,
+        "parent_id": 212,
+        "label": "avis_ws2.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ws2\\avis_ws2.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 217,
+        "parent_id": 212,
+        "label": "build_avis_ws2.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ws2\\build_avis_ws2.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 218,
+        "parent_id": 212,
+        "label": "fix_projects.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ws2\\fix_projects.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 219,
+        "parent_id": 212,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ws2\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 220,
+        "parent_id": 219,
+        "label": "avis_ws2.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\ws2\\redist\\avis_ws2.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 221,
+        "parent_id": 1,
+        "label": "wv2",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 222,
+        "parent_id": 221,
+        "label": "avis_wv2.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\avis_wv2.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 223,
+        "parent_id": 221,
+        "label": "avis_wv2.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\avis_wv2.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 224,
+        "parent_id": 221,
+        "label": "avis_wv2.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\avis_wv2.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 225,
+        "parent_id": 221,
+        "label": "avis_wv2.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\avis_wv2.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 226,
+        "parent_id": 221,
+        "label": "avis_wv2_internal.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\avis_wv2_internal.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 227,
+        "parent_id": 221,
+        "label": "build_avis_wv2.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\build_avis_wv2.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 228,
+        "parent_id": 221,
+        "label": "favi-con.ico",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\favi-con.ico",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 229,
+        "parent_id": 221,
+        "label": "headless.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\headless.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 230,
+        "parent_id": 221,
+        "label": "include",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\include",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 231,
+        "parent_id": 230,
+        "label": "WebView2.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\include\\WebView2.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 232,
+        "parent_id": 230,
+        "label": "WebView2EnvironmentOptions.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\include\\WebView2EnvironmentOptions.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 233,
+        "parent_id": 230,
+        "label": "cvbgod",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\include\\cvbgod",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 234,
+        "parent_id": 230,
+        "label": "darkcom.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\include\\darkcom.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 235,
+        "parent_id": 230,
+        "label": "dc2ws2.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\include\\dc2ws2.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 236,
+        "parent_id": 230,
+        "label": "dc2ws2.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\include\\dc2ws2.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 237,
+        "parent_id": 230,
+        "label": "headless.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\include\\headless.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 238,
+        "parent_id": 230,
+        "label": "headless_ps.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\include\\headless_ps.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 239,
+        "parent_id": 230,
+        "label": "main_funct.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\include\\main_funct.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 240,
+        "parent_id": 230,
+        "label": "main_generation.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\include\\main_generation.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 241,
+        "parent_id": 230,
+        "label": "system_loader.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\include\\system_loader.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 242,
+        "parent_id": 221,
+        "label": "port_avis_wv2.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\port_avis_wv2.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 243,
+        "parent_id": 221,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 244,
+        "parent_id": 243,
+        "label": "WebView2Loader.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\redist\\WebView2Loader.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 245,
+        "parent_id": 243,
+        "label": "avis_wv2.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\redist\\avis_wv2.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 246,
+        "parent_id": 221,
+        "label": "wv2-sdk",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\wv2-sdk",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 247,
+        "parent_id": 246,
+        "label": "include",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\wv2-sdk\\include",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 248,
+        "parent_id": 246,
+        "label": "lib",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\wv2-sdk\\lib",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 249,
+        "parent_id": 221,
+        "label": "wv2_com.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\wv2_com.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 250,
+        "parent_id": 221,
+        "label": "wv2_core.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\wv2_core.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 251,
+        "parent_id": 221,
+        "label": "wv2_headless.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\wv2_headless.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 252,
+        "parent_id": 221,
+        "label": "wv2_lifecycle.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\wv2_lifecycle.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 253,
+        "parent_id": 221,
+        "label": "wv2_nav.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\wv2\\wv2_nav.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 254,
+        "parent_id": 1,
+        "label": "xml",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\xml",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 255,
+        "parent_id": 254,
+        "label": "avis_xml.c",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\xml\\avis_xml.c",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 256,
+        "parent_id": 254,
+        "label": "avis_xml.def",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\xml\\avis_xml.def",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 257,
+        "parent_id": 254,
+        "label": "avis_xml.h",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\xml\\avis_xml.h",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 258,
+        "parent_id": 254,
+        "label": "avis_xml.rc",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\xml\\avis_xml.rc",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 259,
+        "parent_id": 254,
+        "label": "build_avis_xml.bat",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\xml\\build_avis_xml.bat",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 260,
+        "parent_id": 254,
+        "label": "redist",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\xml\\redist",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 261,
+        "parent_id": 260,
+        "label": "avis_xml.dll",
+        "path": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\projects\\xml\\redist\\avis_xml.dll",
+        "is_dir": 0,
+        "expanded": 0
+    },
+    {
+        "id": 262,
+        "parent_id": 0,
+        "label": "C:\\",
+        "path": "C:",
+        "is_dir": 1,
+        "expanded": 0
+    },
+    {
+        "id": 263,
+        "parent_id": 0,
+        "label": "E:\\",
+        "path": "E:",
+        "is_dir": 1,
+        "expanded": 0
+    }
+]

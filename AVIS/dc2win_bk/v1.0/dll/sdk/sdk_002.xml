@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AvisDllReference module="2" totalModules="12">
+  <Library>
+    <Name>avis_tracker.dll</Name>
+    <DefFile>ext\avis_tracker.def</DefFile>
+    <HeaderFile>projects\tracker\avis_tracker.h</HeaderFile>
+    <Role>64-bit sparse-matrix handle, memory block, and runtime object tracker shared across all AVIS extension DLLs and scripts.</Role>
+    <Dependencies>
+      <Dependency>ext\windows_hdr.dll</Dependency>
+    </Dependencies>
+    <Namespaces>
+      <Namespace name="FG_NS_USER" value="0">General user-defined handles, window slots, and script state blocks.</Namespace>
+      <Namespace name="FG_NS_KERNEL" value="1">OS file handles (avis_fio), sockets (avis_ws2), and worker threads.</Namespace>
+      <Namespace name="FG_NS_GDI" value="2">GDI/DirectX device contexts, brushes, fonts, and bitmaps.</Namespace>
+      <Namespace name="FG_NS_REG" value="3">Active registry keys (avis_dos) and WinHTTP session handles.</Namespace>
+      <Namespace name="FG_NS_MODULE" value="4">Loaded HMODULE instances (avis_dll, avis_console).</Namespace>
+      <Namespace name="FG_NS_ID64" value="5">64-bit pointer/instance keys (avis_csv, avis_wv2, avis_ws2 transfer states).</Namespace>
+    </Namespaces>
+  </Library>
+
+  <Exports>
+    <Function name="_FG_Set" callingConvention="__stdcall">
+      <Signature>void _FG_Set(FG_Handle handle, void* src, size_t size)</Signature>
+      <Description>Stores or updates a binary data block under a 64-bit handle in the default user namespace (FG_NS_USER).</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">Unique 64-bit handle or slot key.</Param>
+        <Param name="src" type="void*" direction="in">Pointer to source bytes to copy into tracker memory.</Param>
+        <Param name="size" type="size_t" direction="in">Number of bytes to store.</Param>
+      </Parameters>
+      <Returns type="void">None.</Returns>
+    </Function>
+
+    <Function name="_FG_Get" callingConvention="__stdcall">
+      <Signature>void* _FG_Get(FG_Handle handle)</Signature>
+      <Description>Retrieves a direct pointer to the tracked memory block stored under handle in FG_NS_USER.</Description>
+      <Parameters>
+        <Param name="handle" type="uint64_t" direction="in">64-bit handle or slot key to look up.</Param>
+      </Parameters>
+      <Returns type="void*">Pointer to stored data, or NULL (0) if not found.</Returns>
+    </Function>
+
+    <Function name="_FG_SetEx" callingConvention="__stdcall">
+      <Signature>void _FG_SetEx(FG_NAMESPACE ns, uint64_t id, void* src, size_t size)</Signature>
+      <Description>Stores or updates a binary data block inside a specific tracker namespace (FG_NS_USER through FG_NS_ID64).</Description>
+      <Parameters>
+        <Param name="ns" type="FG_NAMESPACE (int)" direction="in">Target namespace ID (0..5).</Param>
+        <Param name="id" type="uint64_t" direction="in">Unique 64-bit identifier within that namespace.</Param>
+        <Param name="src" type="void*" direction="in">Pointer to source bytes to store.</Param>
+        <Param name="size" type="size_t" direction="in">Size of the payload in bytes.</Param>
+      </Parameters>
+      <Returns type="void">None.</Returns>
+    </Function>
+
+    <Function name="_FG_GetEx" callingConvention="__stdcall">
+      <Signature>void* _FG_GetEx(FG_NAMESPACE ns, uint64_t id)</Signature>
+      <Description>Retrieves a direct pointer to the tracked payload stored under (ns, id).</Description>
+      <Parameters>
+        <Param name="ns" type="FG_NAMESPACE (int)" direction="in">Target namespace ID (0..5).</Param>
+        <Param name="id" type="uint64_t" direction="in">64-bit identifier to retrieve.</Param>
+      </Parameters>
+      <Returns type="void*">Pointer to stored payload, or NULL (0) if not present.</Returns>
+    </Function>
+
+    <Function name="_FG_DelEx" callingConvention="__stdcall">
+      <Signature>int _FG_DelEx(FG_NAMESPACE ns, uint64_t id)</Signature>
+      <Description>Frees and removes a tracked entry from the specified namespace.</Description>
+      <Parameters>
+        <Param name="ns" type="FG_NAMESPACE (int)" direction="in">Target namespace ID (0..5).</Param>
+        <Param name="id" type="uint64_t" direction="in">64-bit identifier to delete.</Param>
+      </Parameters>
+      <Returns type="int">1 if the entry was found and removed; 0 otherwise.</Returns>
+    </Function>
+
+    <Function name="MW_CreateTabView" callingConvention="__stdcall">
+      <Signature>uint64_t MW_CreateTabView(int tabCount)</Signature>
+      <Description>Allocates and tracks a multi-tab UI state structure with tabCount slots.</Description>
+      <Parameters>
+        <Param name="tabCount" type="int" direction="in">Number of tabs to initialize.</Param>
+      </Parameters>
+      <Returns type="uint64_t">64-bit tracker handle representing the TabView state.</Returns>
+    </Function>
+
+    <Function name="MW_SetActiveTab" callingConvention="__stdcall">
+      <Signature>int MW_SetActiveTab(uint64_t hTabView, int tabIndex)</Signature>
+      <Description>Sets the active tab index on a tracked TabView handle.</Description>
+      <Parameters>
+        <Param name="hTabView" type="uint64_t" direction="in">Handle returned by MW_CreateTabView.</Param>
+        <Param name="tabIndex" type="int" direction="in">Zero-based tab index to activate.</Param>
+      </Parameters>
+      <Returns type="int">1 on success; 0 if hTabView or tabIndex is invalid.</Returns>
+    </Function>
+
+    <Function name="MW_GetActiveTab" callingConvention="__stdcall">
+      <Signature>int MW_GetActiveTab(uint64_t hTabView)</Signature>
+      <Description>Returns the currently selected zero-based tab index for a tracked TabView handle.</Description>
+      <Parameters>
+        <Param name="hTabView" type="uint64_t" direction="in">Handle returned by MW_CreateTabView.</Param>
+      </Parameters>
+      <Returns type="int">Active tab index, or -1 if invalid.</Returns>
+    </Function>
+  </Exports>
+
+  <AvisScriptExample>
+    <Description>Complete .avis script storing shared state across DLL boundaries using avis_tracker.dll.</Description>
+    <Code><![CDATA[
+use_header "ext\windows_hdr.dll"
+load_dll "ext\avis_tracker.dll"
+
+// 1. Store a 64-byte state block under user key 0x1001
+stateBuf = alloc(64)
+_FG_Set(0x1001, stateBuf, 64)
+
+// 2. Store a cross-DLL record inside FG_NS_ID64 (namespace 5)
+_FG_SetEx(5, 0x9001, stateBuf, 64)
+ptr = _FG_GetEx(5, 0x9001)
+
+// 3. Manage multi-tab UI state and clean up when done
+hTabs = MW_CreateTabView(4)
+MW_SetActiveTab(hTabs, 2)
+curTab = MW_GetActiveTab(hTabs)
+_FG_DelEx(5, 0x9001)
+    ]]></Code>
+  </AvisScriptExample>
+</AvisDllReference>

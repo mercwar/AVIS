@@ -1,0 +1,32 @@
+use_header "ext\windows_hdr.dll"
+load_dll "kernel32.dll"
+load_dll "user32.dll"
+load_dll "gdi32.dll"
+
+hInst = GetModuleHandleW(0)
+
+WNDCLASSEXW wc
+wc.cbSize = sizeof(WNDCLASSEXW)
+wc.style = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc = AvisWndProc
+wc.hInstance = hInst
+wc.hCursor = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = "AvisStandardControls"
+RegisterClassExW(&wc)
+
+win = CreateWindowExW(0, "AvisStandardControls", "Avis Win32 Application", WS_OVERLAPPEDWINDOW, 150, 150, 500, 320, 0, 0, hInst, 0)
+
+lbl = CreateWindowExW(0, "STATIC", "Enter your name:", WS_CHILD | WS_VISIBLE, 30, 30, 200, 20, win, 101, hInst, 0)
+txt = CreateWindowExW(WS_EX_CLIENTEDGE, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL, 30, 55, 260, 26, win, 102, hInst, 0)
+btn = CreateWindowExW(0, "BUTTON", "Submit", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 305, 55, 100, 26, win, 103, hInst, 0)
+chk = CreateWindowExW(0, "BUTTON", "Enable option", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX, 30, 100, 150, 22, win, 104, hInst, 0)
+
+ShowWindow(win, SW_SHOW)
+UpdateWindow(win)
+
+MSG msg
+while GetMessageW(&msg, 0, 0, 0)
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+end

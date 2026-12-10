@@ -1,0 +1,244 @@
+; ============================================================================
+; test_08_cyber_hud_3d.avis — Centered Pure GDI 3D Wireframe StarMap & HUD
+; ============================================================================
+
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+include "gdi32.dll"
+
+let APP_TITLE    = "AVIS Test #8 — 3D Wireframe StarMap & Cyberpunk HUD"
+let CLASS_NAME   = "AvisCyberHud3D08"
+
+let ID_BTN_SPIN  = 8001
+let ID_BTN_WARP  = 8002
+let ID_BTN_RESET = 8003
+let TIMER_FRAME  = 1
+
+let hInst        = GetModuleHandleW(0)
+let isSpinning   = 1
+let warpMode     = 0
+let angleStep    = 0
+let dirSign      = 1
+let camZoom      = 110
+
+proc RenderCyberViewport(hwnd)
+    struct ps = PAINTSTRUCT
+
+    let hdc = BeginPaint(hwnd, &ps)
+
+    ; Dark Obsidian Viewport Backdrop (20, 62, 620, 420)
+    let hBgPen   = CreatePen(0, 1, 5587968)
+    let hBgBrush = CreateSolidBrush(1315860)
+    let hOldP0   = SelectObject(hdc, hBgPen)
+    let hOldB0   = SelectObject(hdc, hBgBrush)
+    Rectangle(hdc, 20, 62, 620, 420)
+    SelectObject(hdc, hOldP0)
+    SelectObject(hdc, hOldB0)
+    DeleteObject(hBgPen)
+    DeleteObject(hBgBrush)
+
+    ; Neon Cyan Cyber Horizon Grid
+    let hGridPen = CreatePen(0, 1, 5587968)
+    let hOldPen  = SelectObject(hdc, hGridPen)
+
+    let gx = 60
+    while gx < 620
+        MoveToEx(hdc, gx, 62, 0)
+        LineTo(hdc, gx, 420)
+        let gx = gx + 40
+    endwhile
+
+    let gy = 102
+    while gy < 420
+        MoveToEx(hdc, 20, gy, 0)
+        LineTo(hdc, 620, gy)
+        let gy = gy + 40
+    endwhile
+
+    SelectObject(hdc, hOldPen)
+    DeleteObject(hGridPen)
+
+    ; Viewport Center (320, 240)
+    let cx      = 320
+    let cy      = 240
+    let negZoom = -110
+    if warpMode == 35
+        let negZoom = -135
+    endif
+
+    let topX    = cx
+    let topY    = cy + negZoom
+    let botX    = cx
+    let botY    = cy + camZoom
+
+    let leftX   = cx + negZoom
+    let leftY   = cy + angleStep
+    let rightX  = cx + camZoom
+    let rightY  = cy + angleStep
+
+    let frontX  = cx + angleStep
+    let frontY  = cy + 42
+    let backX   = cx + angleStep
+    let backY   = cy + -42
+
+    ; Draw 3D Wireframe Octahedron in Neon Cyan
+    let hNeonPen = CreatePen(0, 2, 16776960)
+    let hPrevPen = SelectObject(hdc, hNeonPen)
+
+    MoveToEx(hdc, topX, topY, 0)
+    LineTo(hdc, leftX, leftY)
+    MoveToEx(hdc, topX, topY, 0)
+    LineTo(hdc, rightX, rightY)
+    MoveToEx(hdc, topX, topY, 0)
+    LineTo(hdc, frontX, frontY)
+    MoveToEx(hdc, topX, topY, 0)
+    LineTo(hdc, backX, backY)
+
+    MoveToEx(hdc, botX, botY, 0)
+    LineTo(hdc, leftX, leftY)
+    MoveToEx(hdc, botX, botY, 0)
+    LineTo(hdc, rightX, rightY)
+    MoveToEx(hdc, botX, botY, 0)
+    LineTo(hdc, frontX, frontY)
+    MoveToEx(hdc, botX, botY, 0)
+    LineTo(hdc, backX, backY)
+
+    MoveToEx(hdc, leftX, leftY, 0)
+    LineTo(hdc, frontX, frontY)
+    LineTo(hdc, rightX, rightY)
+    LineTo(hdc, backX, backY)
+    LineTo(hdc, leftX, leftY)
+
+    SelectObject(hdc, hPrevPen)
+    DeleteObject(hNeonPen)
+
+    ; Centered Neon Magenta Core Node
+    let hCorePen   = CreatePen(0, 2, 16711935)
+    let hCoreBrush = CreateSolidBrush(8388736)
+    let hOldP2     = SelectObject(hdc, hCorePen)
+    let hOldB2     = SelectObject(hdc, hCoreBrush)
+
+    Ellipse(hdc, 306, 226, 334, 254)
+
+    SelectObject(hdc, hOldP2)
+    SelectObject(hdc, hOldB2)
+    DeleteObject(hCorePen)
+    DeleteObject(hCoreBrush)
+
+    ; HUD Telemetry Text
+    SetBkMode(hdc, TRANSPARENT)
+    SetTextColor(hdc, 16776960)
+
+    if warpMode == 0
+        TextOutW(hdc, 32, 72, "HUD // ORBIT MODE: STANDARD  |  ENGINE: PURE GDI32", 50)
+    endif
+    if warpMode == 35
+        TextOutW(hdc, 32, 72, "HUD // ORBIT MODE: WARP OVERDRIVE  |  ENGINE: PURE GDI32", 56)
+    endif
+
+    EndPaint(hwnd, &ps)
+endproc
+
+wndproc CyberHudWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let btnStyle = WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON
+
+        CreateWindowExW(0, "BUTTON", "Toggle Orbit", btnStyle, 20, 16, 190, 34, hwnd, ID_BTN_SPIN, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Warp Overdrive", btnStyle, 225, 16, 190, 34, hwnd, ID_BTN_WARP, hInst, 0)
+        CreateWindowExW(0, "BUTTON", "Reset 3D Cam", btnStyle, 430, 16, 190, 34, hwnd, ID_BTN_RESET, hInst, 0)
+
+        SetTimer(hwnd, TIMER_FRAME, 33, 0)
+        return 0
+    endif
+
+    if uMsg == WM_TIMER
+        if isSpinning == 1
+            if dirSign == 1
+                let angleStep = angleStep + 4
+                if angleStep == 60
+                    let dirSign = 0
+                endif
+            endif
+            if dirSign == 0
+                let angleStep = angleStep + -4
+                if angleStep == -60
+                    let dirSign = 1
+                endif
+            endif
+            InvalidateRect(hwnd, 0, 0)
+        endif
+        return 0
+    endif
+
+    if uMsg == WM_PAINT
+        RenderCyberViewport(hwnd)
+        return 0
+    endif
+
+    if uMsg == WM_COMMAND
+        if wParam == ID_BTN_SPIN
+            if isSpinning == 1
+                let isSpinning = 0
+                return 0
+            endif
+            let isSpinning = 1
+            return 0
+        endif
+
+        if wParam == ID_BTN_WARP
+            if warpMode == 0
+                let warpMode = 35
+                let camZoom  = 135
+                InvalidateRect(hwnd, 0, 0)
+                return 0
+            endif
+            let warpMode = 0
+            let camZoom  = 110
+            InvalidateRect(hwnd, 0, 0)
+            return 0
+        endif
+
+        if wParam == ID_BTN_RESET
+            let angleStep  = 0
+            let dirSign    = 1
+            let warpMode   = 0
+            let camZoom    = 110
+            let isSpinning = 1
+            InvalidateRect(hwnd, 0, 0)
+            return 0
+        endif
+    endif
+
+    if uMsg == WM_DESTROY
+        KillTimer(hwnd, TIMER_FRAME)
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = CyberHudWndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = CLASS_NAME
+
+RegisterClassExW(&wc)
+
+let winStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE
+let hMain    = CreateWindowExW(0, CLASS_NAME, APP_TITLE, winStyle, CW_USEDEFAULT, CW_USEDEFAULT, 655, 475, 0, 0, hInst, 0)
+
+ShowWindow(hMain, SW_SHOW)
+UpdateWindow(hMain)
+
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

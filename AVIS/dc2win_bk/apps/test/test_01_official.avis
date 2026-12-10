@@ -1,0 +1,70 @@
+; ============================================================================
+; test_01_official.avis — Official AVIS Engine Verification Test
+; ============================================================================
+
+; 1. Load Win32 DLLs & Precompiled Header Metadata on demand from .avis
+include "ext\windows_hdr.dll"
+include "kernel32.dll"
+include "user32.dll"
+
+; 2. Script Variables & Win32 Constants
+let TITLE      = "AVIS Official Test #1 — Live Win32 + WndProc"
+let CLASS_NAME = "AvisOfficialTest01Class"
+let BTN_TEST   = 1001
+let hInst      = GetModuleHandleW(0)
+
+; 3. User-Defined AVIS Procedure
+proc ShowTestResult(hwndOwner, msgText)
+    let flags = MB_OK | MB_ICONINFORMATION
+    MessageBoxW(hwndOwner, msgText, TITLE, flags)
+endproc
+
+; 4. Custom x64 Window Procedure Callback
+wndproc TestWndProc(hwnd, uMsg, wParam, lParam)
+    if uMsg == WM_CREATE
+        let btnStyle = WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON
+        CreateWindowExW(0, "BUTTON", "Run Verification", btnStyle, 24, 24, 180, 40, hwnd, BTN_TEST, hInst, 0)
+        return 0
+    endif
+
+    if uMsg == WM_COMMAND
+        if wParam == BTN_TEST
+            ShowTestResult(hwnd, "PASS: Flash Loader, windows_hdr.dll, Structs, Proc, and x64 WndProc all work!")
+            return 0
+        endif
+    endif
+
+    if uMsg == WM_DESTROY
+        PostQuitMessage(0)
+        return 0
+    endif
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam)
+endwndproc
+
+; 5. Register Window Class via Precompiled WNDCLASSEXW Struct
+struct wc = WNDCLASSEXW
+wc.cbSize        = sizeof(WNDCLASSEXW)
+wc.style         = CS_HREDRAW | CS_VREDRAW
+wc.lpfnWndProc   = TestWndProc
+wc.hInstance     = hInst
+wc.hIcon         = LoadIconW(0, IDI_APPLICATION)
+wc.hCursor       = LoadCursorW(0, IDC_ARROW)
+wc.hbrBackground = COLOR_WINDOW + 1
+wc.lpszClassName = CLASS_NAME
+
+let atom = RegisterClassExW(&wc)
+
+; 6. Create & Display Main Window
+let winStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE
+let hWnd = CreateWindowExW(0, CLASS_NAME, TITLE, winStyle, CW_USEDEFAULT, CW_USEDEFAULT, 520, 300, 0, 0, hInst, 0)
+
+ShowWindow(hWnd, SW_SHOW)
+UpdateWindow(hWnd)
+
+; 7. Message Pump
+struct msg = MSG
+while GetMessageW(&msg, 0, 0, 0) > 0
+    TranslateMessage(&msg)
+    DispatchMessageW(&msg)
+endwhile

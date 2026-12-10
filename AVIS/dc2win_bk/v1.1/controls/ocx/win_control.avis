@@ -1,0 +1,113 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\ocx\win_control.avis
+return new class {
+    public int $hwnd = 0;
+    public int $id   = 0;
+    public string $className = '';
+    public array $spec = [];
+    private array $listeners = [];
+
+    public function on(string $event, callable $fn): void {
+        $this->listeners[strtolower(trim($event))][] = $fn;
+    }
+
+    public function emit(string $event, array $ev = []): void {
+        $ev['event'] = strtolower(trim($event));
+        $ev['id']    = $this->id;
+        $ev['class'] = $this->className;
+        foreach ($this->listeners[$ev['event']] ?? [] as $fn) {
+            $fn($this, $ev);
+        }
+        foreach ($this->listeners['*'] ?? [] as $fn) {
+            $fn($this, $ev);
+        }
+    }
+
+    public function create($u32, $k32, callable $toWide, int $parentHwnd, int $hInst, int $hFont, array $spec): int {
+        $this->spec      = $spec;
+        $this->id        = (int)($spec['id'] ?? 1000);
+        $this->className = (string)($spec['class'] ?? 'BUTTON');
+
+        $exStyle = (int)($spec['ex_style'] ?? 0);
+        $style   = (int)($spec['style'] ?? 0x50010000);
+        $text    = (string)($spec['text'] ?? ($spec['caption'] ?? ''));
+
+        $this->hwnd = (int)$u32->CreateWindowExW(
+            $exStyle,
+            $toWide($this->className),
+            $toWide($text),
+            $style,
+            (int)($spec['x'] ?? 0),
+            (int)($spec['y'] ?? 0),
+            (int)($spec['w'] ?? 120),
+            (int)($spec['h'] ?? 28),
+            $parentHwnd,
+            $this->id,
+            $hInst,
+            null
+        );
+
+        if ($this->hwnd !== 0) {
+            if ($hFont !== 0) {
+                $u32->SendMessageW($this->hwnd, 0x0030, $hFont, 1);
+            }
+            foreach ($spec['messages'] ?? [] as $m) {
+                $msgId  = (int)($m['msg'] ?? 0);
+                $wParam = (int)($m['wparam'] ?? 0);
+                $lParam = isset($m['text'])
+                    ? (int)$u32->cast('intptr_t', $toWide((string)$m['text']))
+                    : (int)($m['lparam'] ?? 0);
+                if ($msgId !== 0) {
+                    $u32->SendMessageW($this->hwnd, $msgId, $wParam, $lParam);
+                }
+            }
+        }
+        return $this->hwnd;
+    }
+
+    public function handleEvent(int $eventCode, int $lParam = 0): void {
+        $evMap  = $this->spec['events'] ?? [];
+        $action = (string)($evMap[(string)$eventCode] ?? ($this->spec['action'] ?? ''));
+        $this->emit((string)$eventCode, [
+            'code'   => $eventCode,
+            'lparam' => $lParam,
+            'action' => $action,
+        ]);
+    }
+
+    public function send($u32, int $msg, int $wParam = 0, int $lParam = 0): int {
+        return $this->hwnd !== 0 ? (int)$u32->SendMessageW($this->hwnd, $msg, $wParam, $lParam) : 0;
+    }
+
+    public function setValue($u32, callable $toWide, string $val): void {
+        if ($this->hwnd !== 0) {
+            $u32->SetWindowTextW($this->hwnd, $toWide($val));
+        }
+    }
+
+    public function getValue($u32): string {
+        if ($this->hwnd === 0) return '';
+        $len = (int)$u32->GetWindowTextLengthW($this->hwnd);
+        if ($len <= 0) return '';
+        $buf = $u32->new("uint16_t[" . ($len + 2) . "]");
+        $u32->GetWindowTextW($this->hwnd, $buf, $len + 1);
+        $out = '';
+        for ($i = 0; $i < $len; $i++) {
+            $out .= mb_chr($buf[$i], 'UTF-8');
+        }
+        return $out;
+    }
+
+    public function resize($u32, int $x, int $y, int $w, int $h): void {
+        if ($this->hwnd !== 0) {
+            $u32->SetWindowPos($this->hwnd, 0, $x, $y, $w, $h, 0x0004);
+        }
+    }
+
+    public function destroy($u32): void {
+        if ($this->hwnd !== 0) {
+            $u32->DestroyWindow($this->hwnd);
+            $this->hwnd = 0;
+        }
+    }
+};

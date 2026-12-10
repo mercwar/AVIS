@@ -1,0 +1,228 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\ocx\wv2.avis
+return new class {
+    public int $hwnd = 0;
+    public int $wv2HostHwnd = 0;
+    public int $id = 0;
+    public array $spec = [];
+    public string $currentUrl = 'about:blank';
+
+    private $bridge    = null;
+    private $u32Ref    = null;
+    private $k32Ref    = null;
+    private $toWideFn  = null;
+    private array $listeners = [];
+
+    private function boot(string $v11Root): void {
+        if (!isset($GLOBALS['__avis_wv2_bridge'])) {
+            require_once $v11Root . '\\controls\\ocx\\wv2_bridge.avis';
+            $GLOBALS['__avis_wv2_bridge'] = new \AvisOcxWv2Bridge();
+            $GLOBALS['__avis_wv2_bridge']->init($v11Root, $v11Root . '\\controls\\ocx\\wv2_ocx.log');
+        }
+        $this->bridge = $GLOBALS['__avis_wv2_bridge'];
+    }
+
+    private function toInt($val): int {
+        if (is_int($val)) return $val;
+        if ($val instanceof FFI\CData) return (int)$val->cdata;
+        return (int)$val;
+    }
+
+    private function emit(string $eventName, array $payload = []): array {
+        $key    = strtolower(trim($eventName));
+        $action = (string)($this->spec['events'][$key] ?? ($this->spec['action'] ?? ''));
+        $args   = array_merge([
+            'event'  => $key,
+            'type'   => 'webview',
+            'id'     => $this->id,
+            'hwnd'   => $this->hwnd,
+            'action' => $action,
+            'value'  => $this->currentUrl,
+            'url'    => $this->currentUrl,
+        ], $payload);
+
+        foreach ($this->listeners[$key] ?? [] as $fn) $fn($this, $args);
+        foreach ($this->listeners['*'] ?? [] as $fn) $fn($this, $args);
+        return $args;
+    }
+
+    public function mountFromJson($u32, $k32, callable $toWide, int $parentHwnd, array $spec): int {
+        $v11Root = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1';
+        $this->boot($v11Root);
+
+        $this->u32Ref   = $u32;
+        $this->k32Ref   = $k32;
+        $this->toWideFn = $toWide;
+        $this->spec     = $spec;
+        $this->id       = (int)($spec['id'] ?? 6001);
+
+        $x = (int)($spec['x'] ?? 0);
+        $y = (int)($spec['y'] ?? 0);
+        $w = max(16, (int)($spec['w'] ?? 640));
+        $h = max(16, (int)($spec['h'] ?? 400));
+
+        $style = 0x42000000;
+        if (($spec['visible'] ?? true) !== false) $style |= 0x10000000;
+        if (($spec['enabled'] ?? true) === false) $style |= 0x08000000;
+
+        $created = $u32->CreateWindowExW(
+            0x00000004,
+            $toWide("STATIC"),
+            $toWide(""),
+            $style,
+            $x,
+            $y,
+            $w,
+            $h,
+            $parentHwnd,
+            $this->id,
+            $k32->GetModuleHandleW(null),
+            null
+        );
+
+        $this->hwnd = $this->toInt($created);
+        if ($this->hwnd === 0) return 0;
+
+        $profile = (string)($spec['user_data_dir'] ?? 'cache\\wv2_profile');
+        $this->wv2HostHwnd = $this->bridge->attach($this->hwnd, $w, $h, $profile);
+        if ($this->wv2HostHwnd === 0) return 0;
+
+        $this->emit('on_ready');
+
+        if (!empty($spec['html'])) {
+            $this->navigateHtml((string)$spec['html'], 0);
+        } else {
+            $initialTarget = (string)($spec['url'] ?? ($spec['target'] ?? 'about:blank'));
+            if ($initialTarget !== '' && $initialTarget !== 'about:blank') {
+                $this->navigate($initialTarget, 0);
+            }
+        }
+
+        return $this->hwnd;
+    }
+
+    public function mount($u32, $k32, callable $toWide, int $parentHwnd, int $x, int $y, int $w, int $h, int $id, string $target = 'about:blank'): int {
+        return $this->mountFromJson($u32, $k32, $toWide, $parentHwnd, [
+            'id'  => $id,
+            'x'   => $x,
+            'y'   => $y,
+            'w'   => $w,
+            'h'   => $h,
+            'url' => $target,
+        ]);
+    }
+
+    public function applyJson(array $patch): void {
+        $this->spec = array_merge($this->spec, $patch);
+        if ($this->hwnd === 0 || $this->u32Ref === null) return;
+
+        if (isset($patch['url']) || isset($patch['target'])) {
+            $this->navigate((string)($patch['url'] ?? $patch['target']), 0);
+        }
+        if (isset($patch['html'])) {
+            $this->navigateHtml((string)$patch['html'], 0);
+        }
+        if (isset($patch['script'])) {
+            $this->execScript((string)$patch['script'], 500);
+        }
+        if (array_key_exists('visible', $patch)) {
+            $this->u32Ref->ShowWindow($this->hwnd, $patch['visible'] ? 5 : 0);
+        }
+    }
+
+    public function navigate(string $target, int $timeoutMs = 0): string {
+        if ($this->bridge === null) return 'about:blank';
+        $this->currentUrl = $this->bridge->normalizeUrl($target);
+        $this->emit('on_navigate', ['url' => $this->currentUrl, 'value' => $this->currentUrl]);
+        $this->bridge->navigate($this->currentUrl, $timeoutMs);
+        return $this->currentUrl;
+    }
+
+    public function navigateHtml(string $html, int $timeoutMs = 0): void {
+        if ($this->bridge !== null) {
+            $this->currentUrl = 'about:srcdoc';
+            $this->bridge->navigateHtml($html, $timeoutMs);
+            $this->emit('on_navigate', ['url' => $this->currentUrl, 'value' => $this->currentUrl]);
+        }
+    }
+
+    public function execScript(string $js, int $timeoutMs = 500): void {
+        if ($this->bridge !== null) {
+            $this->bridge->execScript($js, $timeoutMs);
+            $this->emit('on_script', ['script' => $js]);
+        }
+    }
+
+    public function invoke(string $method, array $args = []) {
+        $m = strtolower(trim($method));
+        if ($m === 'navigate' || $m === 'set_value' || $m === 'setvalue') {
+            $url = trim((string)($args['url'] ?? ($args['value'] ?? ($args[0] ?? ''))));
+            return ($url !== '') ? $this->navigate($url, 0) : $this->currentUrl;
+        }
+        if ($m === 'navigate_html' || $m === 'navigatehtml') {
+            $this->navigateHtml((string)($args['html'] ?? ($args[0] ?? '')), 0);
+            return true;
+        }
+        if ($m === 'exec_script' || $m === 'execscript' || $m === 'script') {
+            $this->execScript((string)($args['script'] ?? ($args['js'] ?? ($args[0] ?? ''))), 500);
+            return true;
+        }
+        if ($m === 'go_back' || $m === 'goback' || $m === 'back') {
+            $this->goBack();
+            return true;
+        }
+        if ($m === 'go_forward' || $m === 'goforward' || $m === 'forward') {
+            $this->goForward();
+            return true;
+        }
+        if ($m === 'reload' || $m === 'refresh') {
+            $this->reload();
+            return true;
+        }
+        if ($m === 'apply_json' || $m === 'applyjson') {
+            $this->applyJson($args);
+            return true;
+        }
+        if ($m === 'show') { $this->applyJson(['visible' => true]); return true; }
+        if ($m === 'hide') { $this->applyJson(['visible' => false]); return true; }
+        return null;
+    }
+
+    public function goBack(): void    { $this->execScript("history.back();", 500); }
+    public function goForward(): void { $this->execScript("history.forward();", 500); }
+    public function reload(): void    { $this->execScript("location.reload();", 500); }
+    public function getValue(): string { return $this->currentUrl; }
+    public function setValue($url): void { $this->navigate((string)$url, 0); }
+
+    public function on(string $eventName, callable $handler): void {
+        $this->listeners[strtolower(trim($eventName))][] = $handler;
+    }
+
+    public function onCommand($u32, callable $toWide, int $notifyCode): array {
+        return [];
+    }
+
+    public function resize($u32, int $x, int $y, int $w, int $h): void {
+        $nw = max(16, $w);
+        $nh = max(16, $h);
+        if ($this->hwnd !== 0) {
+            $u32->SetWindowPos($this->hwnd, 0, $x, $y, $nw, $nh, 0x0004);
+        }
+        if ($this->bridge !== null) {
+            $this->bridge->resizeSurface($nw, $nh);
+        }
+    }
+
+    public function destroy($u32, $k32): void {
+        if ($this->bridge !== null) {
+            $this->bridge->shutdown();
+            $this->bridge = null;
+        }
+        if ($this->hwnd !== 0) {
+            $u32->DestroyWindow($this->hwnd);
+            $this->hwnd = 0;
+        }
+        $this->wv2HostHwnd = 0;
+        $this->listeners = [];
+    }
+};

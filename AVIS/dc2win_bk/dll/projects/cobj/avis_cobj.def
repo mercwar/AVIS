@@ -1,0 +1,8 @@
+LIBRARY avis_cobj
+EXPORTS
+    AvisCobj_IsReady
+    AvisCobj_ScanFileW
+    AvisCobj_FillListBoxW
+    AvisCobj_FillSymbolTreeW
+    AvisCobj_GetSelectedSymbolLineW
+    AvisCobj_LoadFileToScintillaW

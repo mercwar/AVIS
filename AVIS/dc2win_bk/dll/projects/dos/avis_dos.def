@@ -1,0 +1,14 @@
+LIBRARY avis_dos
+EXPORTS
+    AvisDos_IsReady             @1
+    AvisDos_OpenHeadlessW       @2
+    AvisDos_AttachConsole       @3
+    AvisDos_ExecW               @4
+    AvisDos_RunBatchW           @5
+    AvisDos_RunFileW            @6
+    AvisDos_SetEnvW             @7
+    AvisDos_GetLastExitCode     @8
+    AvisDos_GetLastOutputW      @9
+    AvisDos_GetConsoleHandle    @10
+    AvisDos_Close               @11
+    AvisDos_CloseAll            @12

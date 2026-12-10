@@ -1,0 +1,72 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\tests\test_window_ocx.avis
+$v11Root = dirname(__DIR__, 2);
+$logFile = __DIR__ . '\\test_window_ocx.log';
+@file_put_contents($logFile, "[1] Starting Window OCX test from: " . __DIR__ . "\n");
+
+$winBin = $v11Root . '\\controls\\ocx\\window.bin';
+if (!file_exists($winBin)) {
+    @file_put_contents($logFile, "[ERR] Missing window.bin at: {$winBin}\n", FILE_APPEND);
+    exit(1);
+}
+
+$k32 = FFI::cdef("
+    uintptr_t GetModuleHandleW(const uint16_t* lpModuleName);
+    int       MultiByteToWideChar(uint32_t CodePage, uint32_t dwFlags, const char* lpMultiByteStr, int cbMultiByte, uint16_t* lpWideCharStr, int cchWideChar);
+", "kernel32.dll");
+
+$u32 = FFI::cdef("
+    typedef intptr_t (*WNDPROC)(uintptr_t hwnd, uint32_t msg, uintptr_t wParam, intptr_t lParam);
+    typedef struct { uint32_t cbSize; uint32_t style; WNDPROC lpfnWndProc; int32_t cbClsExtra; int32_t cbWndExtra; uintptr_t hInstance; uintptr_t hIcon; uintptr_t hCursor; uintptr_t hbrBackground; const uint16_t* lpszMenuName; const uint16_t* lpszClassName; uintptr_t hIconSm; } WNDCLASSEXW;
+    typedef struct { uintptr_t hwnd; uint32_t message; uintptr_t wParam; intptr_t lParam; uint32_t time; int32_t pt_x; int32_t pt_y; } MSG;
+    typedef struct { int32_t left; int32_t top; int32_t right; int32_t bottom; } RECT;
+    uint16_t  RegisterClassExW(const WNDCLASSEXW* lpwcx);
+    int       UnregisterClassW(const uint16_t* lpClassName, uintptr_t hInstance);
+    uintptr_t CreateWindowExW(uint32_t dwExStyle, const uint16_t* lpClassName, const uint16_t* lpWindowName, uint32_t dwStyle, int x, int y, int nWidth, int nHeight, uintptr_t hWndParent, uintptr_t hMenu, uintptr_t hInstance, void* lpParam);
+    int       DestroyWindow(uintptr_t hWnd);
+    int       GetClientRect(uintptr_t hWnd, RECT* lpRect);
+    int       ShowWindow(uintptr_t hWnd, int nCmdShow);
+    int       UpdateWindow(uintptr_t hWnd);
+    int       GetMessageW(MSG* lpMsg, uintptr_t hWnd, uint32_t wMsgFilterMin, uint32_t wMsgFilterMax);
+    int       TranslateMessage(const MSG* lpMsg);
+    intptr_t  DispatchMessageW(const MSG* lpMsg);
+    intptr_t  DefWindowProcW(uintptr_t hWnd, uint32_t msg, uintptr_t wParam, intptr_t lParam);
+    void      PostQuitMessage(int nExitCode);
+    int       SetWindowTextW(uintptr_t hWnd, const uint16_t* lpString);
+    int       SetWindowPos(uintptr_t hWnd, uintptr_t hWndInsertAfter, int X, int Y, int cx, int cy, uint32_t uFlags);
+    uintptr_t LoadCursorW(uintptr_t hInstance, uintptr_t lpCursorName);
+", "user32.dll");
+
+$toWide = function (string $utf8) use ($k32): FFI\CData {
+    $len = $k32->MultiByteToWideChar(65001, 0, $utf8, -1, null, 0);
+    if ($len <= 0) $len = 1;
+    $buf = $k32->new("uint16_t[$len]");
+    $k32->MultiByteToWideChar(65001, 0, $utf8, -1, $buf, $len);
+    return $buf;
+};
+
+$win = avis_load_bin($winBin);
+if (!is_object($win)) {
+    @file_put_contents($logFile, "[ERR] avis_load_bin failed for {$winBin}\n", FILE_APPEND);
+    exit(1);
+}
+
+$hwnd = $win->mountFromJsonFile($u32, $k32, $toWide, 0, 'default_win.json');
+@file_put_contents($logFile, "[2] Mounted window hwnd={$hwnd} from json={$win->loadedJsonPath}\n", FILE_APPEND);
+
+$win->on('slider_moved', function ($w, array $args) {
+    $w->setValue(2007, (int)$args['value']);
+});
+
+$win->on('toggle_input', function ($w, array $args) {
+    $w->applyControlJson(2002, ['enabled' => ($args['checked'] ?? 0) === 1]);
+});
+
+$win->on('close_window', function ($w) use ($u32) {
+    if ($w->hwnd !== 0) {
+        $u32->DestroyWindow($w->hwnd);
+    }
+});
+
+$win->runMessageLoop();
+@file_put_contents($logFile, "[3] Test finished cleanly\n", FILE_APPEND);

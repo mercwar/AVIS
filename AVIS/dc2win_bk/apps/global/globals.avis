@@ -1,0 +1,46 @@
+@avis
+    header "ext\windows_hdr.dll"
+    import "kernel32.dll"
+    import "user32.dll"
+    import "gdi32.dll"
+@end
+
+# Common MessageBoxW flags
+MB_ICONERROR = 0x10
+MB_ICONQUESTION = 0x20
+MB_ICONWARNING = 0x30
+MB_YESNO = 0x4
+MB_YESNO_INFO = 0x44
+
+# Common Window & Control Styles (precomputed hex)
+CS_HREDRAW_VREDRAW = 0x3
+WS_CHILD_VISIBLE = 0x50000000
+WS_CHILD_VISIBLE_BORDER = 0x50800000
+WS_CHILD_VISIBLE_EDIT = 0x50800080
+WS_CHILD_VISIBLE_BUTTON = 0x50000000
+WS_CHILD_VISIBLE_DEFPUSHBUTTON = 0x50000001
+
+# Common Window Messages
+WM_CREATE = 0x1
+WM_SIZE = 0x5
+WM_SETTEXT = 0xC
+WM_GETTEXT = 0xD
+WM_KEYDOWN = 0x100
+WM_TIMER = 0x113
+BM_CLICK = 0xF5
+
+# Common CreateFileW Flags
+GENERIC_READ = 0x80000000
+GENERIC_WRITE = 0x40000000
+GENERIC_READ_WRITE = 0xC0000000
+FILE_SHARE_READ = 0x1
+CREATE_ALWAYS = 0x2
+OPEN_EXISTING = 0x3
+OPEN_ALWAYS = 0x4
+FILE_ATTRIBUTE_NORMAL = 0x80
+
+# Standard App Defaults
+appClass = "AvisMainWindowClass"
+appTitle = "AVIS Application"
+winWidth = 800
+winHeight = 600

@@ -1,0 +1,286 @@
+<?php
+// C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\controls\window\cmn_win_window.avis
+return new class {
+    public int $hwnd = 0;
+    public array $controls = [];
+    public array $specs    = [];
+    public array $winSpec  = [];
+
+    private $u32 = null;
+    private $k32 = null;
+    private $cc  = null;
+    private array $listeners = [];
+    private array $pinned    = [];
+
+    private function boot(): void {
+        if (!isset($GLOBALS['__avis_win_k32'])) {
+            $GLOBALS['__avis_win_k32'] = FFI::cdef("
+                uintptr_t GetModuleHandleW(const uint16_t* lpModuleName);
+                uintptr_t LoadLibraryW(const uint16_t* lpLibFileName);
+                void*     GetProcAddress(uintptr_t hModule, const char* lpProcName);
+                int       MultiByteToWideChar(uint32_t CodePage, uint32_t dwFlags, const char* lpMultiByteStr, int cbMultiByte, uint16_t* lpWideCharStr, int cchWideChar);
+                int       WideCharToMultiByte(uint32_t CodePage, uint32_t dwFlags, const uint16_t* lpWideCharStr, int cchWideChar, char* lpMultiByteStr, int cbMultiByte, const char* lpDefaultChar, int* lpUsedDefaultChar);
+            ", "kernel32.dll");
+        }
+        if (!isset($GLOBALS['__avis_win_u32'])) {
+            $GLOBALS['__avis_win_u32'] = FFI::cdef("
+                typedef struct {
+                    uint32_t cbSize;
+                    uint32_t style;
+                    void*    lpfnWndProc;
+                    int      cbClsExtra;
+                    int      cbWndExtra;
+                    uintptr_t hInstance;
+                    uintptr_t hIcon;
+                    uintptr_t hCursor;
+                    uintptr_t hbrBackground;
+                    const uint16_t* lpszMenuName;
+                    const uint16_t* lpszClassName;
+                    uintptr_t hIconSm;
+                } WNDCLASSEXW;
+                typedef struct { int32_t left; int32_t top; int32_t right; int32_t bottom; } RECT;
+                typedef struct { int32_t x; int32_t y; } POINT;
+                typedef struct { uintptr_t hwnd; uint32_t message; uintptr_t wParam; intptr_t lParam; uint32_t time; POINT pt; } MSG;
+                typedef struct { uintptr_t hwndFrom; uintptr_t idFrom; int32_t code; } NMHDR;
+
+                uint16_t  RegisterClassExW(const WNDCLASSEXW* lpwcx);
+                uintptr_t CreateWindowExW(uint32_t dwExStyle, const uint16_t* lpClassName, const uint16_t* lpWindowName, uint32_t dwStyle, int X, int Y, int nWidth, int nHeight, uintptr_t hWndParent, uintptr_t hMenu, uintptr_t hInstance, void* lpParam);
+                int       ShowWindow(uintptr_t hWnd, int nCmdShow);
+                int       UpdateWindow(uintptr_t hWnd);
+                int       IsWindow(uintptr_t hWnd);
+                int       GetMessageW(MSG* lpMsg, uintptr_t hWnd, uint32_t wMsgFilterMin, uint32_t wMsgFilterMax);
+                int       TranslateMessage(const MSG* lpMsg);
+                intptr_t  DispatchMessageW(const MSG* lpMsg);
+                int       GetClientRect(uintptr_t hWnd, RECT* lpRect);
+                int       SetWindowPos(uintptr_t hWnd, uintptr_t hWndInsertAfter, int X, int Y, int cx, int cy, uint32_t uFlags);
+                int       SetWindowTextW(uintptr_t hWnd, const uint16_t* lpString);
+                int       GetWindowTextW(uintptr_t hWnd, uint16_t* lpString, int nMaxCount);
+                int       GetWindowTextLengthW(uintptr_t hWnd);
+                intptr_t  SendMessageW(uintptr_t hWnd, uint32_t Msg, uintptr_t wParam, intptr_t lParam);
+                int       DestroyWindow(uintptr_t hWnd);
+                uintptr_t LoadCursorW(uintptr_t hInstance, uintptr_t lpCursorName);
+            ", "user32.dll");
+        }
+        if (!isset($GLOBALS['__avis_win_gdi'])) {
+            $GLOBALS['__avis_win_gdi'] = FFI::cdef("
+                uintptr_t CreateFontW(int cHeight, int cWidth, int cEscapement, int cOrientation, int cWeight, uint32_t bItalic, uint32_t bUnderline, uint32_t bStrikeOut, uint32_t iCharSet, uint32_t iOutPrecision, uint32_t iClipPrecision, uint32_t iQuality, uint32_t iPitchAndFamily, const uint16_t* pszFaceName);
+                uintptr_t CreateSolidBrush(uint32_t color);
+            ", "gdi32.dll");
+        }
+        if (!isset($GLOBALS['__avis_win_cc'])) {
+            $GLOBALS['__avis_win_cc'] = FFI::cdef("
+                typedef struct { uint32_t dwSize; uint32_t dwICC; } INITCOMMONCONTROLSEX;
+                int InitCommonControlsEx(const INITCOMMONCONTROLSEX* picce);
+            ", "comctl32.dll");
+            $icc = $GLOBALS['__avis_win_cc']->new("INITCOMMONCONTROLSEX");
+            $icc->dwSize = FFI::sizeof($icc);
+            $icc->dwICC  = 0x0000FFFF;
+            $GLOBALS['__avis_win_cc']->InitCommonControlsEx(FFI::addr($icc));
+        }
+
+        $this->k32 = $GLOBALS['__avis_win_k32'];
+        $this->u32 = $GLOBALS['__avis_win_u32'];
+        $this->cc  = $GLOBALS['__avis_win_cc'];
+    }
+
+    public function toWide(string $s): FFI\CData {
+        $len = (int)$this->k32->MultiByteToWideChar(65001, 0, $s, -1, null, 0);
+        if ($len <= 0) {
+            $len = 1;
+        }
+        $kBuf = $this->k32->new("uint16_t[$len]");
+        $this->k32->MultiByteToWideChar(65001, 0, $s, -1, $kBuf, $len);
+        $uBuf = $this->u32->new("uint16_t[$len]");
+        FFI::memcpy($uBuf, $kBuf, $len * 2);
+        return $uBuf;
+    }
+
+    public function on(string $event, callable $fn): void {
+        $this->listeners[strtolower(trim($event))][] = $fn;
+    }
+
+    private function emit(string $event, array $ev): void {
+        $ev['event'] = strtolower(trim($event));
+        foreach ($this->listeners[$ev['event']] ?? [] as $fn) {
+            $fn($this, $ev);
+        }
+        foreach ($this->listeners['*'] ?? [] as $fn) {
+            $fn($this, $ev);
+        }
+    }
+
+    public function loadJson(string $jsonPath): void {
+        $this->boot();
+        $data = json_decode((string)file_get_contents($jsonPath), true);
+        if (!is_array($data)) {
+            return;
+        }
+
+        $nodeName = (string)($data['default_node'] ?? 'main');
+        $node     = $data['windows'][$nodeName] ?? $data;
+        $this->winSpec = $node['window'] ?? [];
+        $this->specs   = $node['controls'] ?? [];
+
+        $hInst    = (int)$this->k32->GetModuleHandleW(null);
+        $clsName  = 'AvisStudioHostWnd_' . (int)($this->winSpec['id'] ?? 5201);
+        $wClsName = $this->toWide($clsName);
+        $this->pinned[] = $wClsName;
+
+        $hUser32    = (int)$this->k32->LoadLibraryW($this->toWide("user32.dll"));
+        $defWndProc = $this->k32->GetProcAddress($hUser32, "DefWindowProcW");
+
+        $gdi     = $GLOBALS['__avis_win_gdi'];
+        $bgBrush = $gdi->CreateSolidBrush(0x00202020);
+        $hFont   = (int)$gdi->CreateFontW(
+            -14, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0,
+            $this->toWide((string)($this->winSpec['font_name'] ?? 'Segoe UI'))
+        );
+
+        $wClsPtr = $this->u32->cast("const uint16_t*", $wClsName);
+
+        $wc = $this->u32->new("WNDCLASSEXW");
+        $wc->cbSize        = FFI::sizeof($wc);
+        $wc->style         = 0x0003;
+        $wc->lpfnWndProc   = $defWndProc;
+        $wc->hInstance     = $hInst;
+        $wc->hCursor       = $this->u32->LoadCursorW(0, 32512);
+        $wc->hbrBackground = $bgBrush;
+        $wc->lpszClassName = $wClsPtr;
+        $this->u32->RegisterClassExW(FFI::addr($wc));
+
+        $this->hwnd = (int)$this->u32->CreateWindowExW(
+            0,
+            $wClsPtr,
+            $this->toWide((string)($this->winSpec['title'] ?? 'AVIS Studio')),
+            0x00CF0000,
+            (int)($this->winSpec['x'] ?? 60),
+            (int)($this->winSpec['y'] ?? 40),
+            (int)($this->winSpec['w'] ?? 1400),
+            (int)($this->winSpec['h'] ?? 860),
+            0, 0, $hInst, null
+        );
+
+        $ctrlLib = __DIR__ . '\\..\\ocx\\win_control.avis';
+
+        foreach ($this->specs as $spec) {
+            $cid  = (int)($spec['id'] ?? 0);
+            $ctrl = require $ctrlLib;
+            $ctrl->create($this->u32, $this->k32, fn(string $s) => $this->toWide($s), $this->hwnd, $hInst, $hFont, $spec);
+            if ($cid !== 0 && is_object($ctrl)) {
+                $this->controls[$cid] = $ctrl;
+                $ctrl->on('*', function ($sender, array $ev) {
+                    $this->emit((string)($ev['event'] ?? 'event'), $ev);
+                });
+            }
+        }
+
+        $this->layout();
+        $this->u32->ShowWindow($this->hwnd, 5);
+        $this->u32->UpdateWindow($this->hwnd);
+    }
+
+    public function layout(): void {
+        if ($this->hwnd === 0) {
+            return;
+        }
+        $rc = $this->u32->new("RECT");
+        $this->u32->GetClientRect($this->hwnd, FFI::addr($rc));
+        $cw = (int)($rc->right - $rc->left);
+        $ch = (int)($rc->bottom - $rc->top);
+        if ($cw <= 0 || $ch <= 0) {
+            return;
+        }
+
+        foreach ($this->specs as $spec) {
+            $cid = (int)($spec['id'] ?? 0);
+            if (!isset($this->controls[$cid])) {
+                continue;
+            }
+            $x = (int)($spec['x'] ?? 0);
+            $y = (int)($spec['y'] ?? 0);
+            $w = (int)($spec['w'] ?? 100);
+            $h = (int)($spec['h'] ?? 24);
+            $dock = (string)($spec['dock'] ?? '');
+
+            if ($dock === 'fill-width') {
+                $w = max(40, $cw - $x - (int)($spec['right_margin'] ?? 10));
+            } elseif ($dock === 'fill-height') {
+                $h = max(40, $ch - $y - (int)($spec['bottom_margin'] ?? 10));
+            } elseif ($dock === 'fill-client') {
+                $w = max(40, $cw - $x - (int)($spec['right_margin'] ?? 10));
+                $h = max(40, $ch - $y - (int)($spec['bottom_margin'] ?? 10));
+            } elseif ($dock === 'anchor-right') {
+                $x = max(0, $cw - (int)($spec['right_offset'] ?? $w));
+            } elseif ($dock === 'anchor-bottom') {
+                $y = max(0, $ch - (int)($spec['bottom_offset'] ?? $h));
+$w = max(40, $cw - $x - (int)($spec['right_margin'] ?? 10));
+} elseif ($dock === 'anchor-bottom-right') {
+$x = max(0, $cw - (int)($spec['right_offset'] ?? $w));
+$y = max(0, $ch - (int)($spec['bottom_offset'] ?? $h));
+}
+$this->controls[$cid]->resize($this->u32, $x, $y, $w, $h);
+}
+}
+public function getControl(int $id) {
+return $this->controls[$id] ?? null;
+}
+public function setControlValue(int $id, string $val): void {
+if (isset($this->controls[$id])) {
+$this->controls[$id]->setValue($this->u32, fn(string $s) => $this->toWide($s), $val);
+}
+}
+public function getControlValue(int $id): string {
+return isset($this->controls[$id]) ? $this->controls[$id]->getValue($this->u32) : '';
+}
+public function invoke(string $method, array $args = []): void {
+if ($method === 'set_title' && isset($args['title'])) {
+$this->u32->SetWindowTextW($this->hwnd, $this->toWide((string)$args['title']));
+}
+}
+public function run(): void {
+$msg = $this->u32->new("MSG");
+$lastW = 0;
+$lastH = 0;
+while ($this->hwnd !== 0 && (int)$this->u32->IsWindow($this->hwnd) !== 0) {
+$r = (int)$this->u32->GetMessageW(FFI::addr($msg), 0, 0, 0);
+if ($r <= 0) {
+break;
+}
+$m      = (int)$msg->message;
+$wParam = (int)$msg->wParam;
+$lParam = (int)$msg->lParam;
+if ($m === 0x0010) {
+$this->u32->DestroyWindow($this->hwnd);
+$this->hwnd = 0;
+break;
+}
+if ($m === 0x0111) {
+$cid  = $wParam & 0xFFFF;
+$code = ($wParam >> 16) & 0xFFFF;
+if (isset($this->controls[$cid])) {
+$this->controls[$cid]->handleEvent($code, $lParam);
+}
+} elseif ($m === 0x004E && $lParam !== 0) {
+$addr = $this->u32->new("uintptr_t");
+$addr->cdata = $lParam;
+$hdr  = $this->u32->cast("NMHDR*", $this->u32->cast("void*", $addr));
+$cid  = (int)$hdr->idFrom;
+$code = (int)$hdr->code;
+if (isset($this->controls[$cid])) {
+$this->controls[$cid]->handleEvent($code, $lParam);
+}
+}
+$this->u32->TranslateMessage(FFI::addr($msg));
+$this->u32->DispatchMessageW(FFI::addr($msg));
+$rc = $this->u32->new("RECT");
+$this->u32->GetClientRect($this->hwnd, FFI::addr($rc));
+$cw = (int)($rc->right - $rc->left);
+$ch = (int)($rc->bottom - $rc->top);
+if ($cw !== $lastW || $ch !== $lastH) {
+$lastW = $cw;
+$lastH = $ch;
+$this->layout();
+}
+}
+}
+};
