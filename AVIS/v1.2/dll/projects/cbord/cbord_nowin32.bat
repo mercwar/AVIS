@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableDelayedExpansion
-title CBORD Fast Compile (Existing Win32 Tables)
+title "CBORD DLL Build"
 
 set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
@@ -8,7 +8,6 @@ set "BIN=%ROOT%\bin"
 set "OBJ=%ROOT%\obj"
 set "LIB_DIR=%ROOT%\lib"
 
-:: Resolve AVIS\v1.2\ext folder (3 levels up from dll\projects\cbord)
 for %%I in ("%ROOT%\..\..\..") do set "AVIS_ROOT=%%~fI"
 set "EXT_DIR=%AVIS_ROOT%\ext"
 
@@ -36,23 +35,14 @@ if errorlevel 1 (
     exit /b 1
 )
 
-:: Verify existing Win32 generated artifacts are present
-for %%F in ("%LIB_DIR%\win32_all.lib" "%ROOT%\cbord_table.h" "%ROOT%\cbord.def") do (
-    if not exist "%%~F" (
-        echo [ERROR] Missing existing Win32 file: %%~F
-        echo Run the full build script once to generate it.
-        pause
-        exit /b 1
-    )
-)
-
 if not exist "%BIN%" mkdir "%BIN%"
 if not exist "%OBJ%" mkdir "%OBJ%"
+if not exist "%LIB_DIR%" mkdir "%LIB_DIR%"
 if not exist "%EXT_DIR%" mkdir "%EXT_DIR%"
 
 set "RES_OBJ="
 if exist "%ROOT%\cbord.rc" (
-    echo [1/3] Compiling cbord.rc...
+    echo [1/4] Compiling cbord.rc...
     rc.exe /nologo /I"%ROOT%" /fo "%OBJ%\cbord.res" "%ROOT%\cbord.rc"
     if errorlevel 1 (
         echo [ERROR] Failed to compile cbord.rc
@@ -61,22 +51,38 @@ if exist "%ROOT%\cbord.rc" (
     )
     set "RES_OBJ=%OBJ%\cbord.res"
 ) else (
-    echo [1/3] Skipping cbord.rc ^(not found^)...
+    echo [1/4] Skipping cbord.rc ^(not found^)...
 )
 
-echo [2/3] Compiling %BIN%\cbord.dll using existing Win32 tables...
-cl.exe /nologo /MD /LD /Od /bigobj /I"%ROOT%" "%ROOT%\cbord_dll.c" !RES_OBJ! "%LIB_DIR%\win32_all.lib" ^
-    /Fe:"%BIN%\cbord.dll" /Fo:"%OBJ%\cbord_dll.obj" ^
-    /link /MACHINE:X64 /DEF:"%ROOT%\cbord.def" /IMPLIB:"%LIB_DIR%\cbord.lib"
+echo [2/4] Compiling cbord_dll.c...
+cl.exe /nologo /c /MD /Od /bigobj /D_CRT_SECURE_NO_WARNINGS /I"%ROOT%" "%ROOT%\cbord_dll.c" /Fo:"%OBJ%\cbord_dll.obj"
 if errorlevel 1 (
-    echo [ERROR] Failed to compile cbord.dll
+    echo [ERROR] Failed to compile cbord_dll.c
+    pause
+    exit /b 1
+)
+
+echo [3/4] Compiling cbord.def into import library and export table...
+lib.exe /nologo /IGNORE:4104 /MACHINE:X64 /DEF:"%ROOT%\cbord.def" /OUT:"%LIB_DIR%\cbord.lib"
+
+if errorlevel 1 (
+    echo [ERROR] Failed to compile cbord.def
+    pause
+    exit /b 1
+)
+
+echo [4/4] Linking %BIN%\cbord.dll...
+link.exe /nologo /DLL /MACHINE:X64 /FORCE:UNRESOLVED /OUT:"%BIN%\cbord.dll" "%OBJ%\cbord_dll.obj" "%LIB_DIR%\cbord.exp" !RES_OBJ!
+if errorlevel 1 (
+    echo [ERROR] Failed to link cbord.dll
     pause
     exit /b 1
 )
 
 del /q "%LIB_DIR%\*.exp" >nul 2>&1
 
-echo [3/3] Deploying cbord.dll to %EXT_DIR%\cbord.dll...
+echo.
+echo [DONE] Deploying cbord.dll to %EXT_DIR%\cbord.dll...
 del /q "%EXT_DIR%\cbord.dll" >nul 2>&1
 copy /y "%BIN%\cbord.dll" "%EXT_DIR%\cbord.dll" >nul
 if errorlevel 1 (
@@ -85,9 +91,6 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo.
-echo [DONE] Built and deployed: %EXT_DIR%\cbord.dll
-echo Testing via rundll32.exe...
-"%SystemRoot%\System32\rundll32.exe" "%EXT_DIR%\cbord.dll",API MessageBox(0, "CBORD Icon Test", "CBORD", 64)
+echo Built and deployed: %EXT_DIR%\cbord.dll
 pause
 exit /b 0

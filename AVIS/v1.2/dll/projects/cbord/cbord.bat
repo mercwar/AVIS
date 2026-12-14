@@ -1,18 +1,11 @@
 @echo off
 setlocal EnableDelayedExpansion
-title CBORD Pure Win32 DLL Build
+title CBORD Win32 Tables  Import Library Generator
 
 set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
-set "BIN=%ROOT%\bin"
 set "OBJ=%ROOT%\obj"
 set "LIB_DIR=%ROOT%\lib"
-
-:: Resolve AVIS\v1.2\ext folder (3 levels up from dll\projects\cbord)
-for %%I in ("%ROOT%\..\..\..") do set "AVIS_ROOT=%%~fI"
-set "EXT_DIR=%AVIS_ROOT%\ext"
-
-taskkill /F /IM rundll32.exe >nul 2>&1
 
 where cl.exe >nul 2>&1
 if errorlevel 1 (
@@ -36,10 +29,8 @@ if errorlevel 1 (
     exit /b 1
 )
 
-if not exist "%BIN%" mkdir "%BIN%"
 if not exist "%OBJ%" mkdir "%OBJ%"
 if not exist "%LIB_DIR%" mkdir "%LIB_DIR%"
-if not exist "%EXT_DIR%" mkdir "%EXT_DIR%"
 
 set "SDK_LIB="
 set "LIB_CLEAN=%LIB%"
@@ -68,7 +59,7 @@ if not defined SDK_LIB (
     exit /b 1
 )
 
-echo [1/5] Merging Windows SDK import libraries from %SDK_LIB%...
+echo [1/3] Merging Windows SDK import libraries from %SDK_LIB%...
 lib /NOLOGO /IGNORE:4006 /OUT:"%LIB_DIR%\win32_all.lib" ^
     "%SDK_LIB%\kernel32.lib" "%SDK_LIB%\user32.lib" "%SDK_LIB%\gdi32.lib" ^
     "%SDK_LIB%\advapi32.lib" "%SDK_LIB%\shell32.lib" "%SDK_LIB%\ole32.lib" ^
@@ -80,7 +71,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [2/5] Extracting windows.h declarations, constants, and exports...
+echo [2/3] Extracting windows.h declarations, constants, and exports...
 type nul > "%OBJ%\win32_exports.txt"
 for %%M in (user32 kernel32 gdi32 advapi32 shell32 ole32 oleaut32 comdlg32 comctl32 ws2_32 winmm shlwapi) do (
     echo DLL_MODULE:%%M>> "%OBJ%\win32_exports.txt"
@@ -95,7 +86,7 @@ for %%M in (user32 kernel32 gdi32 advapi32 shell32 ole32 oleaut32 comdlg32 comct
 cl /nologo /EP "%OBJ%\win_inc.c" > "%OBJ%\win_flat.h" 2>nul
 cl /nologo /EP /d1PP "%OBJ%\win_inc.c" > "%OBJ%\win_defs.h" 2>nul
 
-echo [3/5] Generating static Win32 table (cbord_table.h and cbord.def)...
+echo [3/3] Generating static Win32 table (cbord_table.h and cbord.def)...
 cl /nologo /O2 "%ROOT%\cbord_gen.c" /Fe:"%OBJ%\cbord_gen.exe" /Fo:"%OBJ%\cbord_gen.obj" >nul
 if errorlevel 1 (
     echo [ERROR] Failed to compile cbord_gen.c
@@ -110,37 +101,10 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [4/5] Compiling pure DLL: %BIN%\cbord.dll...
-rc.exe /nologo /I"%ROOT%" /fo "%OBJ%\cbord.res" "%ROOT%\cbord.rc"
-if errorlevel 1 (
-    echo [ERROR] Failed to compile cbord.rc
-    pause
-    exit /b 1
-)
-
-cl /nologo /MD /LD /Od /bigobj /I"%ROOT%" "%ROOT%\cbord_dll.c" "%OBJ%\cbord.res" "%LIB_DIR%\win32_all.lib" ^
-    /Fe:"%BIN%\cbord.dll" /Fo:"%OBJ%\cbord_dll.obj" ^
-    /link /MACHINE:X64 /DEF:"%ROOT%\cbord.def" /IMPLIB:"%LIB_DIR%\cbord.lib"
-if errorlevel 1 (
-    echo [ERROR] Failed to compile cbord.dll
-    pause
-    exit /b 1
-)
-
-del /q "%LIB_DIR%\*.exp" >nul 2>&1
-
-echo [5/5] Copying cbord.dll to %EXT_DIR%\cbord.dll...
-del /q "%EXT_DIR%\cbord.dll" >nul 2>&1
-copy /y "%BIN%\cbord.dll" "%EXT_DIR%\cbord.dll" >nul
-if errorlevel 1 (
-    echo [ERROR] Failed to copy cbord.dll to %EXT_DIR%\cbord.dll
-    pause
-    exit /b 1
-)
-
 echo.
-echo [DONE] Built and deployed: %EXT_DIR%\cbord.dll
-echo Testing via rundll32.exe...
-"%SystemRoot%\System32\rundll32.exe" "%EXT_DIR%\cbord.dll",API 
+echo [DONE] Generated Win32 artifacts:
+echo   - %LIB_DIR%\win32_all.lib
+echo   - %ROOT%\cbord_table.h
+echo   - %ROOT%\cbord.def
 pause
 exit /b 0

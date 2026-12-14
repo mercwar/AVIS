@@ -1,0 +1,102 @@
+<?php
+$root = 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.2';
+if (is_dir(__DIR__ . '\\ext')) {
+    $root = __DIR__;
+}
+$outCsv = $root . '\\AVIS_EXPORTS.csv';
+
+// 1. Collect all project .h files (skipping build dirs, PHP SDK headers, and huge internal tables)
+$skipDirs = ['\\x64\\', '\\Debug\\', '\\Release\\', '\\.vs\\', '\\cache\\', '\\projects\\php\\'];
+$skipFiles = ['cbord_table.h', 'avis_box_internal.h'];
+
+$headerCode = [];
+$it = new RecursiveIteratorIterator(
+    new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)
+);
+
+foreach ($it as $file) {
+    if (!$file->isFile()) continue;
+    $path = $file->getPathname();
+    $ext  = strtolower($file->getExtension());
+    $name = $file->getFilename();
+
+    $skip = false;
+    foreach ($skipDirs as $dir) {
+        if (stripos($path, $dir) !== false) { $skip = true; break; }
+    }
+    if ($skip) continue;
+
+    if ($ext === 'h' && !in_array(strtolower($name), $skipFiles, true)) {
+        // Normalize line continuations and strip block/line comments for clean prototype matching
+        $raw = file_get_contents($path);
+        $raw = preg_replace('!/\*.*?\*/!s', '', $raw);
+        $raw = preg_replace('!//.*$!m', '', $raw);
+        $headerCode[$name] = $raw;
+    }
+}
+
+// Helper: find C prototype containing the exported symbol name
+function findPrototype(string $symbol, array $headerCode): array {
+    $escaped = preg_quote($symbol, '/');
+    // Matches return type / calling convention + symbol + (params) up to semicolon
+    $pattern = '/([^\r\n;{}]*\b' . $escaped . '\s*\([^;{}]*\)\s*;)/s';
+
+    foreach ($headerCode as $hFile => $code) {
+        if (preg_match($pattern, $code, $m)) {
+            $proto = preg_replace('/\s+/', ' ', trim($m[1]));
+            return [$hFile, $proto];
+        }
+    }
+    return ['', ''];
+}
+
+// 2. Parse all .def files and match exports to prototypes
+$rows = [['def_file', 'export_name', 'ordinal', 'header_file', 'prototype']];
+
+$it->rewind();
+foreach ($it as $file) {
+    if (!$file->isFile() || strtolower($file->getExtension()) !== 'def') continue;
+    $path = $file->getPathname();
+
+    $skip = false;
+    foreach ($skipDirs as $dir) {
+        if (stripos($path, $dir) !== false) { $skip = true; break; }
+    }
+    if ($skip) continue;
+
+    $defName = $file->getFilename();
+    $lines   = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    $inExports = false;
+
+    foreach ($lines as $line) {
+        $line = trim(preg_replace('/;.*$/', '', $line)); // strip .def ';' comments
+        if ($line === '') continue;
+
+        if (preg_match('/^EXPORTS\b/i', $line)) {
+            $inExports = true;
+            continue;
+        }
+        if (preg_match('/^(LIBRARY|NAME|DESCRIPTION|SECTIONS|VERSION)\b/i', $line)) {
+            $inExports = false;
+            continue;
+        }
+        if (!$inExports) continue;
+
+        // Parse: SymbolName [@Ordinal] [NONAME] [DATA]
+        if (preg_match('/^([A-Za-z_][A-Za-z0-9_]*)(?:\s*=\s*[A-Za-z0-9_@.]+)?(?:\s+@(\d+))?/i', $line, $m)) {
+            $sym = $m[1];
+            $ord = $m[2] ?? '';
+            [$hFile, $proto] = findPrototype($sym, $headerCode);
+            $rows[] = [$defName, $sym, $ord, $hFile, $proto];
+        }
+    }
+}
+
+// 3. Write standard RFC-4180 CSV
+$fp = fopen($outCsv, 'w');
+foreach ($rows as $row) {
+    fputcsv($fp, $row);
+}
+fclose($fp);
+
+echo "Wrote " . (count($rows) - 1) . " exports to: {$outCsv}\n";

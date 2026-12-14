@@ -4,6 +4,25 @@ $cbord = FFI::cdef("
     intptr_t CbordExec(const char* expr);
 ", 'cbord.dll');
 
-$ticks = $cbord->CbordExec("GetTickCount64()");
+function cbord_const(FFI $cbord, string $name): int {
+    $out = FFI::new("intptr_t");
+    return $cbord->CbordGetConst($name, FFI::addr($out)) ? (int)$out->cdata : 0;
+}
 
-pclose(popen('start "" rundll32.exe cbord.dll,API MessageBox(0, "Tick Count: ' . $ticks . '", "CBORD", 0x00040040)', 'r'));
+// Resolve constants statically compiled into cbord.dll
+$smCxScreen = cbord_const($cbord, "SM_CXSCREEN");
+$smCyScreen = cbord_const($cbord, "SM_CYSCREEN");
+$mbFlags    = cbord_const($cbord, "MB_OK")
+            | cbord_const($cbord, "MB_ICONINFORMATION")
+            | cbord_const($cbord, "MB_TOPMOST");
+
+// Fetch live Win32 metrics synchronously via CbordExec
+$width  = $cbord->CbordExec("GetSystemMetrics($smCxScreen)");
+$height = $cbord->CbordExec("GetSystemMetrics($smCyScreen)");
+$pid    = $cbord->CbordExec("GetCurrentProcessId()");
+$ticks  = $cbord->CbordExec("GetTickCount64()");
+
+$msg = "Resolution: {$width}x{$height} | PID: {$pid} | Uptime: {$ticks} ms";
+
+// Display asynchronously via rundll32.exe (integer mask avoids cmd.exe pipe issues)
+pclose(popen('start "" rundll32.exe cbord.dll,API MessageBox(0, "' . $msg . '", "AVIS + CBORD Diagnostics", ' . $mbFlags . ')', 'r'));
