@@ -2413,13 +2413,25 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/ext/avis_php.def</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/build_avis_res.bat</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/readme.md</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/rc_browser.avisres</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win32.bat</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/avis_runner.php</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win32_hdr.avis</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/rc_browser.rc</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/avis/cwin.json</loc>
@@ -2444,6 +2456,9 @@
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/avis_rc_browser.avis</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/avis_window.lang.json</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/uninstall_v1.0.0.bat</loc>
