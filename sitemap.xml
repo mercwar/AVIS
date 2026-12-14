@@ -2560,10 +2560,16 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/box/avis_box.obj</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/box/avis_box_format.c</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/box/avis_box.def</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/box/build_avis_box.bat</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/box/avis_box_internal.h</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/box/avis_box.h</loc>
@@ -2578,7 +2584,13 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/box/ref_sections/PAGE_01.txt</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/box/avis_box_ui.c</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/box/avis_box.c</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/box/avis_box_api.c</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/json/build_avis_json.bat</loc>
