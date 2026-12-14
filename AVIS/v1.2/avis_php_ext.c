@@ -178,6 +178,65 @@ static sapi_module_struct avis_sapi_module = {
     NULL,
     STANDARD_SAPI_MODULE_PROPERTIES
 };
+static void (*g_orig_zend_error_cb)(int type, zend_string *error_filename, const uint32_t error_lineno, zend_string *message) = NULL;
+
+static void Avis_ZendErrorCallback(int type, zend_string *error_filename, const uint32_t error_lineno, zend_string *message) {
+    /* Capture fatal, parse, compile, user, and recoverable errors into avis_box.dll */
+    int isFatalOrError = (type & (E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR)) != 0;
+
+    if (isFatalOrError) {
+        const char* fileStr = error_filename ? ZSTR_VAL(error_filename) : "[unknown]";
+        const char* msgStr  = message ? ZSTR_VAL(message) : "Unhandled PHP Error";
+
+        const char* title = "AVIS PHP Runtime Error";
+        if (type & (E_PARSE | E_COMPILE_ERROR)) {
+            title = "AVIS PHP Syntax / Compile Error";
+        } else if (type & E_USER_ERROR) {
+            title = "AVIS User Triggered Error";
+        }
+
+        /* Build a clean stack trace from Zend execution frame if available */
+        char traceBuf[4096] = {0};
+        size_t off = 0;
+        zend_execute_data *ex = EG(current_execute_data);
+        int depth = 0;
+        while (ex && depth < 32 && off + 256 < sizeof(traceBuf)) {
+            if (ex->func && ex->func->common.function_name) {
+                const char* fn = ZSTR_VAL(ex->func->common.function_name);
+                const char* fFile = (ex->func->type == ZEND_USER_FUNCTION && ex->func->op_array.filename)
+                    ? ZSTR_VAL(ex->func->op_array.filename) : "[internal]";
+                uint32_t fLine = (ex->opline) ? ex->opline->lineno : 0;
+                int n = _snprintf_s(traceBuf + off, sizeof(traceBuf) - off, _TRUNCATE,
+                    "%s() at %s:%u\n", fn, fFile, fLine);
+                if (n > 0) off += (size_t)n;
+            }
+            ex = ex->prev_execute_data;
+            depth++;
+        }
+
+        if (off == 0) {
+            _snprintf_s(traceBuf, sizeof(traceBuf), _TRUNCATE,
+                "Triggered at %s:%u (Zend error type %d)", fileStr, error_lineno, type);
+        }
+
+        int choice = Avis_ShowErrorReportA(
+            title,
+            fileStr,
+            (int)error_lineno,
+            msgStr,
+            traceBuf
+        );
+
+        /* Choice 1 = Continue / Ignore -> return without aborting if recoverable */
+        if (choice == 1 && !(type & (E_PARSE | E_COMPILE_ERROR | E_CORE_ERROR))) {
+            return;
+        }
+    }
+
+    if (g_orig_zend_error_cb) {
+        g_orig_zend_error_cb(type, error_filename, error_lineno, message);
+    }
+}
 
 static int Avis_SapiInit(int argc, char **argv) {
     _putenv("USE_ZEND_ALLOC=0");
@@ -198,6 +257,12 @@ static int Avis_SapiInit(int argc, char **argv) {
         php_module_shutdown();
         return FAILURE;
     }
+
+    if (!g_orig_zend_error_cb) {
+        g_orig_zend_error_cb = zend_error_cb;
+    }
+    zend_error_cb = Avis_ZendErrorCallback;
+
 
     SG(headers_sent) = 1;
     SG(request_info).no_headers = 1;

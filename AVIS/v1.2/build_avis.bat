@@ -1,8 +1,9 @@
 @echo off
 setlocal EnableDelayedExpansion
 
-set "ROOT=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1"
-set "V11_EXT=%ROOT%\ext"
+set "ROOT=%~dp0"
+if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
+set "EXT_DIR=%ROOT%\ext"
 set "PHP_INC=%ROOT%\php-dev\include"
 set "PHP_LIB=%ROOT%\php-dev\lib\php8ts.lib"
 set "PHP_EMBED_LIB=%ROOT%\php-dev\lib\php8embed.lib"
@@ -37,7 +38,7 @@ if not exist "%PHP_LIB%" (
     exit /b 1
 )
 
-for %%F in (avis_state.c avis_cache.c avis_php_ext.c avis_cli.c avis_main.c) do (
+for %%F in (avis_state.c avis_cache.c avis_php_ext.c avis_cli.c avis_main.c avis_box_bridge.c) do (
     if not exist "%ROOT%\%%F" (
         echo [ERROR] Missing source file: %ROOT%\%%F
         pause
@@ -45,12 +46,12 @@ for %%F in (avis_state.c avis_cache.c avis_php_ext.c avis_cli.c avis_main.c) do 
     )
 )
 
-mkdir "%V11_EXT%" "%V11_EXT%\cache" 2>nul
+mkdir "%EXT_DIR%" "%EXT_DIR%\cache" 2>nul
 
-del /q "%V11_EXT%\avis.dll.old" >nul 2>&1
-if exist "%V11_EXT%\avis.dll" (
-    del /q "%V11_EXT%\avis.dll" >nul 2>&1
-    if exist "%V11_EXT%\avis.dll" move /y "%V11_EXT%\avis.dll" "%V11_EXT%\avis.dll.old" >nul
+del /q "%EXT_DIR%\avis.dll.old" >nul 2>&1
+if exist "%EXT_DIR%\avis.dll" (
+    del /q "%EXT_DIR%\avis.dll" >nul 2>&1
+    if exist "%EXT_DIR%\avis.dll" move /y "%EXT_DIR%\avis.dll" "%EXT_DIR%\avis.dll.old" >nul
 )
 
 set "LINK_DEF="
@@ -59,8 +60,8 @@ if exist "%ROOT%\avis.def" set "LINK_DEF=/DEF:%ROOT%\avis.def"
 set "PHP_WIN32_INC="
 if exist "%PHP_INC%\win32\zend_config.h" set "PHP_WIN32_INC=/I%PHP_INC%\win32"
 
-echo [1/3] Compiling 5 C sources into %V11_EXT%\avis.dll...
-cl.exe /nologo /O2 /W3 /LD ^
+echo [1/3] Compiling 6 C sources into %EXT_DIR%\avis.dll...
+cl.exe /nologo /O2 /W3 /UTF-8 /LD ^
   /wd4244 /wd4267 /wd4013 ^
   /D PHP_WIN32 /D ZEND_WIN32 /D ZTS /D _WIN64 ^
   /I"%ROOT%" ^
@@ -74,8 +75,9 @@ cl.exe /nologo /O2 /W3 /LD ^
   "%ROOT%\avis_php_ext.c" ^
   "%ROOT%\avis_cli.c" ^
   "%ROOT%\avis_main.c" ^
+  "%ROOT%\avis_box_bridge.c" ^
   "%PHP_EMBED_LIB%" "%PHP_LIB%" kernel32.lib user32.lib shell32.lib ole32.lib ^
-  /Fe:"%V11_EXT%\avis.dll" /Fo:"%ROOT%\\" ^
+  /Fe:"%EXT_DIR%\avis.dll" /Fo:"%ROOT%\\" ^
   /link %LINK_DEF%
 
 if errorlevel 1 (
@@ -84,22 +86,22 @@ if errorlevel 1 (
     exit /b 1
 )
 
-del /q "%ROOT%\avis_state.obj" "%ROOT%\avis_cache.obj" "%ROOT%\avis_php_ext.obj" "%ROOT%\avis_cli.obj" "%ROOT%\avis_main.obj" "%V11_EXT%\avis.exp" "%V11_EXT%\avis.lib" >nul 2>&1
+del /q "%ROOT%\avis_state.obj" "%ROOT%\avis_cache.obj" "%ROOT%\avis_php_ext.obj" "%ROOT%\avis_cli.obj" "%ROOT%\avis_main.obj" "%ROOT%\avis_box_bridge.obj" "%EXT_DIR%\avis.exp" "%EXT_DIR%\avis.lib" >nul 2>&1
 
-echo [2/3] Registering .avis to %V11_EXT%\avis.dll...
+echo [2/3] Registering .avis to %EXT_DIR%\avis.dll...
 reg add "HKCU\Software\Classes\.avis" /ve /d "Mercwar.AvisScript" /f >nul
 reg add "HKCU\Software\Classes\Mercwar.AvisScript" /ve /d "AVIS PHP Script" /f >nul
-reg add "HKCU\Software\Classes\Mercwar.AvisScript\shell\open\command" /ve /d "rundll32.exe %V11_EXT%\avis.dll,Avis_Entry \"%%1\"" /f >nul
+reg add "HKCU\Software\Classes\Mercwar.AvisScript\shell\open\command" /ve /d "rundll32.exe %EXT_DIR%\avis.dll,Avis_Entry \"%%1\"" /f >nul
 if exist "%ROOT%\favi-con.ico" (
     reg add "HKCU\Software\Classes\Mercwar.AvisScript\DefaultIcon" /ve /d "%ROOT%\favi-con.ico,0" /f >nul
 )
 
-echo [3/3] Launching test_boot.avis via %V11_EXT%\avis.dll...
+echo [3/3] Launching test_boot.avis via %EXT_DIR%\avis.dll...
 if exist "%ROOT%\test_boot.avis" (
-    rundll32.exe "%V11_EXT%\avis.dll",Avis_Entry "%ROOT%\test_boot.avis"
+    rundll32.exe "%EXT_DIR%\avis.dll",Avis_Entry "%ROOT%\test_boot.avis"
 )
 
 echo.
-echo [DONE] Built and launched strictly inside %V11_EXT%
+echo [DONE] Built and launched strictly inside %EXT_DIR%
 pause
 endlocal
