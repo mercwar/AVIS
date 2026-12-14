@@ -2083,6 +2083,9 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/avis_cli.c</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/ext/avis.exe</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/ext/test_12_dao.ldb</loc>
   </url>
   <url>
@@ -2185,6 +2188,9 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/ext/expsrv.dll</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/ext/favi-con.ico</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/ext/avis_macro.def</loc>
   </url>
   <url>
@@ -2219,6 +2225,9 @@
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/ext/php8ts.dll</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/ext/uninstall_avis.bat</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/ext/avis_treeview.dll</loc>
@@ -2401,10 +2410,16 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/avis/verify_trace.txt</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/avis/test.avis</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/avis/cwin.avis</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/avis/dll.avis</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/uninstall_v1.0.0.bat</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/redist/sdk/avis_dll/02.md</loc>
@@ -2419,6 +2434,9 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/avis_box_bridge.c</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/UNINSTALL_AVIS_FILES_AS_FILES.BAT</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/.redist/windows_hdr.dll</loc>
   </url>
   <url>
@@ -2429,6 +2447,9 @@
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/.redist/windows_hdr.lib</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/test_diag.avis</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/avis_php_redist.h</loc>
@@ -2453,6 +2474,9 @@
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/build_avis.bat</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/test_diag.txt</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/php/AvisJsonPort.php</loc>
