@@ -8,24 +8,30 @@ class AvisDesignerIO {
         $this->canvas = $canvas;
     }
 
-    public function saveDesign(): void {
-        $items = [];
+    public function collectControlsSpec(): array {
+        $controlsOut = [];
         foreach ($this->st->controlIds as $cid) {
             $rec = $this->st->getRecord($cid);
             if (!$rec) continue;
-            $items[] = [
+
+            $name = preg_replace('/[^A-Za-z0-9_]/', '_', (string)$rec['name']);
+            $controlsOut[] = [
                 'id'     => $rec['id'],
-                'name'   => $rec['name'],
+                'name'   => $name,
                 'class'  => $rec['class'],
                 'text'   => $rec['text'],
-                'style'  => $rec['style'],
+                'style'  => [(int)$rec['style']],
                 'x'      => $rec['x'] - $this->st->canvasX,
                 'y'      => $rec['y'] - $this->st->canvasY,
                 'width'  => $rec['w'],
                 'height' => $rec['h'],
             ];
         }
+        return $controlsOut;
+    }
 
+    public function saveDesign(): void {
+        $items = $this->collectControlsSpec();
         $payload = json_encode([
             'formName' => $this->st->formName,
             'width'    => $this->st->canvasW,
@@ -34,13 +40,13 @@ class AvisDesignerIO {
         ], JSON_PRETTY_PRINT);
 
         $savePath = $this->st->projectDir . '\\' . $this->st->formName . '.design.json';
-        $this->writeUtf8($savePath, $payload);
+        $this->writeFile($savePath, $payload);
         $this->st->setStatus("Saved via AvisFio -> {$savePath} (" . count($items) . " controls)");
     }
 
     public function loadDesign(): void {
         $loadPath = $this->st->projectDir . '\\' . $this->st->formName . '.design.json';
-        $json     = $this->readUtf8($loadPath);
+        $json     = $this->readFile($loadPath);
         if ($json === '') {
             $this->st->setStatus("No saved form found at {$loadPath}");
             return;
@@ -58,6 +64,7 @@ class AvisDesignerIO {
         }
 
         foreach ($data['controls'] ?? [] as $c) {
+            $style = is_array($c['style'] ?? null) ? (int)($c['style'][0] ?? 0x50000000) : (int)($c['style'] ?? 0x50000000);
             $this->canvas->spawnControl(
                 $c['class'] ?? 'BUTTON',
                 $c['text'] ?? '',
@@ -65,42 +72,45 @@ class AvisDesignerIO {
                 $this->st->canvasY + (int)($c['y'] ?? 10),
                 (int)($c['width'] ?? 100),
                 (int)($c['height'] ?? 26),
-                (int)($c['style'] ?? 0x50000000),
+                $style,
                 $c['name'] ?? null
             );
         }
         $this->st->setStatus("Loaded via AvisFio <- {$loadPath} (" . count($this->st->controlIds) . " controls)");
     }
 
-    public function exportRunnableApp(): void {
-        $controlsOut = [];
-        foreach ($this->st->controlIds as $cid) {
-            $rec = $this->st->getRecord($cid);
-            if (!$rec) continue;
-            $controlsOut[] = [
-                'id'     => $rec['id'],
-                'name'   => $rec['name'],
-                'class'  => $rec['class'],
-                'text'   => $rec['text'],
-                'style'  => [(int)$rec['style']],
-                'x'      => $rec['x'] - $this->st->canvasX,
-                'y'      => $rec['y'] - $this->st->canvasY,
-                'width'  => $rec['w'],
-                'height' => $rec['h'],
-            ];
+    public function exportRunnableApp(?string $overrideCode = null): void {
+        $controlsOut = $this->collectControlsSpec();
+        $eventsMap   = [
+            'Form_Load'   => 'Form_Load',
+            'Form_Unload' => 'Form_Unload',
+        ];
+
+        foreach ($controlsOut as $ctrl) {
+            $name = $ctrl['name'];
+            $cls  = strtoupper((string)$ctrl['class']);
+            if ($cls === 'BUTTON') {
+                $eventsMap["{$name}_Click"] = "{$name}_Click";
+            } elseif ($cls === 'EDIT' || $cls === 'COMBOBOX' || $cls === 'LISTBOX') {
+                $eventsMap["{$name}_Change"] = "{$name}_Change";
+            }
         }
 
+        $codeFileName = $this->st->formName . '.code.php';
+
         $appJson = json_encode([
-            'dll'     => 'cbord.dll',
-            'preload' => ['avis_root.dll', 'avis_tracker.dll', 'avis_fio.dll', 'comctl32.dll'],
-            'class'   => [
+            'dll'        => 'cbord.dll',
+            'preload'    => ['avis_root.dll', 'avis_tracker.dll', 'avis_fio.dll', 'avis_box.dll', 'avis_json.dll', 'comctl32.dll'],
+            'codeBehind' => $codeFileName,
+            'events'     => $eventsMap,
+            'class'      => [
                 'name'       => 'AVIS_DESIGNED_' . strtoupper($this->st->formName),
                 'style'      => ['CS_HREDRAW', 'CS_VREDRAW'],
                 'wndProc'    => ['module' => 'user32.dll', 'symbol' => 'DefWindowProcA'],
                 'cursor'     => 'IDC_ARROW',
                 'background' => 'COLOR_WINDOW',
             ],
-            'window'  => [
+            'window' => [
                 'title'  => $this->st->formName,
                 'style'  => ['WS_VISIBLE', 'WS_OVERLAPPEDWINDOW'],
                 'x'      => 240,
@@ -117,23 +127,45 @@ class AvisDesignerIO {
         $jsonOutPath = $this->st->projectDir . '\\' . $this->st->formName . '.json';
         $rcOutPath   = $this->st->projectDir . '\\' . $this->st->formName . '.rc';
         $avisOutPath = $this->st->projectDir . '\\' . $this->st->formName . '.avis';
+        $codeOutPath = $this->st->projectDir . '\\' . $codeFileName;
 
         $rcText   = "101 RCDATA \"{$this->st->formName}.json\"\r\n";
         $avisText = "<?php\r\n"
-                  . "\$runner = realpath(__DIR__ . '\\..\\..\\common\\runner.php');\r\n"
+                  . "\$runner = realpath(__DIR__ . '\\..\\..\\..\\common\\runner.php');\r\n"
                   . "\$rcFile = __DIR__ . '\\{$this->st->formName}.rc';\r\n"
                   . "\$argv = [\$runner, \$rcFile];\r\n"
                   . "\$argc = 2;\r\n"
                   . "require \$runner;\r\n";
 
-        $this->writeUtf8($jsonOutPath, $appJson);
-        $this->writeUtf8($rcOutPath, $rcText);
-        $this->writeUtf8($avisOutPath, $avisText);
+        $this->writeFile($jsonOutPath, $appJson);
+        $this->writeFile($rcOutPath, $rcText);
+        $this->writeFile($avisOutPath, $avisText);
 
-        $this->st->setStatus("Exported runnable app -> {$avisOutPath}");
+        $codeToWrite = ($overrideCode !== null)
+            ? $overrideCode
+            : $this->buildCodeBehindStubs($this->readFile($codeOutPath), $controlsOut);
+        $this->writeFile($codeOutPath, $codeToWrite);
+
+        $this->st->setStatus("Built app in {$this->st->projectDir} -> {$this->st->formName}.avis");
     }
 
-    private function writeUtf8(string $path, string $content): void {
+    public function buildCodeBehindStubs(string $existingCode, array $controlsOut): string {
+        if (trim($existingCode) !== '') {
+            return rtrim($existingCode) . "\r\n";
+        }
+
+        $out  = "<?php\r\n";
+        $out .= "function Form_Load(AvisFormContext \$ctx): void {\r\n";
+        $out .= "    \$ctx->exec('MessageBoxA(' . \$ctx->win->hwnd . ', \"Hello\", \"{$this->st->formName}\", 64)');\r\n";
+        $out .= "}\r\n\r\n";
+        $out .= "function Form_Unload(AvisFormContext \$ctx): void {\r\n";
+        $out .= "}\r\n";
+
+        return $out;
+    }
+
+
+    public function writeFile(string $path, string $content): void {
         if ($this->st->fioFfi !== null) {
             $this->st->fioFfi->AvisFio_WriteAllUtf8W($this->st->toWide($path), $content, strlen($content));
         } else {
@@ -141,7 +173,7 @@ class AvisDesignerIO {
         }
     }
 
-    private function readUtf8(string $path): string {
+    public function readFile(string $path): string {
         if ($this->st->fioFfi !== null) {
             $wPath = $this->st->toWide($path);
             if ($this->st->fioFfi->AvisFio_FileExistsW($wPath) == 0) {

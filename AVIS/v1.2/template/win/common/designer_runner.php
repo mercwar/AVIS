@@ -3,30 +3,30 @@ require_once __DIR__ . '\designer\designer_state.php';
 require_once __DIR__ . '\designer\designer_inspector.php';
 require_once __DIR__ . '\designer\designer_canvas.php';
 require_once __DIR__ . '\designer\designer_io.php';
+require_once __DIR__ . '\designer\designer_codewin.php';
 
 class AvisDesignerRunner {
-    private AvisWindowRunner $win;
-    private AvisControlsRunner $ctrls;
     private AvisDesignerState $st;
     private AvisDesignerInspector $inspector;
     private AvisDesignerCanvas $canvas;
     private AvisDesignerIO $io;
+    private AvisDesignerCodeWin $codeWin;
     private array $btnStates = [];
 
     public function __construct(AvisWindowRunner $win, AvisControlsRunner $ctrls) {
-        $this->win       = $win;
-        $this->ctrls     = $ctrls;
         $this->st        = new AvisDesignerState($win, $ctrls);
         $this->inspector = new AvisDesignerInspector($this->st);
         $this->canvas    = new AvisDesignerCanvas($this->st, $this->inspector);
         $this->io        = new AvisDesignerIO($this->st, $this->canvas);
+        $this->codeWin   = new AvisDesignerCodeWin($this->st, $this->io);
     }
 
     public function init(array $step): void {
         $this->st->initLibs($step);
+        $this->codeWin->syncProjectFolder();
         $trk = $this->st->trackFfi ? 'ONLINE' : 'OFFLINE';
         $fio = $this->st->fioFfi ? 'ONLINE' : 'OFFLINE';
-        $this->st->setStatus("VB Form Designer Ready | Tracker: {$trk} | FIO: {$fio}");
+        $this->st->setStatus("VB Form Designer Ready | Tracker: {$trk} | FIO: {$fio} | Double-click any control for Code Window");
     }
 
     public function tick(): void {
@@ -62,16 +62,37 @@ class AvisDesignerRunner {
             $this->canvas->deleteSelected();
         }
         if ($this->isButtonClicked('btnSaveForm')) {
+            $this->codeWin->syncProjectFolder();
             $this->io->saveDesign();
         }
         if ($this->isButtonClicked('btnLoadForm')) {
+            $this->codeWin->syncProjectFolder();
             $this->io->loadDesign();
         }
+        if ($this->isButtonClicked('btnViewCode')) {
+            $rec = $this->st->selectedId > 0 ? $this->st->getRecord($this->st->selectedId) : null;
+            $this->codeWin->openForControl($rec);
+        }
         if ($this->isButtonClicked('btnExportRc')) {
+            $this->codeWin->syncProjectFolder();
             $this->io->exportRunnableApp();
         }
+        if ($this->isButtonClicked('btnRunApp')) {
+            $this->codeWin->syncProjectFolder();
+            $avisFile = $this->st->projectDir . '\\' . $this->st->formName . '.avis';
+            if (!file_exists($avisFile)) {
+                $this->io->exportRunnableApp();
+            }
+            $escFile = str_replace(['\\', '"'], ['\\\\', '\"'], $avisFile);
+            $this->st->win->ffi->CbordExec("ShellExecuteA(0, \"open\", \"$escFile\", \"\", \"\", 1)");
+            $this->st->setStatus("Launched {$avisFile}");
+        }
 
-        $this->canvas->pollMouse();
+        $this->canvas->pollMouse(function(array $rec) {
+            $this->codeWin->openForControl($rec);
+        });
+
+        $this->codeWin->tick();
     }
 
     public function cleanup(): void {

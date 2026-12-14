@@ -2,6 +2,7 @@
 require_once __DIR__ . '\window_runner.php';
 require_once __DIR__ . '\controls_runner.php';
 require_once __DIR__ . '\proc_runner.php';
+require_once __DIR__ . '\events_runner.php';
 
 $rcPath = $argv[1] ?? '';
 if ($rcPath === '' || !file_exists($rcPath)) {
@@ -38,7 +39,7 @@ if ($jsonText === '') {
     exit(1);
 }
 
-// 2. Validate JSON via avis_json.dll when available, then decode structure
+// 2. Validate JSON via avis_json.dll when available
 $extDir = realpath(__DIR__ . '\..\..\..\ext') ?: '';
 $jsonDllPath = ($extDir !== '' && file_exists($extDir . '\avis_json.dll'))
     ? ($extDir . '\avis_json.dll')
@@ -59,9 +60,8 @@ if (file_exists($jsonDllPath) && $jsonFile !== '') {
             $wBuf[$i] = $bytes[$i];
         }
         $doc = $jFfi->AvisJson_ParseFileW($wBuf);
-
         if ($doc === 0) {
-            exit(1); // Invalid JSON according to avis_json.dll
+            exit(1);
         }
         $jFfi->AvisJson_Free($doc);
     }
@@ -79,14 +79,13 @@ $ffi = FFI::cdef("
     intptr_t CbordExec(const char* expr);
 ", $dllName);
 
-// 4. Preload all DLLs declared in JSON "preload" array via LoadLibraryA
+// 4. Preload all DLLs declared in JSON "preload" array
 $preloadedModules = [];
 foreach ($appSpec['preload'] ?? [] as $modEntry) {
     $modPath = is_array($modEntry) ? ($modEntry['dll'] ?? '') : (string)$modEntry;
     $modPath = trim($modPath);
     if ($modPath === '') continue;
 
-    // Resolve relative to ext\ if bare filename isn't in CWD
     if ($extDir !== '' && strpos($modPath, '\\') === false && !file_exists($modPath) && file_exists($extDir . '\\' . $modPath)) {
         $modPath = $extDir . '\\' . $modPath;
     }
@@ -98,7 +97,7 @@ foreach ($appSpec['preload'] ?? [] as $modEntry) {
     }
 }
 
-// 5. Initialize Window Runner
+// 5. Initialize Window & Controls Runners
 $winRunner = new AvisWindowRunner($ffi);
 $winRunner->registerClass($appSpec['class'] ?? []);
 $hwnd = $winRunner->createWindow($appSpec['window'] ?? []);
@@ -107,22 +106,30 @@ if ($hwnd <= 0) {
     exit(1);
 }
 
-// 6. Initialize Controls Runner
 $ctrlsRunner = new AvisControlsRunner($winRunner);
 $ctrlsRunner->buildAll($appSpec['controls'] ?? []);
 
-// 7. Initialize Proc Runner & run onInit
+// 6. Initialize Proc Runner & run onInit
 $procRunner = new AvisProcRunner($winRunner, $ctrlsRunner);
 $procs      = $appSpec['procs'] ?? [];
-
 $procRunner->runProcList($procs['onInit'] ?? []);
 
-// 8. Run Message Loop with onLoop procs
-$winRunner->runLoop($appSpec['loop'] ?? [], function() use ($procRunner, $procs) {
+// 7. Load VB-style Code-Behind & fire Form_Load($ctx)
+$eventsRunner = new AvisEventsRunner($winRunner, $ctrlsRunner);
+$codeBehind   = $appSpec['codeBehind'] ?? '';
+if ($codeBehind !== '' && !preg_match('/^[a-zA-Z]:\\\\/', $codeBehind) && $jsonFile !== '') {
+    $codeBehind = dirname($jsonFile) . '\\' . str_replace('/', '\\', $codeBehind);
+}
+$eventsRunner->loadCodeBehind($codeBehind, $appSpec['controls'] ?? [], $appSpec['events'] ?? []);
+
+// 8. Run Message Loop with onLoop procs + VB event polling
+$winRunner->runLoop($appSpec['loop'] ?? [], function() use ($procRunner, $procs, $eventsRunner) {
     $procRunner->runProcList($procs['onLoop'] ?? []);
+    $eventsRunner->pollEvents();
 });
 
-// 9. Run onCleanup procs, unregister class, and free preloaded DLLs
+// 9. Fire Form_Unload($ctx), run onCleanup, unregister class, and free preloaded DLLs
+$eventsRunner->unload();
 $procRunner->runProcList($procs['onCleanup'] ?? []);
 $winRunner->cleanup();
 

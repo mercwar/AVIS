@@ -1,0 +1,51 @@
+{
+    "dll": "cbord.dll",
+    "preload": [
+        "avis_root.dll",
+        "avis_tracker.dll",
+        "avis_fio.dll",
+        "avis_box.dll",
+        "avis_json.dll",
+        "comctl32.dll"
+    ],
+    "codeBehind": "MyFirstApp.code.php",
+    "events": {
+        "Form_Load": "Form_Load",
+        "Form_Unload": "Form_Unload"
+    },
+    "class": {
+        "name": "AVIS_DESIGNED_MYFIRSTAPP",
+        "style": [
+            "CS_HREDRAW",
+            "CS_VREDRAW"
+        ],
+        "wndProc": {
+            "module": "user32.dll",
+            "symbol": "DefWindowProcA"
+        },
+        "cursor": "IDC_ARROW",
+        "background": "COLOR_WINDOW"
+    },
+    "window": {
+        "title": "MyFirstApp",
+        "style": [
+            "WS_VISIBLE",
+            "WS_OVERLAPPEDWINDOW"
+        ],
+        "x": 240,
+        "y": 180,
+        "width": 560,
+        "height": 532,
+        "show": "SW_SHOW"
+    },
+    "controls": [],
+    "procs": {
+        "onInit": [],
+        "onLoop": [],
+        "onCleanup": []
+    },
+    "loop": {
+        "peekFlag": "PM_REMOVE",
+        "sleepMs": 15
+    }
+}

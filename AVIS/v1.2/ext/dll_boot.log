@@ -1,10 +1,13 @@
 [BOOT] Avis_EntryW started
 C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.2\ext
 [MODE 0] Execute Script
-C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.2\template\win\designer\designer.avis
+C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.2\template\win\designer\projects\MyFirstApp\MyFirstApp.avis
 [SAPI] php_embed_init...
 [SAPI] php_embed_init OK
 [EXEC] php_execute_script...
+[SHUTDOWN] php_embed_shutdown...
+[SHUTDOWN] complete
+[EXIT] Avis_EntryW finished
 [SHUTDOWN] php_embed_shutdown...
 [SHUTDOWN] complete
 [EXIT] Avis_EntryW finished

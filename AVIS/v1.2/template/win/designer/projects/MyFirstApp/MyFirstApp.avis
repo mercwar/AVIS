@@ -1,0 +1,6 @@
+<?php
+$runner = realpath(__DIR__ . '\..\..\..\common\runner.php');
+$rcFile = __DIR__ . '\MyFirstApp.rc';
+$argv = [$runner, $rcFile];
+$argc = 2;
+require $runner;

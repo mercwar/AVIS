@@ -7,6 +7,8 @@ class AvisDesignerCanvas {
     private bool $resizing = false;
     private int $dragOffsetX = 0;
     private int $dragOffsetY = 0;
+    private float $lastClickTime = 0.0;
+    private int $lastClickId = 0;
 
     public function __construct(AvisDesignerState $st, AvisDesignerInspector $inspector) {
         $this->st        = $st;
@@ -52,7 +54,7 @@ class AvisDesignerCanvas {
         $this->st->putRecord($id, $record);
         $this->st->controlIds[] = $id;
         $this->inspector->selectControl($id);
-        $this->st->setStatus("Added {$cls} ({$name}) [ID={$id}]");
+        $this->st->setStatus("Added {$cls} ({$name}) [ID={$id}] — Double-click to edit code");
         return $id;
     }
 
@@ -73,7 +75,7 @@ class AvisDesignerCanvas {
         $this->st->selectedId = 0;
     }
 
-    public function pollMouse(): void {
+    public function pollMouse(?callable $onDoubleClick = null): void {
         $lDown = (((int)$this->st->win->ffi->CbordExec("GetAsyncKeyState(1)") & 0x8000) !== 0);
         $shift = (((int)$this->st->win->ffi->CbordExec("GetAsyncKeyState(16)") & 0x8000) !== 0);
 
@@ -126,6 +128,20 @@ class AvisDesignerCanvas {
 
             if ($mx >= $rec['x'] && $mx <= ($rec['x'] + $rec['w']) &&
                 $my >= $rec['y'] && $my <= ($rec['y'] + $rec['h'])) {
+
+                $now = microtime(true);
+                if ($cid === $this->lastClickId && ($now - $this->lastClickTime) < 0.40) {
+                    $this->lastClickTime = 0.0;
+                    $this->dragging = false;
+                    $this->resizing = false;
+                    if ($onDoubleClick !== null) {
+                        $onDoubleClick($rec);
+                    }
+                    return;
+                }
+
+                $this->lastClickId   = $cid;
+                $this->lastClickTime = $now;
                 $this->inspector->selectControl($cid);
                 $this->dragOffsetX = $mx - $rec['x'];
                 $this->dragOffsetY = $my - $rec['y'];

@@ -14,7 +14,7 @@
     "background": "COLOR_WINDOW"
   },
   "window": {
-    "title": "AVIS Visual Form Designer (VB Studio)",
+    "title": "AVIS Visual Form Designer (CVBPHP Studio)",
     "style": ["WS_VISIBLE", "WS_OVERLAPPEDWINDOW"],
     "x": 120,
     "y": 90,
@@ -22,11 +22,15 @@
     "height": 620,
     "show": "SW_SHOW"
   },
-  "controls": [
-    { "id": 10, "name": "btnSaveForm",   "class": "BUTTON", "text": "Save Form",    "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12,  "y": 10, "width": 95,  "height": 26 },
-    { "id": 11, "name": "btnLoadForm",   "class": "BUTTON", "text": "Load Form",    "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 115, "y": 10, "width": 95,  "height": 26 },
-    { "id": 12, "name": "btnExportRc",   "class": "BUTTON", "text": "Build .RC App","style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 218, "y": 10, "width": 110, "height": 26 },
-    { "id": 13, "name": "btnDeleteCtrl", "class": "BUTTON", "text": "Delete Ctrl",  "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 336, "y": 10, "width": 95,  "height": 26 },
+    "controls": [
+    { "id": 8,  "name": "lblProjectDir", "class": "STATIC", "text": "App Dir:",      "style": ["WS_CHILD", "WS_VISIBLE"], "x": 12,  "y": 14, "width": 52, "height": 20 },
+    { "id": 9,  "name": "txtProjectDir", "class": "EDIT",   "text": "MyFirstApp",    "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 66, "y": 11, "width": 135, "height": 24 },
+    { "id": 10, "name": "btnSaveForm",   "class": "BUTTON", "text": "Save Form",     "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 210, "y": 10, "width": 85,  "height": 26 },
+    { "id": 11, "name": "btnLoadForm",   "class": "BUTTON", "text": "Load Form",     "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 302, "y": 10, "width": 85,  "height": 26 },
+    { "id": 12, "name": "btnViewCode",   "class": "BUTTON", "text": "View Code",     "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 394, "y": 10, "width": 85,  "height": 26 },
+    { "id": 13, "name": "btnExportRc",   "class": "BUTTON", "text": "Build .RC App", "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 486, "y": 10, "width": 100, "height": 26 },
+    { "id": 14, "name": "btnRunApp",     "class": "BUTTON", "text": "Run App",       "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 592, "y": 10, "width": 75,  "height": 26 },
+    { "id": 15, "name": "btnDeleteCtrl", "class": "BUTTON", "text": "Delete Ctrl",   "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 673, "y": 10, "width": 85,  "height": 26 },
 
     { "id": 20, "name": "lblToolbox",    "class": "STATIC", "text": "TOOLBOX",      "style": ["WS_CHILD", "WS_VISIBLE"], "x": 12, "y": 48,  "width": 140, "height": 20 },
     { "id": 21, "name": "toolButton",    "class": "BUTTON", "text": "+ Button",     "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 72,  "width": 140, "height": 28 },
@@ -56,6 +60,7 @@
 
     { "id": 60, "name": "statusLabel",   "class": "STATIC", "text": "Initializing...", "style": ["WS_CHILD", "WS_VISIBLE"], "x": 12, "y": 550, "width": 920, "height": 22 }
   ],
+
   "procs": {
     "onInit": [
       {
