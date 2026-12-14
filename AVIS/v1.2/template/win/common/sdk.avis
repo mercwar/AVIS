@@ -1,0 +1,8 @@
+<?php
+$runner = __DIR__ . '\runner.php';
+$rcFile = __DIR__ . '\app.rc';
+
+$argv = [$runner, $rcFile];
+$argc = 2;
+
+require $runner;

@@ -1,7 +1,7 @@
 [BOOT] Avis_EntryW started
 C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.2\ext
 [MODE 0] Execute Script
-C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.2\template\avis_rc_browser.avis
+C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.2\template\win\common\sdk.avis
 [SAPI] php_embed_init...
 [SAPI] php_embed_init OK
 [EXEC] php_execute_script...

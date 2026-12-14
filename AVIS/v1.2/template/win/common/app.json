@@ -1,0 +1,85 @@
+{
+  "dll": "cbord.dll",
+  "class": {
+    "name": "AVIS_COMMON_BROWSER",
+    "style": ["CS_HREDRAW", "CS_VREDRAW"],
+    "wndProc": { "module": "user32.dll", "symbol": "DefWindowProcA" },
+    "cursor": "IDC_ARROW",
+    "background": "COLOR_WINDOW"
+  },
+  "window": {
+    "title": "AVIS SDK",
+    "style": ["WS_VISIBLE", "WS_OVERLAPPEDWINDOW"],
+    "x": 200,
+    "y": 150,
+    "width": 700,
+    "height": 540,
+    "show": "SW_SHOW"
+  },
+  "controls": [
+    {
+      "id": 101,
+      "name": "dllCombo",
+      "class": "COMBOBOX",
+      "text": "",
+      "style": ["WS_CHILD", "WS_VISIBLE", "CBS_DROPDOWNLIST", "WS_VSCROLL"],
+      "x": 15,
+      "y": 15,
+      "width": 520,
+      "height": 300
+    },
+    {
+      "id": 103,
+      "name": "copyBtn",
+      "class": "BUTTON",
+      "text": "Copy Table",
+      "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"],
+      "x": 545,
+      "y": 14,
+      "width": 120,
+      "height": 26
+    },
+    {
+      "id": 102,
+      "name": "protoEdit",
+      "class": "EDIT",
+      "text": "",
+      "exStyle": ["WS_EX_CLIENTEDGE"],
+      "style": ["WS_CHILD", "WS_VISIBLE", "ES_MULTILINE", "ES_READONLY", "WS_VSCROLL", "WS_HSCROLL"],
+      "x": 15,
+      "y": 50,
+      "width": 650,
+      "height": 435
+    }
+  ],
+  "procs": {
+    "onInit": [
+      {
+        "op": "load_rc_tables",
+        "combo": "dllCombo",
+        "edit": "protoEdit",
+        "resFile": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.2\\dll\\master_out\\avis_master.res"
+      }
+    ],
+    "onLoop": [
+      {
+        "op": "sync_combo_table",
+        "combo": "dllCombo",
+        "edit": "protoEdit"
+      },
+      {
+        "op": "on_button_click",
+        "button": "copyBtn",
+        "do": [
+          { "op": "copy_text" },
+          { "op": "set_text", "target": "copyBtn", "text": "Copied!" }
+        ]
+      }
+    ],
+    "onCleanup": []
+  },
+  "loop": {
+    "peekFlag": "PM_REMOVE",
+    "sleepMs": 15
+  }
+}
