@@ -35,6 +35,9 @@ class AvisDesignerCanvas {
         if ($hCtrl <= 0) {
             return 0;
         }
+if ($this->st->hUiFont > 0) {
+    $this->st->win->ffi->CbordExec("SendMessageA($hCtrl, 0x0030, {$this->st->hUiFont}, 1)");
+}
 
         $this->st->win->ffi->CbordExec("SetWindowPos($hCtrl, 0, $x, $y, $w, $h, 0x0040)");
 

@@ -3,6 +3,7 @@ require_once __DIR__ . '\window_runner.php';
 require_once __DIR__ . '\controls_runner.php';
 require_once __DIR__ . '\proc_runner.php';
 require_once __DIR__ . '\events_runner.php';
+require_once __DIR__ . '\theme_runner.php';
 
 $rcPath = $argv[1] ?? '';
 if ($rcPath === '' || !file_exists($rcPath)) {
@@ -109,6 +110,13 @@ if ($hwnd <= 0) {
 $ctrlsRunner = new AvisControlsRunner($winRunner);
 $ctrlsRunner->buildAll($appSpec['controls'] ?? []);
 
+// Apply Robo Fire Gem Blackglass & Gold theme when enabled
+$themeRunner = null;
+if (($appSpec['theme'] ?? '') === 'fire_gem_gold') {
+    $themeRunner = new AvisThemeRunner($winRunner);
+    $themeRunner->applyBlackglassGold($hwnd, $appSpec['controls'] ?? [], $ctrlsRunner->handles);
+}
+
 // 6. Initialize Proc Runner & run onInit
 $procRunner = new AvisProcRunner($winRunner, $ctrlsRunner);
 $procs      = $appSpec['procs'] ?? [];
@@ -122,10 +130,13 @@ if ($codeBehind !== '' && !preg_match('/^[a-zA-Z]:\\\\/', $codeBehind) && $jsonF
 }
 $eventsRunner->loadCodeBehind($codeBehind, $appSpec['controls'] ?? [], $appSpec['events'] ?? []);
 
-// 8. Run Message Loop with onLoop procs + VB event polling
-$winRunner->runLoop($appSpec['loop'] ?? [], function() use ($procRunner, $procs, $eventsRunner) {
+// 8. Run Message Loop with onLoop procs, VB event polling & theme overlay repaint
+$winRunner->runLoop($appSpec['loop'] ?? [], function() use ($procRunner, $procs, $eventsRunner, $themeRunner) {
     $procRunner->runProcList($procs['onLoop'] ?? []);
     $eventsRunner->pollEvents();
+    if ($themeRunner !== null) {
+        $themeRunner->paintOverlay();
+    }
 });
 
 // 9. Fire Form_Unload($ctx), run onCleanup, unregister class, and free preloaded DLLs

@@ -14,10 +14,11 @@ class AvisDesignerState {
     public string $projectDir = '';
     public string $formName = 'UntitledForm';
 
-    public int $canvasX = 165;
-    public int $canvasY = 48;
-    public int $canvasW = 540;
-    public int $canvasH = 490;
+    public int $canvasX = 186;
+    public int $canvasY = 53;
+    public int $canvasW = 560;
+    public int $canvasH = 513;
+    public int $hUiFont = 0;
 
     public function __construct(AvisWindowRunner $win, AvisControlsRunner $ctrls) {
         $this->win   = $win;
@@ -70,10 +71,39 @@ class AvisDesignerState {
             $this->rootFfi->AvisRoot_EnsureDirW($this->toWide($this->projectDir));
         }
 
-        $this->canvasX = (int)($step['canvasX'] ?? 165);
-        $this->canvasY = (int)($step['canvasY'] ?? 48);
-        $this->canvasW = (int)($step['canvasW'] ?? 540);
-        $this->canvasH = (int)($step['canvasH'] ?? 490);
+        $this->canvasX = (int)($step['canvasX'] ?? 186);
+        $this->canvasY = (int)($step['canvasY'] ?? 53);
+        $this->canvasW = (int)($step['canvasW'] ?? 560);
+        $this->canvasH = (int)($step['canvasH'] ?? 513);
+
+        $this->applyStudioTheme();
+    }
+
+    public function applyStudioTheme(): void {
+        $this->hUiFont = (int)$this->win->ffi->CbordExec(
+            'CreateFontA(-15, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")'
+        );
+        if ($this->hUiFont <= 0) {
+            $this->hUiFont = (int)$this->win->ffi->CbordExec('GetStockObject(17)'); // DEFAULT_GUI_FONT fallback
+        }
+        if ($this->hUiFont <= 0) return;
+
+        $ctrlKeys = [
+            'lblProjectDir', 'txtProjectDir', 'btnSaveForm', 'btnLoadForm',
+            'btnViewCode', 'btnExportRc', 'btnRunApp', 'btnDeleteCtrl',
+            'grpToolbox', 'lblToolbox', 'toolButton', 'toolTextBox', 'toolLabel',
+            'toolCheckBox', 'toolComboBox', 'toolListBox', 'toolProgress',
+            'grpProps', 'lblProps', 'lblName', 'propName', 'lblText', 'propText',
+            'lblX', 'propX', 'lblY', 'propY', 'lblW', 'propW', 'lblH', 'propH',
+            'btnApplyProps', 'statusLabel'
+        ];
+
+        foreach ($ctrlKeys as $key) {
+            $h = $this->ctrls->get($key);
+            if ($h > 0) {
+                $this->win->ffi->CbordExec("SendMessageA($h, 0x0030, {$this->hUiFont}, 1)"); // WM_SETFONT
+            }
+        }
     }
 
     public function putRecord(int $id, array $rec): void {
@@ -140,7 +170,6 @@ class AvisDesignerState {
         }
         return $wBuf;
     }
-
 
     public function shutdown(): void {
         if ($this->trackFfi !== null) {

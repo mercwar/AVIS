@@ -176,5 +176,19 @@ class AvisDesignerCodeWin {
         $this->hCodeEdit = (int)$ffi->CbordExec(
             "CreateWindowExA(0x200, \"EDIT\", \"\", 0x503010C4, 12, 46, 700, 425, {$this->hCodeWin}, 903, $hInst, 0)"
         );
+		        // Apply Robo Fire Gem Blackglass & Gold to the Code Window
+        $theme = new AvisThemeRunner($this->st->win);
+        $theme->applyBlackglassGold($this->hCodeWin, [$this->hSaveBtn, $this->hCloseBtn, $this->hCodeEdit]);
+
+        // Set crisp 10pt Consolas font for PHP code editing
+        $hCodeFont = (int)$ffi->CbordExec('CreateFontA(-16, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Consolas")');
+        if ($hCodeFont > 0) {
+            $ffi->CbordExec("SendMessageA({$this->hCodeEdit}, 0x0030, $hCodeFont, 1)");
+        }
+        if ($this->st->hUiFont > 0) {
+            $ffi->CbordExec("SendMessageA({$this->hSaveBtn}, 0x0030, {$this->st->hUiFont}, 1)");
+            $ffi->CbordExec("SendMessageA({$this->hCloseBtn}, 0x0030, {$this->st->hUiFont}, 1)");
+        }
+
     }
 }

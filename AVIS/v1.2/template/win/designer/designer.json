@@ -1,5 +1,6 @@
 {
   "dll": "cbord.dll",
+  "theme": "fire_gem_gold",
   "preload": [
     "avis_root.dll",
     "avis_tracker.dll",
@@ -11,55 +12,58 @@
     "style": ["CS_HREDRAW", "CS_VREDRAW"],
     "wndProc": { "module": "user32.dll", "symbol": "DefWindowProcA" },
     "cursor": "IDC_ARROW",
-    "background": "COLOR_WINDOW"
+    "background": "0x00181114"
   },
+
   "window": {
-    "title": "AVIS Visual Form Designer (CVBPHP Studio)",
+    "title": "[ CVBPHP STUDIO // ROBO FIRE GEM EDITION ]",
     "style": ["WS_VISIBLE", "WS_OVERLAPPEDWINDOW"],
-    "x": 120,
-    "y": 90,
-    "width": 960,
-    "height": 620,
+    "x": 100,
+    "y": 70,
+    "width": 1020,
+    "height": 650,
     "show": "SW_SHOW"
   },
-    "controls": [
-    { "id": 8,  "name": "lblProjectDir", "class": "STATIC", "text": "App Dir:",      "style": ["WS_CHILD", "WS_VISIBLE"], "x": 12,  "y": 14, "width": 52, "height": 20 },
-    { "id": 9,  "name": "txtProjectDir", "class": "EDIT",   "text": "MyFirstApp",    "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 66, "y": 11, "width": 135, "height": 24 },
-    { "id": 10, "name": "btnSaveForm",   "class": "BUTTON", "text": "Save Form",     "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 210, "y": 10, "width": 85,  "height": 26 },
-    { "id": 11, "name": "btnLoadForm",   "class": "BUTTON", "text": "Load Form",     "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 302, "y": 10, "width": 85,  "height": 26 },
-    { "id": 12, "name": "btnViewCode",   "class": "BUTTON", "text": "View Code",     "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 394, "y": 10, "width": 85,  "height": 26 },
-    { "id": 13, "name": "btnExportRc",   "class": "BUTTON", "text": "Build .RC App", "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 486, "y": 10, "width": 100, "height": 26 },
-    { "id": 14, "name": "btnRunApp",     "class": "BUTTON", "text": "Run App",       "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 592, "y": 10, "width": 75,  "height": 26 },
-    { "id": 15, "name": "btnDeleteCtrl", "class": "BUTTON", "text": "Delete Ctrl",   "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 673, "y": 10, "width": 85,  "height": 26 },
 
-    { "id": 20, "name": "lblToolbox",    "class": "STATIC", "text": "TOOLBOX",      "style": ["WS_CHILD", "WS_VISIBLE"], "x": 12, "y": 48,  "width": 140, "height": 20 },
-    { "id": 21, "name": "toolButton",    "class": "BUTTON", "text": "+ Button",     "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 72,  "width": 140, "height": 28 },
-    { "id": 22, "name": "toolTextBox",   "class": "BUTTON", "text": "+ TextBox",    "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 106, "width": 140, "height": 28 },
-    { "id": 23, "name": "toolLabel",     "class": "BUTTON", "text": "+ Label",      "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 140, "width": 140, "height": 28 },
-    { "id": 24, "name": "toolCheckBox",  "class": "BUTTON", "text": "+ CheckBox",   "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 174, "width": 140, "height": 28 },
-    { "id": 25, "name": "toolComboBox",  "class": "BUTTON", "text": "+ ComboBox",   "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 208, "width": 140, "height": 28 },
-    { "id": 26, "name": "toolListBox",   "class": "BUTTON", "text": "+ ListBox",    "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 242, "width": 140, "height": 28 },
-    { "id": 27, "name": "toolProgress",  "class": "BUTTON", "text": "+ ProgressBar","style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 276, "width": 140, "height": 28 },
+  "controls": [
+    { "id": 8,  "name": "lblProjectDir", "class": "STATIC", "text": "Project Dir:",   "style": ["WS_CHILD", "WS_VISIBLE", 512], "x": 14, "y": 14, "width": 72, "height": 22 },
+    { "id": 9,  "name": "txtProjectDir", "class": "EDIT",   "text": "MyFirstApp",     "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 90, "y": 12, "width": 150, "height": 24 },
+    { "id": 10, "name": "btnSaveForm",   "class": "BUTTON", "text": "Save Form",      "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 250, "y": 11, "width": 90,  "height": 26 },
+    { "id": 11, "name": "btnLoadForm",   "class": "BUTTON", "text": "Load Form",      "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 346, "y": 11, "width": 90,  "height": 26 },
+    { "id": 12, "name": "btnViewCode",   "class": "BUTTON", "text": "View Code",      "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 442, "y": 11, "width": 90,  "height": 26 },
+    { "id": 13, "name": "btnExportRc",   "class": "BUTTON", "text": "Build .RC App",  "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 538, "y": 11, "width": 105, "height": 26 },
+    { "id": 14, "name": "btnRunApp",     "class": "BUTTON", "text": "Run App",        "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 649, "y": 11, "width": 85,  "height": 26 },
+    { "id": 15, "name": "btnDeleteCtrl", "class": "BUTTON", "text": "Delete Ctrl",    "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 740, "y": 11, "width": 90,  "height": 26 },
 
-    { "id": 30, "name": "formCanvas",    "class": "STATIC", "text": "", "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE"], "x": 165, "y": 48, "width": 540, "height": 490 },
+    { "id": 20, "name": "grpToolbox",    "class": "BUTTON", "text": " Toolbox ",      "style": ["WS_CHILD", "WS_VISIBLE", 7], "x": 14, "y": 46, "width": 160, "height": 520 },
+    { "id": 21, "name": "toolButton",    "class": "BUTTON", "text": "CommandButton",  "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 26, "y": 72,  "width": 136, "height": 30 },
+    { "id": 22, "name": "toolTextBox",   "class": "BUTTON", "text": "TextBox",        "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 26, "y": 108, "width": 136, "height": 30 },
+    { "id": 23, "name": "toolLabel",     "class": "BUTTON", "text": "Label",          "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 26, "y": 144, "width": 136, "height": 30 },
+    { "id": 24, "name": "toolCheckBox",  "class": "BUTTON", "text": "CheckBox",       "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 26, "y": 180, "width": 136, "height": 30 },
+    { "id": 25, "name": "toolComboBox",  "class": "BUTTON", "text": "ComboBox",       "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 26, "y": 216, "width": 136, "height": 30 },
+    { "id": 26, "name": "toolListBox",   "class": "BUTTON", "text": "ListBox",        "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 26, "y": 252, "width": 136, "height": 30 },
+    { "id": 27, "name": "toolProgress",  "class": "BUTTON", "text": "ProgressBar",    "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 26, "y": 288, "width": 136, "height": 30 },
 
-    { "id": 40, "name": "lblProps",      "class": "STATIC", "text": "PROPERTIES",   "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 48,  "width": 210, "height": 20 },
-    { "id": 41, "name": "lblName",       "class": "STATIC", "text": "Name:",        "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 76,  "width": 60,  "height": 20 },
-    { "id": 42, "name": "propName",      "class": "EDIT",   "text": "",             "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 785, "y": 74, "width": 145, "height": 24 },
-    { "id": 43, "name": "lblText",       "class": "STATIC", "text": "Caption:",     "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 108, "width": 60,  "height": 20 },
-    { "id": 44, "name": "propText",      "class": "EDIT",   "text": "",             "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 785, "y": 106, "width": 145, "height": 24 },
-    { "id": 45, "name": "lblX",          "class": "STATIC", "text": "Left (X):",    "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 140, "width": 60,  "height": 20 },
-    { "id": 46, "name": "propX",         "class": "EDIT",   "text": "0",            "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 785, "y": 138, "width": 145, "height": 24 },
-    { "id": 47, "name": "lblY",          "class": "STATIC", "text": "Top (Y):",     "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 172, "width": 60,  "height": 20 },
-    { "id": 48, "name": "propY",         "class": "EDIT",   "text": "0",            "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 785, "y": 170, "width": 145, "height": 24 },
-    { "id": 49, "name": "lblW",          "class": "STATIC", "text": "Width:",       "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 204, "width": 60,  "height": 20 },
-    { "id": 50, "name": "propW",         "class": "EDIT",   "text": "100",          "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 785, "y": 202, "width": 145, "height": 24 },
-    { "id": 51, "name": "lblH",          "class": "STATIC", "text": "Height:",      "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 236, "width": 60,  "height": 20 },
-    { "id": 52, "name": "propH",         "class": "EDIT",   "text": "26",           "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 785, "y": 234, "width": 145, "height": 24 },
-    { "id": 53, "name": "btnApplyProps", "class": "BUTTON", "text": "Apply Properties", "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 720, "y": 272, "width": 210, "height": 28 },
+    { "id": 30, "name": "formCanvas",    "class": "STATIC", "text": "", "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE"], "x": 186, "y": 53, "width": 560, "height": 513 },
 
-    { "id": 60, "name": "statusLabel",   "class": "STATIC", "text": "Initializing...", "style": ["WS_CHILD", "WS_VISIBLE"], "x": 12, "y": 550, "width": 920, "height": 22 }
+    { "id": 40, "name": "grpProps",      "class": "BUTTON", "text": " Properties ",   "style": ["WS_CHILD", "WS_VISIBLE", 7], "x": 758, "y": 46, "width": 234, "height": 520 },
+    { "id": 41, "name": "lblName",       "class": "STATIC", "text": "Name:",          "style": ["WS_CHILD", "WS_VISIBLE", 512], "x": 770, "y": 76,  "width": 64, "height": 22 },
+    { "id": 42, "name": "propName",      "class": "EDIT",   "text": "",               "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 838, "y": 74,  "width": 140, "height": 24 },
+    { "id": 43, "name": "lblText",       "class": "STATIC", "text": "Caption:",       "style": ["WS_CHILD", "WS_VISIBLE", 512], "x": 770, "y": 108, "width": 64, "height": 22 },
+    { "id": 44, "name": "propText",      "class": "EDIT",   "text": "",               "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 838, "y": 106, "width": 140, "height": 24 },
+    { "id": 45, "name": "lblX",          "class": "STATIC", "text": "Left (X):",      "style": ["WS_CHILD", "WS_VISIBLE", 512], "x": 770, "y": 140, "width": 64, "height": 22 },
+    { "id": 46, "name": "propX",         "class": "EDIT",   "text": "0",              "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 838, "y": 138, "width": 140, "height": 24 },
+    { "id": 47, "name": "lblY",          "class": "STATIC", "text": "Top (Y):",       "style": ["WS_CHILD", "WS_VISIBLE", 512], "x": 770, "y": 172, "width": 64, "height": 22 },
+    { "id": 48, "name": "propY",         "class": "EDIT",   "text": "0",              "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 838, "y": 170, "width": 140, "height": 24 },
+    { "id": 49, "name": "lblW",          "class": "STATIC", "text": "Width:",         "style": ["WS_CHILD", "WS_VISIBLE", 512], "x": 770, "y": 204, "width": 64, "height": 22 },
+    { "id": 50, "name": "propW",         "class": "EDIT",   "text": "100",            "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 838, "y": 202, "width": 140, "height": 24 },
+    { "id": 51, "name": "lblH",          "class": "STATIC", "text": "Height:",        "style": ["WS_CHILD", "WS_VISIBLE", 512], "x": 770, "y": 236, "width": 64, "height": 22 },
+    { "id": 52, "name": "propH",         "class": "EDIT",   "text": "26",             "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 838, "y": 234, "width": 140, "height": 24 },
+    { "id": 53, "name": "btnApplyProps", "class": "BUTTON", "text": "Apply Properties", "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 770, "y": 274, "width": 208, "height": 30 },
+
+    { "id": 60, "name": "statusLabel",   "class": "STATIC", "text": "Initializing...", "exStyle": ["WS_EX_STATICEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 512], "x": 14, "y": 576, "width": 978, "height": 24 }
   ],
+
 
   "procs": {
     "onInit": [

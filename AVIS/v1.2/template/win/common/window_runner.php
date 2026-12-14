@@ -59,12 +59,18 @@ class AvisWindowRunner {
         }
         return $mask;
     }
-
     public function registerClass(array $clsSpec): void {
         $this->className = $clsSpec['name'] ?? 'AVIS_COMMON_WIN';
         $style   = $this->resolveConst($clsSpec['style'] ?? ['CS_HREDRAW', 'CS_VREDRAW']);
         $idc     = $this->resolveConst($clsSpec['cursor'] ?? 'IDC_ARROW', 32512);
-        $bgColor = $this->resolveConst($clsSpec['background'] ?? 'COLOR_WINDOW', 5);
+
+        $bgSpec = $clsSpec['background'] ?? 'COLOR_WINDOW';
+        if (is_string($bgSpec) && str_starts_with(strtolower($bgSpec), '0x')) {
+            $hBrush = (int)$this->ffi->CbordExec("CreateSolidBrush($bgSpec)");
+        } else {
+            $bgColor = $this->resolveConst($bgSpec, 5);
+            $hBrush  = $bgColor + 1;
+        }
 
         $procMod  = $clsSpec['wndProc']['module'] ?? 'user32.dll';
         $procSym  = $clsSpec['wndProc']['symbol'] ?? 'DefWindowProcA';
@@ -87,7 +93,7 @@ class AvisWindowRunner {
         $this->ffi->cast("intptr_t*", FFI::addr($wcx[8]))[0]  = $pWndProc;
         $this->ffi->cast("intptr_t*", FFI::addr($wcx[24]))[0] = $this->hInst;
         $this->ffi->cast("intptr_t*", FFI::addr($wcx[40]))[0] = $hCursor;
-        $this->ffi->cast("intptr_t*", FFI::addr($wcx[48]))[0] = $bgColor + 1;
+        $this->ffi->cast("intptr_t*", FFI::addr($wcx[48]))[0] = $hBrush;
         $this->ffi->cast("intptr_t*", FFI::addr($wcx[64]))[0] = $clsPtr;
 
         $this->ffi->CbordExec("RegisterClassExA($wcxPtr)");
