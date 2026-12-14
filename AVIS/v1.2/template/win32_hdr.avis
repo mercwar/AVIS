@@ -1,3 +1,2 @@
 <?php
-$cbord = dirname(__DIR__) . '\\dll\\projects\\cbord\\bin\\cbord.dll';
-shell_exec("rundll32.exe \"$cbord\",API MessageBox()");
+shell_exec('rundll32.exe cbord.dll,API MessageBox()');
