@@ -1,28 +1,75 @@
 <?php
-// win32_hdr.avis
-// Loads your already-compiled win32api.dll / windows_hdr.dll and calls MessageBox directly
+// cbord_test.avis
+// Loads cbord.dll (3,458 precompiled Win32 functions + 13,843 constants) and calls MessageBox directly
 
-$v12Root = dirname(__DIR__);
-$candidates = [
-    $v12Root . '\\ext\\win32api.dll',
-    $v12Root . '\\bin\\win32api.dll',
-    $v12Root . '\\ext\\windows_hdr.dll',
+$v12Root = realpath(__DIR__);
+while ($v12Root && !is_dir($v12Root . DIRECTORY_SEPARATOR . 'ext')) {
+    $parent = dirname($v12Root);
+    if ($parent === $v12Root) {
+        $v12Root = null;
+        break;
+    }
+    $v12Root = $parent;
+}
+
+if (!$v12Root) {
+    throw new RuntimeException("Could not locate AVIS root directory from " . __DIR__);
+}
+
+$cbordCandidates = [
+    $v12Root . '\\dll\\projects\\cbord\\bin\\cbord.dll',
+    $v12Root . '\\ext\\cbord.dll',
+    $v12Root . '\\bin\\cbord.dll',
 ];
 
-$win32Dll = null;
-foreach ($candidates as $path) {
-    if (is_file($path)) {
-        $win32Dll = $path;
+$cbordPath = null;
+foreach ($cbordCandidates as $cand) {
+    if (is_file($cand)) {
+        $cbordPath = $cand;
         break;
     }
 }
 
-if (!$win32Dll) {
-    throw new RuntimeException("Could not find win32api.dll or windows_hdr.dll in ext\\ or bin\\");
+if (!$cbordPath) {
+    throw new RuntimeException("cbord.dll not found in dll\\projects\\cbord\\bin\\ or ext\\");
 }
 
-$win32 = FFI::cdef("
-    int MessageBoxA(void* hWnd, const char* lpText, const char* lpCaption, unsigned int uType);
-", $win32Dll);
+// Bind cbord.dll exports (MessageBox is exported directly from cbord.dll)
+$cbord = FFI::cdef("
+    int      MessageBox(void* hWnd, const char* lpText, const char* lpCaption, unsigned int uType);
+    int      CbordGetConst(const char* name, intptr_t* outVal);
+    intptr_t CbordExec(const char* expr);
+", $cbordPath);
 
-$win32->MessageBoxA(null, "Called directly from " . basename($win32Dll) . "!", "AVIS Win32", 0x00040040);
+// Helper to look up any of the 13,843 precompiled Win32 constants inside cbord.dll
+$getConst = function (string $name) use ($cbord): int {
+    $val = $cbord->new("intptr_t");
+    if ($cbord->CbordGetConst($name, FFI::addr($val)) === 1) {
+        return (int)$val->cdata;
+    }
+    return 0;
+};
+
+$MB_OK              = $getConst('MB_OK');
+$MB_ICONINFORMATION = $getConst('MB_ICONINFORMATION');
+$MB_TOPMOST         = $getConst('MB_TOPMOST');
+
+// 1. Direct precompiled Win32 call on cbord.dll
+$cbord->MessageBox(
+    null,
+    "AVIS + CBORD Win32 DLL Test OK!\n\n" .
+    "Loaded DLL: $cbordPath\n" .
+    sprintf("Resolved Constants: MB_OK=0x%X | MB_ICONINFORMATION=0x%X | MB_TOPMOST=0x%X", $MB_OK, $MB_ICONINFORMATION, $MB_TOPMOST),
+    "AVIS + CBORD Win32",
+    $MB_OK | $MB_ICONINFORMATION | $MB_TOPMOST
+);
+
+// 2. Call any of the 3,458 precompiled Win32 functions via CbordExec() with zero extra FFI declarations
+$ticks = $cbord->CbordExec("GetTickCount64()");
+$cbord->CbordExec("MessageBeep(MB_ICONINFORMATION)");
+$cbord->MessageBox(
+    null,
+    "CbordExec(\"GetTickCount64()\") returned:\n{$ticks} ms uptime",
+    "AVIS + CBORD Dynamic Call",
+    $MB_OK | $MB_ICONINFORMATION | $MB_TOPMOST
+);
