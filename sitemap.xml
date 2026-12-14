@@ -2431,9 +2431,6 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/designer/projects/MyFirstApp/MyFirstApp.code.php</loc>
   </url>
   <url>
-    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/designer/projects/MyFirstApp/MyFirstApp.design.json</loc>
-  </url>
-  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/designer/projects/MyFirstApp/MyFirstApp.rc</loc>
   </url>
   <url>
@@ -2473,6 +2470,9 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/designer/designer_state.php</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/designer/designer_scintilla.php</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/designer/designer_io.php</loc>
   </url>
   <url>
@@ -2486,6 +2486,9 @@
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/scan_runner.php</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/theme_gdi.php</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/proc_runner.php</loc>
