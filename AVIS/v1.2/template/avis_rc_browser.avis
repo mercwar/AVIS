@@ -1,8 +1,0 @@
-<?php
-$runner = __DIR__ . '\avis_runner.php';
-$rcFile = __DIR__ . '\rc_browser.rc';
-
-$argv = [$runner, $rcFile];
-$argc = 2;
-
-require $runner;

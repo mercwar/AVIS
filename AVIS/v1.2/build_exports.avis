@@ -1,0 +1,74 @@
+<?php
+$root   = 'C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.2';
+if (is_dir(__DIR__ . '\ext')) {
+    $root = __DIR__;
+}
+$root   = rtrim($root, '\\/');
+$ext    = $root . '\ext';
+$boxDir = $root . '\dll\projects\box';
+$script = $root . '\build_exports_csv.php';
+
+// 1. Check or compile avis_box.dll
+if (!file_exists($ext . '\avis_box.dll')) {
+    $vcvars = '';
+    foreach (['2022', '2019', '2017'] as $ver) {
+        foreach (['Community', 'Professional', 'Enterprise', 'BuildTools'] as $ed) {
+            $cand = "C:\\Program Files\\Microsoft Visual Studio\\{$ver}\\{$ed}\\VC\\Auxiliary\\Build\\vcvars64.bat";
+            if (file_exists($cand)) {
+                $vcvars = $cand;
+                break 2;
+            }
+        }
+    }
+
+    $objBox = $ext . '\obj_box';
+    if (!is_dir($objBox)) {
+        mkdir($objBox, 0777, true);
+    }
+
+    $clCmd = 'cl /nologo /LD /MD /O2 /W3 /DAVIS_BOX_EXPORTS'
+           . ' /I"' . $root . '\dll\projects\root"'
+           . ' "' . $boxDir . '\*.c"'
+           . ' /Fo"' . $objBox . '\\"'
+           . ' /Fe"' . $ext . '\avis_box.dll"'
+           . ' user32.lib gdi32.lib comctl32.lib';
+
+    $fullBuild = ($vcvars !== '')
+        ? 'cmd /c "call "' . $vcvars . '" >nul 2>&1 && ' . $clCmd . '"'
+        : 'cmd /c "' . $clCmd . '"';
+
+    exec($fullBuild, $out, $buildRc);
+    if ($buildRc !== 0 || !file_exists($ext . '\avis_box.dll')) {
+        $errTxt = "Failed to compile avis_box.dll (exit {$buildRc}):\n" . implode("\n", $out);
+        pclose(popen('start "" rundll32.exe "' . $ext . '\cbord.dll",API MessageBoxA(0, "' . addslashes($errTxt) . '", "AVIS Build Error", 16)', 'r'));
+        exit(1);
+    }
+}
+
+// 2. Verify target PHP script exists
+if (!file_exists($script)) {
+    pclose(popen('start "" rundll32.exe "' . $ext . '\cbord.dll",API MessageBoxA(0, "Missing PHP script: ' . addslashes($script) . '", "AVIS Error", 16)', 'r'));
+    exit(1);
+}
+
+// 3. Execute build_exports_csv.php inside ext\ directory
+$prevDir = getcwd();
+chdir($ext);
+
+$phpLocal = $ext . '\php.exe';
+if (file_exists($phpLocal)) {
+    $runCmd = '"' . $phpLocal . '" -d extension=php_ffi.dll "' . $script . '"';
+} else {
+    $runCmd = 'php.exe -d extension=php_ffi.dll "' . $script . '"';
+}
+
+exec($runCmd . ' 2>&1', $runOut, $rc);
+chdir($prevDir);
+
+if ($rc !== 0) {
+    $errMsg = "Script exited with code {$rc}:\n" . implode("\n", array_slice($runOut, 0, 20));
+    pclose(popen('start "" rundll32.exe "' . $ext . '\cbord.dll",API MessageBoxA(0, "' . addslashes($errMsg) . '", "AVIS Script Error", 16)', 'r'));
+    exit($rc);
+}
+
+exit(0);

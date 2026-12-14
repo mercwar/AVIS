@@ -1,5 +1,5 @@
 <?php
-$runner = __DIR__ . '\runner.php';
+$runner = realpath(__DIR__ . '\..\common\runner.php');
 $rcFile = __DIR__ . '\app.rc';
 
 $argv = [$runner, $rcFile];

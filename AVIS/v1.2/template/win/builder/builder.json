@@ -1,0 +1,71 @@
+{
+  "dll": "cbord.dll",
+  "class": {
+    "name": "AVIS_COMMON_BUILDER",
+    "style": ["CS_HREDRAW", "CS_VREDRAW"],
+    "wndProc": { "module": "user32.dll", "symbol": "DefWindowProcA" },
+    "cursor": "IDC_ARROW",
+    "background": "COLOR_WINDOW"
+  },
+  "window": {
+    "title": "AVIS Export & RC Builder",
+    "style": ["WS_VISIBLE", "WS_OVERLAPPEDWINDOW"],
+    "x": 220,
+    "y": 160,
+    "width": 700,
+    "height": 480,
+    "show": "SW_SHOW"
+  },
+  "controls": [
+    {
+      "id": 201,
+      "name": "progBar",
+      "class": "msctls_progress32",
+      "text": "",
+      "style": ["WS_CHILD", "WS_VISIBLE", "PBS_SMOOTH"],
+      "x": 15,
+      "y": 15,
+      "width": 655,
+      "height": 24
+    },
+    {
+      "id": 202,
+      "name": "logEdit",
+      "class": "EDIT",
+      "text": "",
+      "exStyle": ["WS_EX_CLIENTEDGE"],
+      "style": ["WS_CHILD", "WS_VISIBLE", "ES_MULTILINE", "ES_READONLY", "WS_VSCROLL", "WS_HSCROLL"],
+      "x": 15,
+      "y": 48,
+      "width": 655,
+      "height": 380
+    }
+  ],
+  "procs": {
+    "onInit": [
+      {
+        "op": "scan_exports_init",
+        "progress": "progBar",
+        "log": "logEdit",
+        "projectsRoot": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.2\\dll\\projects",
+        "outDir": "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.2\\dll\\master_out",
+        "projects": [
+          "avis_new_mod", "box", "btn", "cbord", "chm", "console", "csv",
+          "dll", "dos", "fio", "ini", "json", "lex", "msvc", "msvcex",
+          "php", "reg", "root", "sql", "tab", "test", "tracker", "tree",
+          "win32", "ws2", "wv2", "xml"
+        ]
+      }
+    ],
+    "onLoop": [
+      {
+        "op": "scan_exports_step"
+      }
+    ],
+    "onCleanup": []
+  },
+  "loop": {
+    "peekFlag": "PM_REMOVE",
+    "sleepMs": 5
+  }
+}

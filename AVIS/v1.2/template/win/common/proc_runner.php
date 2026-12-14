@@ -1,14 +1,18 @@
 <?php
+require_once __DIR__ . '\scan_runner.php';
+
 class AvisProcRunner {
     private AvisWindowRunner $win;
     private AvisControlsRunner $ctrls;
+    private AvisScanRunner $scanner;
     private array $state = [];
     private array $tables = [];
     private array $dllNames = [];
 
     public function __construct(AvisWindowRunner $win, AvisControlsRunner $ctrls) {
-        $this->win = $win;
-        $this->ctrls = $ctrls;
+        $this->win     = $win;
+        $this->ctrls   = $ctrls;
+        $this->scanner = new AvisScanRunner($win, $ctrls);
     }
 
     public function runProcList(array $steps): void {
@@ -47,6 +51,14 @@ class AvisProcRunner {
                 case 'copy_text':
                     $this->opCopyControlText($step);
                     break;
+
+                case 'scan_exports_init':
+                    $this->scanner->init($step);
+                    break;
+
+                case 'scan_exports_step':
+                    $this->scanner->step();
+                    break;
             }
         }
     }
@@ -68,7 +80,6 @@ class AvisProcRunner {
         $resFile = $step['resFile'] ?? '';
         $txtFile = dirname($resFile) . '\avis_exports.txt';
 
-        // Raise EDIT control text limit from 32KB to ~2GB (EM_SETLIMITTEXT = 0x00C5)
         if ($hEdit > 0) {
             $this->win->ffi->CbordExec("SendMessageA($hEdit, 0x00C5, 0x7FFFFFFE, 0)");
         }
@@ -89,21 +100,20 @@ class AvisProcRunner {
             $line = trim($line);
             if ($line === '' || strpos($line, '|') === false) continue;
 
-            [$dll, $kind, $sym] = array_pad(explode('|', $line), 3, '');
-            $dll = trim($dll);
-            $sym = trim($sym);
+            [$dll, $kind, $sym, $proto] = array_pad(explode('|', $line, 4), 4, '');
+            $dll   = trim($dll);
+            $sym   = trim($sym);
+            $proto = trim($proto);
 
-            // Skip .def directives that slipped into older manifests
             if ($sym === '' || preg_match('/^(LIBRARY|EXPORTS|NAME|DESCRIPTION|SECTIONS|SEGMENTS|STUB|VERSION|HEAPSIZE|STACKSIZE)\b/i', $sym)) {
                 continue;
             }
 
-            // Strip @ordinal (e.g. "Btn_Create  @1" -> "Btn_Create") and =forwarder
             $sym = preg_replace('/\s+@\d+.*$/', '', $sym);
             $sym = trim(explode('=', $sym)[0]);
             if ($sym === '') continue;
 
-            $entry = ($kind === 'VAR') ? "extern void* {$sym};" : "void* {$sym}(...);";
+            $entry = ($proto !== '') ? $proto : (($kind === 'VAR') ? "extern void* {$sym};" : "void* {$sym}(...);");
             $this->tables[$dll][] = $entry;
             $this->tables['ALL_DLLS'][] = "[{$dll}] {$entry}";
         }
@@ -123,7 +133,6 @@ class AvisProcRunner {
         $this->state['last_combo_idx'] = 0;
         $this->renderTableToEdit($hEdit, 0);
     }
-
 
     private function opSyncComboTable(array $step): void {
         $hCombo = $this->ctrls->get($step['combo'] ?? '');
@@ -147,7 +156,6 @@ class AvisProcRunner {
         $text = "// TABLE: {$name} (" . count($list) . " items)\r\n\r\n" . implode("\r\n", $list);
         $this->state['current_table_text'] = $text;
 
-        // Send full text via WM_SETTEXT (0x000C) pointer so CbordExec's 512-byte arg buffer never truncates it
         $len = strlen($text) + 1;
         $buf = $this->win->ffi->new("char[$len]");
         FFI::memcpy($buf, $text . "\0", $len);
@@ -159,8 +167,6 @@ class AvisProcRunner {
             $this->win->ffi->CbordExec("SetWindowTextA($hBtn, \"Copy Table\")");
         }
     }
-
-
 
     private function opOnButtonClick(array $step): void {
         $btnName = $step['button'] ?? '';
@@ -175,7 +181,6 @@ class AvisProcRunner {
 
         $this->state["btn_down_{$btnName}"] = $isDown;
 
-        // Fire action on release after press
         if ($wasDown && !$isDown && !empty($step['do'])) {
             $this->runProcList($step['do']);
         }
@@ -186,7 +191,6 @@ class AvisProcRunner {
         if ($text === '') return;
 
         $len  = strlen($text) + 1;
-        // GMEM_MOVEABLE (0x0002) | GMEM_ZEROINIT (0x0040) = 0x0042
         $hMem = (int)$this->win->ffi->CbordExec("GlobalAlloc(0x0042, $len)");
         if ($hMem <= 0) return;
 
@@ -196,18 +200,16 @@ class AvisProcRunner {
             return;
         }
 
-        // Write string directly into locked GlobalAlloc memory via FFI::memcpy
         $dstPtr = $this->win->ffi->cast("void*", $pMem);
         FFI::memcpy($dstPtr, $text . "\0", $len);
         $this->win->ffi->CbordExec("GlobalUnlock($hMem)");
 
         if ($this->win->ffi->CbordExec("OpenClipboard({$this->win->hwnd})") > 0) {
             $this->win->ffi->CbordExec("EmptyClipboard()");
-            $this->win->ffi->CbordExec("SetClipboardData(1, $hMem)"); // CF_TEXT = 1
+            $this->win->ffi->CbordExec("SetClipboardData(1, $hMem)");
             $this->win->ffi->CbordExec("CloseClipboard()");
         } else {
             $this->win->ffi->CbordExec("GlobalFree($hMem)");
         }
     }
-
 }

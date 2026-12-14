@@ -8,16 +8,19 @@ if ($rcPath === '' || !file_exists($rcPath)) {
     exit(1);
 }
 
-// Parse .rc file to locate the RCDATA JSON file (or read .json directly)
 $jsonText = '';
 $ext = strtolower(pathinfo($rcPath, PATHINFO_EXTENSION));
 
 if ($ext === 'rc') {
     $rcBody = file_get_contents($rcPath);
     if (preg_match('/^\s*\d+\s+RCDATA\s+"([^"]+)"/mi', $rcBody, $m)) {
-        $target = str_replace('\\\\', '\\', $m[1]);
+        $target = str_replace(['\\\\', '/'], '\\', $m[1]);
         if (!preg_match('/^[a-zA-Z]:\\\\/', $target)) {
-            $target = dirname($rcPath) . '\\' . $target;
+            $baseDir = dirname(realpath($rcPath));
+            $resolved = realpath($baseDir . '\\' . $target);
+            if ($resolved !== false) {
+                $target = $resolved;
+            }
         }
         if (file_exists($target)) {
             $jsonText = file_get_contents($target);

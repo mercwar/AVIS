@@ -9,7 +9,16 @@ class AvisWindowRunner {
     public function __construct(FFI $ffi) {
         $this->ffi = $ffi;
         $this->hInst = (int)$ffi->CbordExec('GetModuleHandleA(0)');
+
+        // Initialize Win32 Common Controls (ICC_PROGRESS_CLASS = 0x20)
+        $this->ffi->CbordExec('LoadLibraryA("comctl32.dll")');
+        $icc    = $this->ffi->new("uint32_t[2]");
+        $icc[0] = 8;
+        $icc[1] = 0x20;
+        $iccPtr = (int)$this->ffi->cast("intptr_t", FFI::addr($icc))->cdata;
+        $this->ffi->CbordExec("InitCommonControlsEx($iccPtr)");
     }
+
 
     public function resolveConst(string|array|int $names, int $fallback = 0): int {
         static $fallbacks = [
