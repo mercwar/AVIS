@@ -1,0 +1,84 @@
+{
+  "dll": "cbord.dll",
+  "preload": [
+    "avis_root.dll",
+    "avis_tracker.dll",
+    "avis_fio.dll",
+    "comctl32.dll"
+  ],
+  "class": {
+    "name": "AVIS_VB_FORM_DESIGNER",
+    "style": ["CS_HREDRAW", "CS_VREDRAW"],
+    "wndProc": { "module": "user32.dll", "symbol": "DefWindowProcA" },
+    "cursor": "IDC_ARROW",
+    "background": "COLOR_WINDOW"
+  },
+  "window": {
+    "title": "AVIS Visual Form Designer (VB Studio)",
+    "style": ["WS_VISIBLE", "WS_OVERLAPPEDWINDOW"],
+    "x": 120,
+    "y": 90,
+    "width": 960,
+    "height": 620,
+    "show": "SW_SHOW"
+  },
+  "controls": [
+    { "id": 10, "name": "btnSaveForm",   "class": "BUTTON", "text": "Save Form",    "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12,  "y": 10, "width": 95,  "height": 26 },
+    { "id": 11, "name": "btnLoadForm",   "class": "BUTTON", "text": "Load Form",    "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 115, "y": 10, "width": 95,  "height": 26 },
+    { "id": 12, "name": "btnExportRc",   "class": "BUTTON", "text": "Build .RC App","style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 218, "y": 10, "width": 110, "height": 26 },
+    { "id": 13, "name": "btnDeleteCtrl", "class": "BUTTON", "text": "Delete Ctrl",  "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 336, "y": 10, "width": 95,  "height": 26 },
+
+    { "id": 20, "name": "lblToolbox",    "class": "STATIC", "text": "TOOLBOX",      "style": ["WS_CHILD", "WS_VISIBLE"], "x": 12, "y": 48,  "width": 140, "height": 20 },
+    { "id": 21, "name": "toolButton",    "class": "BUTTON", "text": "+ Button",     "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 72,  "width": 140, "height": 28 },
+    { "id": 22, "name": "toolTextBox",   "class": "BUTTON", "text": "+ TextBox",    "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 106, "width": 140, "height": 28 },
+    { "id": 23, "name": "toolLabel",     "class": "BUTTON", "text": "+ Label",      "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 140, "width": 140, "height": 28 },
+    { "id": 24, "name": "toolCheckBox",  "class": "BUTTON", "text": "+ CheckBox",   "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 174, "width": 140, "height": 28 },
+    { "id": 25, "name": "toolComboBox",  "class": "BUTTON", "text": "+ ComboBox",   "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 208, "width": 140, "height": 28 },
+    { "id": 26, "name": "toolListBox",   "class": "BUTTON", "text": "+ ListBox",    "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 242, "width": 140, "height": 28 },
+    { "id": 27, "name": "toolProgress",  "class": "BUTTON", "text": "+ ProgressBar","style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 12, "y": 276, "width": 140, "height": 28 },
+
+    { "id": 30, "name": "formCanvas",    "class": "STATIC", "text": "", "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE"], "x": 165, "y": 48, "width": 540, "height": 490 },
+
+    { "id": 40, "name": "lblProps",      "class": "STATIC", "text": "PROPERTIES",   "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 48,  "width": 210, "height": 20 },
+    { "id": 41, "name": "lblName",       "class": "STATIC", "text": "Name:",        "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 76,  "width": 60,  "height": 20 },
+    { "id": 42, "name": "propName",      "class": "EDIT",   "text": "",             "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 785, "y": 74, "width": 145, "height": 24 },
+    { "id": 43, "name": "lblText",       "class": "STATIC", "text": "Caption:",     "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 108, "width": 60,  "height": 20 },
+    { "id": 44, "name": "propText",      "class": "EDIT",   "text": "",             "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 785, "y": 106, "width": 145, "height": 24 },
+    { "id": 45, "name": "lblX",          "class": "STATIC", "text": "Left (X):",    "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 140, "width": 60,  "height": 20 },
+    { "id": 46, "name": "propX",         "class": "EDIT",   "text": "0",            "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 785, "y": 138, "width": 145, "height": 24 },
+    { "id": 47, "name": "lblY",          "class": "STATIC", "text": "Top (Y):",     "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 172, "width": 60,  "height": 20 },
+    { "id": 48, "name": "propY",         "class": "EDIT",   "text": "0",            "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 785, "y": 170, "width": 145, "height": 24 },
+    { "id": 49, "name": "lblW",          "class": "STATIC", "text": "Width:",       "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 204, "width": 60,  "height": 20 },
+    { "id": 50, "name": "propW",         "class": "EDIT",   "text": "100",          "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 785, "y": 202, "width": 145, "height": 24 },
+    { "id": 51, "name": "lblH",          "class": "STATIC", "text": "Height:",      "style": ["WS_CHILD", "WS_VISIBLE"], "x": 720, "y": 236, "width": 60,  "height": 20 },
+    { "id": 52, "name": "propH",         "class": "EDIT",   "text": "26",           "exStyle": ["WS_EX_CLIENTEDGE"], "style": ["WS_CHILD", "WS_VISIBLE", 128], "x": 785, "y": 234, "width": 145, "height": 24 },
+    { "id": 53, "name": "btnApplyProps", "class": "BUTTON", "text": "Apply Properties", "style": ["WS_CHILD", "WS_VISIBLE", "BS_PUSHBUTTON"], "x": 720, "y": 272, "width": 210, "height": 28 },
+
+    { "id": 60, "name": "statusLabel",   "class": "STATIC", "text": "Initializing...", "style": ["WS_CHILD", "WS_VISIBLE"], "x": 12, "y": 550, "width": 920, "height": 22 }
+  ],
+  "procs": {
+    "onInit": [
+      {
+        "op": "designer_init",
+        "canvasX": 165,
+        "canvasY": 48,
+        "canvasW": 540,
+        "canvasH": 490
+      }
+    ],
+    "onLoop": [
+      {
+        "op": "designer_tick"
+      }
+    ],
+    "onCleanup": [
+      {
+        "op": "designer_cleanup"
+      }
+    ]
+  },
+  "loop": {
+    "peekFlag": "PM_REMOVE",
+    "sleepMs": 15
+  }
+}

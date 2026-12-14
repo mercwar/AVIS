@@ -1,18 +1,21 @@
 <?php
 require_once __DIR__ . '\scan_runner.php';
+require_once __DIR__ . '\designer_runner.php';
 
 class AvisProcRunner {
     private AvisWindowRunner $win;
     private AvisControlsRunner $ctrls;
     private AvisScanRunner $scanner;
+    private AvisDesignerRunner $designer;
     private array $state = [];
     private array $tables = [];
     private array $dllNames = [];
 
     public function __construct(AvisWindowRunner $win, AvisControlsRunner $ctrls) {
-        $this->win     = $win;
-        $this->ctrls   = $ctrls;
-        $this->scanner = new AvisScanRunner($win, $ctrls);
+        $this->win      = $win;
+        $this->ctrls    = $ctrls;
+        $this->scanner  = new AvisScanRunner($win, $ctrls);
+        $this->designer = new AvisDesignerRunner($win, $ctrls);
     }
 
     public function runProcList(array $steps): void {
@@ -58,6 +61,18 @@ class AvisProcRunner {
 
                 case 'scan_exports_step':
                     $this->scanner->step();
+                    break;
+
+                case 'designer_init':
+                    $this->designer->init($step);
+                    break;
+
+                case 'designer_tick':
+                    $this->designer->tick();
+                    break;
+
+                case 'designer_cleanup':
+                    $this->designer->cleanup();
                     break;
             }
         }
@@ -115,15 +130,11 @@ class AvisProcRunner {
 
             if ($proto !== '') {
                 $proto = preg_replace('/^.*?\bextern\s+"C"\s*\{?\s*/i', '', $proto);
-                $proto = preg_replace('/^\s*#.*$/', '', $proto);
                 $proto = preg_replace('/\b(?:AVIS_[A-Z0-9_]*API|AVIS_CALL|__stdcall|__cdecl|WINAPI)\b\s*/', '', $proto);
                 $proto = preg_replace('/\s+/', ' ', trim($proto));
             }
 
-
-
             $entry = ($proto !== '') ? $proto : (($kind === 'VAR') ? "extern void* {$sym};" : "void {$sym}(void);");
-
             $this->tables[$dll][] = $entry;
             $this->tables['ALL_DLLS'][] = "[{$dll}] {$entry}";
         }
