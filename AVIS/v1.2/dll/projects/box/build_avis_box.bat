@@ -35,17 +35,21 @@ if not defined VSCMD_VER (
 echo [BUILD] Compiling avis_box.dll -> "%EXT_DIR%\avis_box.dll"
 cl.exe /nologo /LD /O2 /W3 /UTF-8 /DAVIS_BOX_EXPORTS ^
     /I"%BOX_DIR%" /I"%V11_ROOT%\dll\projects\root" ^
-    "%BOX_DIR%\avis_box.c" ^
+    "%BOX_DIR%\avis_box_api.c" ^
+    "%BOX_DIR%\avis_box_ui.c" ^
+    "%BOX_DIR%\avis_box_format.c" ^
     /Fe:"%EXT_DIR%\avis_box.dll" ^
-    /Fo:"%BOX_DIR%\avis_box.obj" ^
+    /Fo:"%BOX_DIR%\\" ^
     /link /DEF:"%BOX_DIR%\avis_box.def" /IMPLIB:"%EXT_DIR%\avis_box.lib" ^
     kernel32.lib user32.lib gdi32.lib shell32.lib
 
 if errorlevel 1 (
     echo [ERR] Build failed for avis_box.dll
+	pause
     exit /b 1
 )
 
+del /q "%BOX_DIR%\avis_box_*.obj" 2>nul
 if exist "%EXT_DIR%\avis_box.exp" del /q "%EXT_DIR%\avis_box.exp"
 echo [OK] Built "%EXT_DIR%\avis_box.dll" and "%EXT_DIR%\avis_box.lib"
 endlocal

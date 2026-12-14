@@ -15,6 +15,7 @@ extern "C" {
 
 /* Returns 1 = Continue/Ignore, 0 = Abort */
 AVIS_BOX_API int AVIS_CALL AvisBox_IsReady(void);
+
 AVIS_BOX_API int AVIS_CALL AvisBox_ShowReportW(
     const AVIS_WCHAR* wTitle,
     const AVIS_WCHAR* wFilePath,
@@ -22,6 +23,7 @@ AVIS_BOX_API int AVIS_CALL AvisBox_ShowReportW(
     const AVIS_WCHAR* wMessage,
     const AVIS_WCHAR* wStackTrace
 );
+
 AVIS_BOX_API int AVIS_CALL AvisBox_ShowReportA(
     const char* title,
     const char* filePath,
