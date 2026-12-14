@@ -1,0 +1,27 @@
+{
+  "language": "AVIS-Win32-DSL",
+  "version": "1.0",
+  "dll": "cbord.dll",
+  "class": {
+    "name": "AVIS_NATIVE_WIN",
+    "style": ["CS_HREDRAW", "CS_VREDRAW"],
+    "wndProc": { "module": "user32.dll", "symbol": "DefWindowProcA" },
+    "cursor": "IDC_ARROW",
+    "backgroundColor": "COLOR_WINDOW"
+  },
+  "window": {
+    "exStyle": [],
+    "title": "AVIS Window",
+    "style": ["WS_VISIBLE", "WS_OVERLAPPEDWINDOW"],
+    "x": 200,
+    "y": 150,
+    "width": 640,
+    "height": 480,
+    "showCommand": "SW_SHOW"
+  },
+  "controls": [],
+  "loop": {
+    "peekFlag": "PM_REMOVE",
+    "sleepMs": 15
+  }
+}

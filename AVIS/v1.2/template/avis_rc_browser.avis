@@ -1,65 +1,8 @@
 <?php
-$cbord = FFI::cdef("
-    int      CbordGetConst(const char* name, intptr_t* outVal);
-    intptr_t CbordExec(const char* expr);
-", 'cbord.dll');
+$runner = __DIR__ . '\avis_runner.php';
+$rcFile = __DIR__ . '\rc_browser.rc';
 
-function cbord_const(FFI $cbord, string $name, int $fallback = 0): int {
-    $out = $cbord->new("intptr_t");
-    return $cbord->CbordGetConst($name, FFI::addr($out)) ? (int)$out->cdata : $fallback;
-}
+$argv = [$runner, $rcFile];
+$argc = 2;
 
-$wsVisible    = cbord_const($cbord, "WS_VISIBLE", 0x10000000);
-$wsOverlapped = cbord_const($cbord, "WS_OVERLAPPEDWINDOW", 0x00CF0000);
-$csHRedraw    = cbord_const($cbord, "CS_HREDRAW", 0x0002);
-$csVRedraw    = cbord_const($cbord, "CS_VREDRAW", 0x0001);
-$colorWindow  = cbord_const($cbord, "COLOR_WINDOW", 5);
-$swShow       = cbord_const($cbord, "SW_SHOW", 5);
-$pmRemove     = cbord_const($cbord, "PM_REMOVE", 1);
-$idcArrow     = cbord_const($cbord, "IDC_ARROW", 32512);
-
-$hInst       = $cbord->CbordExec('GetModuleHandleA(0)');
-$hArrow      = $cbord->CbordExec("LoadCursorA(0, $idcArrow)");
-$hUser32     = $cbord->CbordExec('GetModuleHandleA("user32.dll")');
-$pDefWndProc = $cbord->CbordExec("GetProcAddress($hUser32, \"DefWindowProcA\")");
-
-// Register native C WNDCLASSEXA pointing directly to user32!DefWindowProcA (no PHP callback)
-$clsName = "AVIS_NATIVE_WIN\0";
-$clsBuf  = $cbord->new("char[" . strlen($clsName) . "]");
-FFI::memcpy($clsBuf, $clsName, strlen($clsName));
-$clsPtr  = (int)$cbord->cast("intptr_t", FFI::addr($clsBuf))->cdata;
-
-$wcx    = $cbord->new("uint8_t[80]");
-$wcxPtr = (int)$cbord->cast("intptr_t", FFI::addr($wcx))->cdata;
-
-$cbord->cast("uint32_t*", FFI::addr($wcx[0]))[0]  = 80;                         // cbSize
-$cbord->cast("uint32_t*", FFI::addr($wcx[4]))[0]  = $csHRedraw | $csVRedraw;     // style
-$cbord->cast("intptr_t*", FFI::addr($wcx[8]))[0]  = $pDefWndProc;               // lpfnWndProc (native C DefWindowProcA)
-$cbord->cast("intptr_t*", FFI::addr($wcx[24]))[0] = $hInst;                     // hInstance
-$cbord->cast("intptr_t*", FFI::addr($wcx[40]))[0] = $hArrow;                    // hCursor
-$cbord->cast("intptr_t*", FFI::addr($wcx[48]))[0] = $colorWindow + 1;           // hbrBackground
-$cbord->cast("intptr_t*", FFI::addr($wcx[64]))[0] = $clsPtr;                    // lpszClassName
-
-$cbord->CbordExec("RegisterClassExA($wcxPtr)");
-
-// Create window using our registered class
-$winStyle = $wsVisible | $wsOverlapped;
-$hwnd = $cbord->CbordExec('CreateWindowExA(0, "AVIS_NATIVE_WIN", "AVIS Window", ' . $winStyle . ', 200, 150, 640, 480, 0, 0, ' . $hInst . ', 0)');
-
-$cbord->CbordExec("ShowWindow($hwnd, $swShow)");
-$cbord->CbordExec("UpdateWindow($hwnd)");
-
-$msgBuf = $cbord->new("uint8_t[48]");
-$msgPtr = (int)$cbord->cast("intptr_t", FFI::addr($msgBuf))->cdata;
-
-while ($hwnd > 0 && $cbord->CbordExec("IsWindow($hwnd)") > 0) {
-    while ($cbord->CbordExec("PeekMessageA($msgPtr, 0, 0, 0, $pmRemove)") > 0) {
-        $cbord->CbordExec("TranslateMessage($msgPtr)");
-        $cbord->CbordExec("DispatchMessageA($msgPtr)");
-    }
-    $cbord->CbordExec("Sleep(15)");
-}
-
-$cbord->CbordExec("UnregisterClassA(\"AVIS_NATIVE_WIN\", $hInst)");
-exit(0);
-
+require $runner;
