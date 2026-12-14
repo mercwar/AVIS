@@ -63,10 +63,13 @@ pclose(popen('start "" rundll32.exe cbord.dll,API MessageBox(0, "I am CVBGOD, an
 ### A. Proven Asynchronous `rundll32.exe` Pattern (Recommended for UI/Dialogs)
 Because `avis.dll` sets the CWD to `ext\`, `cbord.dll` is invoked directly by filename. Always use `pclose(popen('start "" ...', 'r'))` so PHP spawns `rundll32.exe` detached and returns immediately without blocking the UI thread or leaving a busy hourglass cursor.
 
-```php
-<?php
-// Proven non-blocking Win32 MessageBox via cbord.dll
-pclose(popen('start "" rundll32.exe cbord.dll,API MessageBox(0, "I am CVBGOD, and I have given it to you!", "CBORD", 0x00040040)', 'r'));
+```dos
+@echo off
+setlocal
+
+set "ROOT=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.2\ext"
+"%SystemRoot%\System32\rundll32.exe" "%ROOT%\cbord.dll",API MessageBox(0, "CBORD Icon Test", "CBORD", 64)
+pause
 ```
 
 ### B. Command-Line Syntax Rules (`cmd.exe` / `popen` / `rundll32.exe`)
