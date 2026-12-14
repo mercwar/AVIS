@@ -113,7 +113,17 @@ class AvisProcRunner {
             $sym = trim(explode('=', $sym)[0]);
             if ($sym === '') continue;
 
-            $entry = ($proto !== '') ? $proto : (($kind === 'VAR') ? "extern void* {$sym};" : "void* {$sym}(...);");
+            if ($proto !== '') {
+                $proto = preg_replace('/^.*?\bextern\s+"C"\s*\{?\s*/i', '', $proto);
+                $proto = preg_replace('/^\s*#.*$/', '', $proto);
+                $proto = preg_replace('/\b(?:AVIS_[A-Z0-9_]*API|AVIS_CALL|__stdcall|__cdecl|WINAPI)\b\s*/', '', $proto);
+                $proto = preg_replace('/\s+/', ' ', trim($proto));
+            }
+
+
+
+            $entry = ($proto !== '') ? $proto : (($kind === 'VAR') ? "extern void* {$sym};" : "void {$sym}(void);");
+
             $this->tables[$dll][] = $entry;
             $this->tables['ALL_DLLS'][] = "[{$dll}] {$entry}";
         }

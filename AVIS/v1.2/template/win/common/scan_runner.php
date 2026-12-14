@@ -110,7 +110,7 @@ class AvisScanRunner {
                 if ($sym === '' || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $sym)) continue;
 
                 $kind  = $isData ? 'VAR' : 'FUNC';
-                $proto = $projMap[$sym] ?? ($isData ? "extern void* {$sym};" : "void* {$sym}(...);");
+                $proto = $projMap[$sym] ?? ($isData ? "extern void* {$sym};" : "void {$sym}(void);");
 
                 if ($isData) $this->scan['varCount']++; else $this->scan['funcCount']++;
                 $fileSyms++;
@@ -162,7 +162,6 @@ class AvisScanRunner {
                          . "102 RCDATA \"" . $escCsv . "\"\r\n";
             file_put_contents($rcOut, $rcContent);
 
-            // Pack Win32 binary .res directly in PHP (0.001s, zero rc.exe hang)
             $resBinary = $this->packWin32Res([
                 101 => file_get_contents($manifestOut) ?: '',
                 102 => file_get_contents($csvOut) ?: '',
@@ -196,6 +195,12 @@ class AvisScanRunner {
             return $this->scan['hdrCache'][$rootDir];
         }
 
+        $map = [
+            'CbordGetConst' => 'int CbordGetConst(const char* name, INT_PTR* outVal);',
+            'CbordExec'     => 'INT_PTR CbordExec(const char* expr);',
+            'API'           => 'void API(HWND hwnd, HINSTANCE hinst, LPSTR lpszCmdLine, int nCmdShow);',
+        ];
+
         $hdrText = '';
         $it = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($rootDir, FilesystemIterator::SKIP_DOTS)
@@ -203,41 +208,46 @@ class AvisScanRunner {
         foreach ($it as $file) {
             if ($file->isFile() && strtolower($file->getExtension()) === 'h') {
                 $base = strtolower($file->getFilename());
-                if (str_ends_with($base, '_table.h') || $base === 'win_flat.h' || $base === 'win_defs.h') {
+                if (str_ends_with($base, '_table.h') || $base === 'win_defs.h') {
                     continue;
                 }
                 $c = file_get_contents($file->getPathname());
                 $c = preg_replace('#/\*[\s\S]*?\*/#', ' ', $c);
                 $c = preg_replace('#//[^\r\n]*#', ' ', $c);
+                $c = preg_replace('/\\\\\r?\n/', ' ', $c);
+                $c = preg_replace('/^\s*#[^\r\n]*/m', ' ', $c);
                 $hdrText .= "\n" . $c;
             }
         }
 
         $flat = preg_replace('/\s+/', ' ', $hdrText);
-        $map  = [];
+        $flat = str_replace(['{', '}'], ';', $flat);
+
         foreach (explode(';', $flat) as $stmt) {
             $stmt = trim($stmt);
-            if ($stmt === '' || strlen($stmt) > 512) continue;
+            if ($stmt === '' || strlen($stmt) > 1024) continue;
 
-            if (preg_match('/\b([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)\)$/', $stmt, $fm)) {
-                $fn = $fm[1];
-                if (!isset($map[$fn])) {
-                    $clean = preg_replace('/\b__declspec\s*\(\s*(?:dllexport|dllimport)\s*\)\s*/i', '', $stmt);
-                    $map[$fn] = preg_replace('/\s+/', ' ', trim($clean)) . ';';
-                }
-            } elseif (preg_match('/\b([A-Za-z_][A-Za-z0-9_]*)$/', $stmt, $vm)) {
-                $vn = $vm[1];
-                if (!isset($map[$vn])) {
-                    $clean = preg_replace('/\b__declspec\s*\(\s*(?:dllexport|dllimport)\s*\)\s*/i', '', $stmt);
-                    $map[$vn] = preg_replace('/\s+/', ' ', trim($clean)) . ';';
-                }
-            }
-        }
+            $clean = preg_replace('/\bextern\s+"C"\s*/i', '', $stmt);
+            $clean = preg_replace('/\b__declspec\s*\(\s*(?:dllexport|dllimport)\s*\)\s*/i', '', $clean);
+            $clean = preg_replace('/\b(?:AVIS_[A-Z0-9_]*API|AVIS_CALL|__stdcall|__cdecl|WINAPI|APIENTRY|WINGDIAPI|WINUSERAPI|WINBASEAPI|WINADVAPI|WINSHELLAPI|DECLSPEC_IMPORT)\b\s*/', '', $clean);
+            $clean = preg_replace('/\s+/', ' ', trim($clean));
 
-        $this->scan['hdrCache'][$rootDir] = $map;
-        return $map;
-    }
-
+            if (preg_match('/^(.+?)\b([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)\)$/', $clean, $fm)) {
+                $fn     = $fm[2];
+$params = trim($fm[3]) === '' ? 'void' : trim($fm[3]);
+if (!isset($map[$fn])) {
+$map[$fn] = trim($fm[1]) . ' ' . $fn . '(' . $params . ');';
+}
+} elseif (preg_match('/^(.+?)\b([A-Za-z_][A-Za-z0-9_]*)$/', $clean, $vm)) {
+$vn = $vm[2];
+if (!isset($map[$vn])) {
+$map[$vn] = trim($vm[1]) . ' ' . $vn . ';';
+}
+}
+}
+$this->scan['hdrCache'][$rootDir] = $map;
+return $map;
+}
 private function updateUI(int $pos, string $line): void {
 $hProg = $this->ctrls->get($this->scan['progCtrl']);
 $hLog  = $this->ctrls->get($this->scan['logCtrl']);

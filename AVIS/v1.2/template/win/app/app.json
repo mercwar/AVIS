@@ -1,5 +1,11 @@
 {
   "dll": "cbord.dll",
+  "preload": [
+    "avis_json.dll",
+    "avis_box.dll",
+    "avis_btn.dll",
+    "comctl32.dll"
+  ],
   "class": {
     "name": "AVIS_COMMON_BROWSER",
     "style": ["CS_HREDRAW", "CS_VREDRAW"],

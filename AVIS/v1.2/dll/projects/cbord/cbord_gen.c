@@ -11,6 +11,7 @@ typedef struct {
     char name[128];
     char dll[64];
     int  isWide;
+    char proto[512];
 } FuncItem;
 
 typedef struct {
@@ -112,6 +113,24 @@ static int CountParams(const char* paramList) {
     return commas + 1;
 }
 
+static void NormalizeWhitespace(const char* src, char* dst, size_t dstSz) {
+    size_t j = 0;
+    int inSpace = 1;
+    for (size_t i = 0; src[i] && j + 1 < dstSz; i++) {
+        if (isspace((unsigned char)src[i])) {
+            if (!inSpace) {
+                dst[j++] = ' ';
+                inSpace = 1;
+            }
+        } else {
+            dst[j++] = src[i];
+            inSpace = 0;
+        }
+    }
+    if (j > 0 && dst[j - 1] == ' ') j--;
+    dst[j] = '\0';
+}
+
 static void ParseFlatHeader(const char* path) {
     FILE* f = fopen(path, "r");
     if (!f) return;
@@ -159,12 +178,28 @@ static void ParseFlatHeader(const char* path) {
 
                     const ExportItem* exp = IsValidIdent(fnName) ? FindExport(fnName) : NULL;
                     if (exp) {
+                        char rawProto[1024] = {0};
+                        snprintf(rawProto, sizeof(rawProto), "%s;", stmt);
+
                         *closeP = '\0';
-                        int pCount = CountParams(openP + 1);
+                        char paramCopy[2048] = {0};
+                        strncpy_s(paramCopy, sizeof(paramCopy), openP + 1, _TRUNCATE);
+                        Trim(paramCopy);
+
+                        int pCount = CountParams(paramCopy);
                         if (pCount <= 16 && g_funcCount < MAX_FUNCS) {
                             strncpy_s(g_funcs[g_funcCount].name, sizeof(g_funcs[g_funcCount].name), fnName, _TRUNCATE);
                             strncpy_s(g_funcs[g_funcCount].dll, sizeof(g_funcs[g_funcCount].dll), exp->dll, _TRUNCATE);
                             g_funcs[g_funcCount].isWide = (fnName[idLen - 1] == 'W') ? 1 : 0;
+
+                            if (paramCopy[0] == '\0') {
+                                *openP = '\0';
+                                char retPart[256] = {0};
+                                NormalizeWhitespace(stmt, retPart, sizeof(retPart));
+                                snprintf(g_funcs[g_funcCount].proto, sizeof(g_funcs[g_funcCount].proto), "%s %s(void);", retPart, fnName);
+                            } else {
+                                NormalizeWhitespace(rawProto, g_funcs[g_funcCount].proto, sizeof(g_funcs[g_funcCount].proto));
+                            }
                             g_funcCount++;
                         }
                     }
@@ -228,7 +263,6 @@ static void ParseDefines(const char* path) {
     }
     fclose(f);
 }
-
 int main(int argc, char** argv) {
     if (argc < 6) {
         fprintf(stderr, "Usage: cbord_gen <exports.txt> <win_flat.h> <win_defs.h> <cbord_table.h> <cbord.def>\n");
@@ -268,7 +302,7 @@ int main(int argc, char** argv) {
     }
     g_constCount = uniqConst;
 
-    /* Write cbord_table.h with DLL names (zero static LNK2019 dependencies) */
+    /* 1. Write cbord_table.h */
     FILE* fHdr = fopen(argv[4], "w");
     if (!fHdr) return 1;
 
@@ -290,7 +324,7 @@ int main(int argc, char** argv) {
     fprintf(fHdr, "};\nstatic const int g_cbordConstCount = %d;\n", g_constCount);
     fclose(fHdr);
 
-    /* Write cbord.def with full Win32 DLL forwarders */
+    /* 2. Write cbord.def */
     FILE* fDef = fopen(argv[5], "w");
     if (!fDef) return 1;
 
@@ -314,16 +348,33 @@ int main(int argc, char** argv) {
             fprintf(fDef, "    %s=%s.%s\n", sym, g_exports[i].dll, sym);
         }
     }
-
     fclose(fDef);
 
+    /* 3. Write cbord.h alongside cbord_table.h */
+    char pubHdrPath[260] = {0};
+    strncpy_s(pubHdrPath, sizeof(pubHdrPath), argv[4], _TRUNCATE);
+    char* slash = strrchr(pubHdrPath, '\\');
+    if (slash) {
+        strcpy_s(slash + 1, sizeof(pubHdrPath) - (size_t)(slash + 1 - pubHdrPath), "cbord.h");
+    } else {
+        strcpy_s(pubHdrPath, sizeof(pubHdrPath), "cbord.h");
+    }
 
+    FILE* fPub = fopen(pubHdrPath, "w");
+    if (fPub) {
+        fprintf(fPub, "#pragma once\n#include <windows.h>\n\n");
+        fprintf(fPub, "int __stdcall CbordGetConst(const char* name, INT_PTR* outVal);\n");
+        fprintf(fPub, "INT_PTR __stdcall CbordExec(const char* expr);\n");
+        fprintf(fPub, "void __stdcall API(HWND hwnd, HINSTANCE hinst, LPSTR lpszCmdLine, int nCmdShow);\n\n");
+        for (int i = 0; i < g_funcCount; i++) {
+            if (g_funcs[i].proto[0] != '\0') {
+                fprintf(fPub, "%s\n", g_funcs[i].proto);
+            }
+        }
+        fclose(fPub);
+    }
 
-    for (int i = 0; i < g_exportCount; i++) {
-fprintf(fDef, "    %s=%s.%s\n", g_exports[i].name, g_exports[i].dll, g_exports[i].name);
-}
-fclose(fDef);
-printf("Generated %d Win32 functions, %d constants, %d DLL forwarders.\n",
-g_funcCount, g_constCount, g_exportCount);
-return 0;
+    printf("Generated %d Win32 functions, %d constants, %d DLL forwarders, and cbord.h.\n",
+           g_funcCount, g_constCount, g_exportCount);
+    return 0;
 }
