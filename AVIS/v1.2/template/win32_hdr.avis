@@ -1,0 +1,131 @@
+<?php
+// win32_hdr.avis
+// Queries windows_hdr.dll in ext\ and triggers Win32 MessageBoxW
+
+$avisRoot = realpath(__DIR__);
+while ($avisRoot && !is_dir($avisRoot . DIRECTORY_SEPARATOR . 'ext')) {
+    $parent = dirname($avisRoot);
+    if ($parent === $avisRoot) {
+        $avisRoot = null;
+        break;
+    }
+    $avisRoot = $parent;
+}
+
+if (!$avisRoot) {
+    throw new RuntimeException("Could not locate AVIS ext\\ directory from " . __DIR__);
+}
+
+$hdrDllPath = $avisRoot . DIRECTORY_SEPARATOR . 'ext' . DIRECTORY_SEPARATOR . 'windows_hdr.dll';
+if (!is_file($hdrDllPath)) {
+    throw new RuntimeException("windows_hdr.dll not found at: $hdrDllPath");
+}
+
+// 1. Bind windows_hdr.dll exports
+$hdr = FFI::cdef("
+    typedef intptr_t INT_PTR;
+    int         AvisGetConst(const char* name, INT_PTR* outVal);
+    const char* AvisGetType(const char* alias);
+    size_t      AvisGetStructSize(const char* sname);
+    int         AvisGetFieldInfo(const char* sname, const char* fname, const char** outType, size_t* outOffset, size_t* outSize);
+    int         AvisGetFunc(const char* name, const char** outRetType, int* outParamCount, const char* const** outParamTypes);
+", $hdrDllPath);
+
+// Helper: look up a constant from windows_hdr.dll
+$getConst = function (string $name, int $fallback = 0) use ($hdr): int {
+    $val = $hdr->new("INT_PTR");
+    if ($hdr->AvisGetConst($name, FFI::addr($val)) === 1) {
+        return (int)$val->cdata;
+    }
+    return $fallback;
+};
+
+// Helper: resolve Win32 typedef chains into C99 types supported by PHP FFI
+$resolveType = function (string $type) use ($hdr): string {
+    $t = trim($type);
+    $seen = [];
+    while ($t !== '' && !isset($seen[$t])) {
+        $seen[$t] = true;
+        $next = $hdr->AvisGetType($t);
+        if ($next === null || $next === '' || $next === $t) {
+            break;
+        }
+        $t = trim($next);
+    }
+    $map = [
+        'BOOL'      => 'int',
+        'UINT'      => 'unsigned int',
+        'DWORD'     => 'unsigned long',
+        'WORD'      => 'unsigned short',
+        'BYTE'      => 'unsigned char',
+        'LPCWSTR'   => 'const wchar_t*',
+        'LPWSTR'    => 'wchar_t*',
+        'LPCSTR'    => 'const char*',
+        'LPSTR'     => 'char*',
+        'HWND'      => 'void*',
+        'HINSTANCE' => 'void*',
+        'HMODULE'   => 'void*',
+        'HANDLE'    => 'void*',
+        'LPARAM'    => 'intptr_t',
+        'WPARAM'    => 'uintptr_t',
+        'LRESULT'   => 'intptr_t',
+    ];
+    return $map[$t] ?? $t;
+};
+
+// 2. Query Win32 constants from windows_hdr.dll
+$MB_OK              = $getConst('MB_OK',              0x00000000);
+$MB_ICONINFORMATION = $getConst('MB_ICONINFORMATION', 0x00000040);
+$MB_TOPMOST         = $getConst('MB_TOPMOST',         0x00040000);
+
+// 3. Query MessageBoxW prototype from windows_hdr.dll
+$retType    = $hdr->new("const char*");
+$paramCount = $hdr->new("int");
+$paramTypes = $hdr->new("const char* const*");
+
+$fnDecl       = "int MessageBoxW(void* hWnd, const wchar_t* lpText, const wchar_t* lpCaption, unsigned int uType);";
+$resolvedFrom = "fallback";
+
+if ($hdr->AvisGetFunc("MessageBoxW", FFI::addr($retType), FFI::addr($paramCount), FFI::addr($paramTypes)) === 1) {
+    $rawRet = preg_replace('/\b(WINAPI|__stdcall|__cdecl|APIENTRY|CALLBACK)\b/', '', FFI::string($retType));
+    $rType  = $resolveType(trim($rawRet));
+    $count  = (int)$paramCount->cdata;
+    $params = [];
+    for ($i = 0; $i < $count; $i++) {
+        // Strip parameter identifier if present (e.g. "HWND hWnd" -> "HWND")
+        $pRaw = trim(FFI::string($paramTypes[$i]));
+        $pTypeOnly = preg_replace('/\s+[A-Za-z_][A-Za-z0-9_]*$/', '', $pRaw);
+        $params[] = $resolveType($pTypeOnly) . " p{$i}";
+    }
+    if ($count === 4) {
+        $fnDecl       = sprintf("%s MessageBoxW(%s);", $rType ?: "int", implode(", ", $params));
+        $resolvedFrom = "windows_hdr.dll";
+    }
+}
+
+// 4. Define wchar_t (16-bit on Windows) and bind user32.dll
+$cdefDecl = "typedef unsigned short wchar_t;\n" . $fnDecl;
+$user32   = FFI::cdef($cdefDecl, "user32.dll");
+
+function win32_wbuf(FFI $ffi, string $utf8): FFI\CData {
+    $wide = iconv('UTF-8', 'UTF-16LE', $utf8 . "\0");
+    $len  = strlen($wide);
+    $buf  = $ffi->new("wchar_t[" . ($len >> 1) . "]");
+    FFI::memcpy($buf, $wide, $len);
+    return $buf;
+}
+
+$msg = "AVIS windows_hdr.dll Test OK!\n\n"
+     . "DLL: $hdrDllPath\n"
+     . "Resolved ($resolvedFrom):\n$fnDecl\n\n"
+     . sprintf("MB_OK=0x%X | MB_ICONINFORMATION=0x%X | MB_TOPMOST=0x%X", $MB_OK, $MB_ICONINFORMATION, $MB_TOPMOST);
+
+$wMsg = win32_wbuf($user32, $msg);
+$wCap = win32_wbuf($user32, "AVIS Win32 Header DLL Test");
+
+$user32->MessageBoxW(
+    null,
+    $wMsg,
+    $wCap,
+    $MB_OK | $MB_ICONINFORMATION | $MB_TOPMOST
+);
