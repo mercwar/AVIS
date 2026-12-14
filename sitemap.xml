@@ -2077,10 +2077,19 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/stub_pulse.bin</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/AVIS_EXPORTS.csv</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/build_cmn_window.bat</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/build_exports_csv.php</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/avis_cli.c</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/build_exports_csv.bat</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/ext/avis.exe</loc>
@@ -2434,6 +2443,9 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/avis/dll.avis</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/avis_rc_browser.avis</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/uninstall_v1.0.0.bat</loc>
   </url>
   <url>
@@ -2473,6 +2485,9 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/test_diag.avis</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/AVIS_DLL_REFERENCE.h</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/avis_php_redist.h</loc>
   </url>
   <url>
@@ -2482,6 +2497,9 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/import_php.bat</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/compile_dll_proj_ref.avis</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/avis_state.c</loc>
   </url>
   <url>
@@ -2489,6 +2507,9 @@
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/avis.def</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/compile_dll_proj_ref.bat</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/avis_main.c</loc>
@@ -2504,6 +2525,21 @@
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/test_diag.txt</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/AVIS_LLM_REF.md</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/master_out/cbord_exports_full.txt</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/master_out/avis_exports.txt</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/master_out/avis_master.rc</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/master_out/avis_master.res</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/php/AvisJsonPort.php</loc>
