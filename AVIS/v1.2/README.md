@@ -35,45 +35,50 @@
 
 # AVIS v1.2 + CBORD Win32 Runtime — LLM System Reference
 
+
+<div align="center" style="margin-bottom:25px;">
+  <img src="https://raw.githubusercontent.com/mercwar/Robo-Knight-Demos/main/Direct%20X%20Standard%20C/Mercwar_Robo-Knight/Copilot_20260114_021941.png"
+       alt="AVIS Greeting Image"
+       style="max-width:85%; border-radius:14px; box-shadow:0 6px 20px rgba(0,0,0,0.45);">
+</div>
+
+---
+
+#### *Now you can call Windows with a single line of AVIS code !*
+
+```php
+<?php
+pclose(popen('start "" rundll32.exe cbord.dll,API MessageBox(0, "I am CVBGOD, and I have given it to you!", "CBORD", 0x00040040)', 'r'));
+```
+
+
 ## 1. Architecture Overview
 * **AVIS (`avis.dll`)**: A 64-bit (x64) embedded PHP 8 (ZTS) host DLL (`php8ts.dll` + `php8embed.lib`) executed via Windows `rundll32.exe` (`Avis_Entry` / `Avis_EntryW`) for `.avis` script files and compiled `.bin` OPcache modules.
 * **CBORD (`cbord.dll`)**: A pure 64-bit Win32 runtime DLL (zero `.exe` required) containing **3,458 precompiled `<windows.h>` function pointers** (`g_cbordFuncs`) and **13,843 macro constants** (`g_cbordConsts`) bound statically at compile time (zero runtime `GetProcAddress` or `LoadLibrary`).
 * **Deployment Directory**: Both `avis.dll` and `cbord.dll` reside together in `AVIS\v1.2\ext\`. When `avis.dll` runs a script, it sets the process current working directory (`SetCurrentDirectoryW`) to `AVIS\v1.2\ext\`.
 
+
 ---
 
-## 2. Directory Layout
-```text
-AVIS\v1.2\
-├── avis_main.c            # DLL entry points (Avis_Entry / Avis_EntryW), CLI & path setup
-├── avis_php_ext.c         # Embedded PHP 8 SAPI initialization, Zend error hooks, custom PHP functions
-├── avis_box_bridge.c      # Native Win32 diagnostic crash/error dialog bridge
-├── avis_cache.c           # .bin OPcache packaging & unpacking (AVISBIN1)
-├── avis_state.c           # Shared runtime state & logging (dll_boot.log)
-├── build_avis.bat         # Compiles 64-bit ext\avis.dll (/MD CRT)
-├── install_avis.bat       # Registers .avis file association & Open With -> AVIS
-├── favi-con.ico           # Application icon embedded in resources
-├── ext\                   # Runtime directory (CWD during execution)
-│   ├── avis.dll           # Main AVIS PHP 8 host DLL
-│   ├── cbord.dll          # Precompiled Win32 API DLL
-│   ├── php.ini            # Local PHP configuration (extension_dir, php_ffi.dll, php_opcache.dll)
-│   ├── php8ts.dll         # PHP 8 Thread-Safe core
-│   ├── php_ffi.dll        # PHP FFI extension
-│   ├── libffi-8.dll       # Required dependency for php_ffi.dll
-│   └── php_opcache.dll    # PHP OPcache extension for .bin compilation
-└── dll\projects\cbord\    # CBORD Win32 DLL build project
-    ├── cbord_gen.c        # Build-time generator parsing Windows SDK headers & DLL exports
-    ├── cbord_dll.c        # Runtime parser, static lookup, WH_CBT icon hook, rundll32 API entry
-    ├── cbord.rc           # Embeds favi-con.ico as resource ID 101
-    ├── cbord_table.h      # Generated static table of 3,458 Win32 functions & 13,843 constants
-    ├── cbord.def          # Export definitions (API, CbordGetConst, CbordExec, + Win32 forwarders)
-    ├── build_cbord.bat    # Full build (regenerates SDK tables + compiles cbord.dll + deploys to ext\)
-    └── build_cbord_fast.bat # Fast compile-only build (reuses existing cbord_table.h & win32_all.lib)
+
+
+## 2. Calling Win32 APIs from `.avis` Scripts via CBORD
+
+<div align="center" style="margin-bottom:25px;">
+  <img src="https://raw.githubusercontent.com/mercwar/Robo-Knight-Demos/main/Direct%20X%20Standard%20C/Mercwar_Robo-Knight/Copilot_20260114_021941.png"
+       alt="AVIS Greeting Image"
+       style="max-width:85%; border-radius:14px; box-shadow:0 6px 20px rgba(0,0,0,0.45);">
+</div>
+
+---
+
+#### *Now you can call Windows with a single line of AVIS code !*
+
+```php
+<?php
+pclose(popen('start "" rundll32.exe cbord.dll,API MessageBox(0, "I am CVBGOD, and I have given it to you!", "CBORD", 0x00040040)', 'r'));
 ```
 
----
-
-## 3. Calling Win32 APIs from `.avis` Scripts via CBORD
 
 ### A. Proven Asynchronous `rundll32.exe` Pattern (Recommended for UI/Dialogs)
 Because `avis.dll` sets the CWD to `ext\`, `cbord.dll` is invoked directly by filename. Always use `pclose(popen('start "" ...', 'r'))` so PHP spawns `rundll32.exe` detached and returns immediately without blocking the UI thread or leaving a busy hourglass cursor.
@@ -110,21 +115,9 @@ When a script needs the immediate integer return value from a Win32 function wit
 \(ticks =\)cbord->CbordExec("GetTickCount64()");
 
 ```
-<div align="center" style="margin-bottom:25px;">
-  <img src="https://raw.githubusercontent.com/mercwar/Robo-Knight-Demos/main/Direct%20X%20Standard%20C/Mercwar_Robo-Knight/Copilot_20260114_021941.png"
-       alt="AVIS Greeting Image"
-       style="max-width:85%; border-radius:14px; box-shadow:0 6px 20px rgba(0,0,0,0.45);">
-</div>
----
 
-#### *Now you can call Windows with a single line of AVIS code !*
 
-```php
-<?php
-pclose(popen('start "" rundll32.exe cbord.dll,API MessageBox(0, "I am CVBGOD, and I have given it to you!", "CBORD", 0x00040040)', 'r'));
-```
-
-## 4. Built-in AVIS PHP Extension Functions (`avis_php_ext.c`)
+## 3. Built-in AVIS PHP Extension Functions (`avis_php_ext.c`)
 These native C functions are registered directly in the embedded PHP runtime:
 * `avis_stream_write(string $data): int` — Appends UTF-8 output to the AVIS internal stream buffer.
 * `avis_set_cdata(string $rawBytes): bool` — Stores binary CData payload in shared AVIS state.
@@ -134,7 +127,7 @@ These native C functions are registered directly in the embedded PHP runtime:
 
 ---
 
-## 5. Critical Rules & Constraints for Code Generation
+## 4. Critical Rules & Constraints for Code Generation
 1. **No `.exe` wrappers**: CBORD must remain a pure `.dll` (`cbord.dll`) invoked via `rundll32.exe` or PHP `FFI`. Never generate standalone `.exe` launchers.
 2. **No runtime `GetProcAddress` / `LoadLibrary` in `cbord_dll.c`**: All Win32 APIs must resolve through the statically compiled `g_cbordFuncs` binary-search table (`cbord_table.h`).
 3. **MSVC Compiler Requirements**:
@@ -147,6 +140,36 @@ These native C functions are registered directly in the embedded PHP runtime:
    * Keep `FFI\CData` string buffers assigned to local PHP variables for the duration of any Win32 call; returning an `FFI::cast()` pointer from a helper function after the underlying `FFI::new()` buffer goes out of scope causes a use-after-free (`SEH 0xC0000005`).
    * Do not hardcode `MessageBox` stubs or fake fallback text inside `cbord_dll.c` unless explicitly requested.
    
+   
+## 5. Directory Layout
+```text
+AVIS\v1.2\
+├── avis_main.c            # DLL entry points (Avis_Entry / Avis_EntryW), CLI & path setup
+├── avis_php_ext.c         # Embedded PHP 8 SAPI initialization, Zend error hooks, custom PHP functions
+├── avis_box_bridge.c      # Native Win32 diagnostic crash/error dialog bridge
+├── avis_cache.c           # .bin OPcache packaging & unpacking (AVISBIN1)
+├── avis_state.c           # Shared runtime state & logging (dll_boot.log)
+├── build_avis.bat         # Compiles 64-bit ext\avis.dll (/MD CRT)
+├── install_avis.bat       # Registers .avis file association & Open With -> AVIS
+├── favi-con.ico           # Application icon embedded in resources
+├── ext\                   # Runtime directory (CWD during execution)
+│   ├── avis.dll           # Main AVIS PHP 8 host DLL
+│   ├── cbord.dll          # Precompiled Win32 API DLL
+│   ├── php.ini            # Local PHP configuration (extension_dir, php_ffi.dll, php_opcache.dll)
+│   ├── php8ts.dll         # PHP 8 Thread-Safe core
+│   ├── php_ffi.dll        # PHP FFI extension
+│   ├── libffi-8.dll       # Required dependency for php_ffi.dll
+│   └── php_opcache.dll    # PHP OPcache extension for .bin compilation
+└── dll\projects\cbord\    # CBORD Win32 DLL build project
+    ├── cbord_gen.c        # Build-time generator parsing Windows SDK headers & DLL exports
+    ├── cbord_dll.c        # Runtime parser, static lookup, WH_CBT icon hook, rundll32 API entry
+    ├── cbord.rc           # Embeds favi-con.ico as resource ID 101
+    ├── cbord_table.h      # Generated static table of 3,458 Win32 functions & 13,843 constants
+    ├── cbord.def          # Export definitions (API, CbordGetConst, CbordExec, + Win32 forwarders)
+    ├── build_cbord.bat    # Full build (regenerates SDK tables + compiles cbord.dll + deploys to ext\)
+    └── build_cbord_fast.bat # Fast compile-only build (reuses existing cbord_table.h & win32_all.lib)
+```
+
 ---
 
 ## © COPYRIGHT NOTICE
