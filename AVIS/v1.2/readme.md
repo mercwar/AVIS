@@ -1,3 +1,35 @@
+<a target="_self" title="CLICK HERE to ENTER the GATEWAY FREE!" href="https://mercwar.github.io/Constellation/index.html">
+<img 
+    src="https://raw.githubusercontent.com/mercwar/Robo-Knight-Gallery/refs/heads/main/Version%207/image_d2a07390.png" 
+    alt="Mercwar Constellation" 
+    style="width:100%; height:auto;"
+/>
+</a>
+
+### 🌈 AVIS — Native Windows Runtime & SDK Header Compiler
+
+#####
+
+*Zero-dependency Windows x64 runtime (`avis.exe`) & C header compiler (`avis_hc.exe`) for `.avis` scripts—calling Win32 APIs, allocating C structs, rendering 2D GDI & Direct3D 11 HLSL shaders, and binding UI events to external DLLs with zero VM.*
+
+
+![avis](../../images/avis2.png)
+
+---
+
+##### ✨ Key Features
+
+#####
+
+* 🧬 **Header Precompiler (`avis_hc.exe` → `*_hdr.dll`):** Compiles `windows.h`, `winuser.h`, `wingdi.h`, or custom headers into reflection DLLs with exact struct sizes, nested field offsets, and constants.
+* 💥 **Direct DLL Calls (`load_dll`):** Resolves and calls exported functions from `kernel32.dll`, `user32.dll`, `gdi32.dll`, or custom C DLLs via exact-arity x64 dispatch.
+* 🎨 **2D GDI & Direct3D 11 Shaders:** Runs multi-window `on_paint` GDI blocks alongside real-time HLSL pixel shaders (`avis_shader.dll`).
+* 🌌 **Holographic UI & Callbacks (`avis_menu.dll`):** Hit-tested menu overlays bound directly to external DLL exports (`Menu_BindCallback`).
+* 🖥️ **First-Class Windows Integration:** Registers `.avis` double-click execution, `favi-con.ico`, global CLI (`avis`, `avis_hc`), and **Settings → Apps → Installed apps**.
+  
+![avis](../../images/avis5.png)
+
+> *"I am CVBGOD, and I have given it to you!"* 
 # AVIS v1.2 + CBORD Win32 Runtime — LLM System Reference
 
 ## 1. Architecture Overview
