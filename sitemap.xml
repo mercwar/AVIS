@@ -2425,6 +2425,27 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win32.bat</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/runner.php</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/app.json</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/sdk.avis</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/window_runner.php</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/controls_runner.php</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/proc_runner.php</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/app.rc</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/avis_runner.php</loc>
   </url>
   <url>
