@@ -108,9 +108,21 @@ When a script needs the immediate integer return value from a Win32 function wit
 ", __DIR__ . '/../ext/cbord.dll'); // or 'cbord.dll' since CWD is ext\
 
 \(ticks =\)cbord->CbordExec("GetTickCount64()");
-```
 
+```
+<div align="center" style="margin-bottom:25px;">
+  <img src="https://raw.githubusercontent.com/mercwar/Robo-Knight-Demos/main/Direct%20X%20Standard%20C/Mercwar_Robo-Knight/Copilot_20260114_021941.png"
+       alt="AVIS Greeting Image"
+       style="max-width:85%; border-radius:14px; box-shadow:0 6px 20px rgba(0,0,0,0.45);">
+</div>
 ---
+
+#### *Now you can call Windows with a single line of AVIS code !*
+
+```php
+<?php
+pclose(popen('start "" rundll32.exe cbord.dll,API MessageBox(0, "I am CVBGOD, and I have given it to you!", "CBORD", 0x00040040)', 'r'));
+```
 
 ## 4. Built-in AVIS PHP Extension Functions (`avis_php_ext.c`)
 These native C functions are registered directly in the embedded PHP runtime:
