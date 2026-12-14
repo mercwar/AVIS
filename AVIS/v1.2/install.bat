@@ -1,13 +1,12 @@
 @echo off
 setlocal EnableDelayedExpansion
 
-set "PROJ_DIR=%~dp0"
-if "%PROJ_DIR:~-1%"=="\" set "PROJ_DIR=%PROJ_DIR:~0,-1%"
-for %%I in ("%PROJ_DIR%\..") do set "AVIS_ROOT=%%~fI"
+set "AVIS_ROOT=%~dp0"
+if "%AVIS_ROOT:~-1%"=="\" set "AVIS_ROOT=%AVIS_ROOT:~0,-1%"
 
 set "DLL_PATH=%AVIS_ROOT%\ext\avis.dll"
-set "ICON_PATH=%PROJ_DIR%\favi-con.ico"
-set "TEST_AVIS=%PROJ_DIR%\test_boot.avis"
+set "ICON_PATH=%AVIS_ROOT%\favi-con.ico"
+set "TEST_AVIS=%AVIS_ROOT%\test_boot.avis"
 set "BOOT_LOG=%AVIS_ROOT%\ext\dll_boot.log"
 
 if not exist "%DLL_PATH%" (
@@ -26,7 +25,7 @@ if errorlevel 1 (
 )
 
 reg add "HKCU\Software\Classes\Mercwar.AvisScript" /ve /d "AVIS PHP Script" /f >nul
-reg add "HKCU\Software\Classes\Mercwar.AvisScript\shell\open\command" /ve /d "rundll32.exe \"%DLL_PATH%\",Avis_Entry \"%%1\"" /f >nul
+reg add "HKCU\Software\Classes\Mercwar.AvisScript\shell\open\command" /ve /d "rundll32.exe %DLL_PATH%,Avis_Entry \"%%1\"" /f >nul
 
 echo [2/3] Configuring icon and refreshing Explorer cache...
 if exist "%ICON_PATH%" (
@@ -39,13 +38,12 @@ if exist "%TEST_AVIS%" (
     rundll32.exe "%DLL_PATH%",Avis_Entry "%TEST_AVIS%"
 ) else (
     echo [WARN] test_boot.avis not found at: %TEST_AVIS%
-    rundll32.exe "%DLL_PATH%",Avis_Entry
 )
 
-if exist "%PROJ_DIR%\boot_ok.txt" (
+if exist "%AVIS_ROOT%\boot_ok.txt" (
     echo.
     echo [RESULT] Output from PHP runtime:
-    type "%PROJ_DIR%\boot_ok.txt"
+    type "%AVIS_ROOT%\boot_ok.txt"
     echo.
 )
 
@@ -57,6 +55,7 @@ if exist "%BOOT_LOG%" (
 )
 
 echo.
-echo [DONE] avis.dll registered and tested. Double-clicking any .avis file in Explorer will now run it via avis.dll.
+echo [DONE] Registered to: %DLL_PATH%
+echo        Double-clicking any .avis file in Explorer will now run via v1.2.
 pause
 endlocal

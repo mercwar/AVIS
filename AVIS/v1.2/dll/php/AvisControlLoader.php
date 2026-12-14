@@ -1,6 +1,6 @@
 <?php
 if (!class_exists('AvisDllLoader', false)) {
-    require_once 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\php\\AvisDllLoader.php';
+    require_once __DIR__ . DIRECTORY_SEPARATOR . 'AvisDllLoader.php';
 }
 
 class AvisControlLoader
@@ -143,6 +143,7 @@ class AvisControlLoader
     ) {
         $short = ucfirst((string)preg_replace('/^avis_|\.dll$/i', '', basename($dllName)));
         $wText = self::utf8ToWide($text, $ffi);
+        $aText = self::utf8ToAnsi($text, $ffi);
 
         $candidates = array(
             "Avis{$short}_CreateW",
@@ -158,7 +159,7 @@ class AvisControlLoader
                 if (substr($fn, -1) === 'W') {
                     return $ffi->$fn($parentHwnd, $x, $y, $width, $height, $wText, $id);
                 }
-                return $ffi->$fn($parentHwnd, $x, $y, $width, $height, $text, $id);
+                return $ffi->$fn($parentHwnd, $x, $y, $width, $height, $aText, $id);
             } catch (\FFI\Exception $e) {
                 continue;
             }
@@ -201,7 +202,16 @@ class AvisControlLoader
         $u16 = mb_convert_encoding($utf8 . "\0", 'UTF-16LE', 'UTF-8');
         $len = strlen($u16);
         $buf = $ffi->new("uint16_t[" . ($len / 2) . "]");
-        \FFI::memcpy($buf, $u16, $len);
+        $ffi->memcpy($buf, $u16, $len);
+        return $buf;
+    }
+
+    public static function utf8ToAnsi(string $utf8, \FFI $ffi): \FFI\CData
+    {
+        $bytes = $utf8 . "\0";
+        $len = strlen($bytes);
+        $buf = $ffi->new("char[" . $len . "]");
+        $ffi->memcpy($buf, $bytes, $len);
         return $buf;
     }
 
@@ -212,8 +222,7 @@ class AvisControlLoader
               || (strlen($base) >= 2 && ($base[0] === '\\' || $base[0] === '/') && ($base[1] === '\\' || $base[1] === '/'));
 
         if (!$isAbs) {
-            $loaderDir = dirname((new \ReflectionClass(self::class))->getFileName());
-            $base = $loaderDir . DIRECTORY_SEPARATOR . $base;
+            $base = __DIR__ . DIRECTORY_SEPARATOR . $base;
         }
         $resolved = realpath($base);
         return $resolved !== false ? $resolved : $base;

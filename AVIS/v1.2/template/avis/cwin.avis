@@ -1,53 +1,94 @@
 <?php
-require_once 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\php\\AvisJsonPort.php';
+$avisV12Root = dirname(__DIR__, 2);
+if (!class_exists('AvisDllLoader', false)) {
+    require_once $avisV12Root . '\\dll\\php\\AvisDllLoader.php';
+}
+if (!class_exists('AvisJsonPort', false)) {
+    require_once $avisV12Root . '\\dll\\php\\AvisJsonPort.php';
+}
 
-$ported = AvisJsonPort::receiveFromPort($AVIS_CONTROL_NODE ?? null);
-$winCfg = $ported['node'] ?? array();
-
-$title     = (string)($winCfg['title']     ?? 'AVIS Window');
-$className = (string)($winCfg['className'] ?? 'AVIS_CWIN_HOST');
-$winX      = (int)($winCfg['x']            ?? 100);
-$winY      = (int)($winCfg['y']            ?? 100);
-$winW      = (int)($winCfg['width']        ?? 640);
-$winH      = (int)($winCfg['height']       ?? 420);
+$env    = AvisJsonPort::receiveFromPort($AVIS_CONTROL_NODE ?? array(), $AVIS_PARENT_HWND ?? null);
+$winCfg = is_array($env['node']) ? $env['node'] : array();
 
 $avis = avis_dll('avis', '..\\..\\');
-$u32  = \FFI::cdef("
-    typedef struct WNDCLASSEXA {
-        uint32_t    cbSize;
-        uint32_t    style;
-        uintptr_t   lpfnWndProc;
-        int         cbClsExtra;
-        int         cbWndExtra;
-        void*       hInstance;
-        void*       hIcon;
-        void*       hCursor;
-        void*       hbrBackground;
-        const char* lpszMenuName;
-        const char* lpszClassName;
-        void*       hIconSm;
+
+$title     = (string)($winCfg['title'] ?? ($winCfg['caption'] ?? 'AVIS Host Window'));
+$className = (string)($winCfg['className'] ?? 'AvisHostWindowClass');
+$x         = (int)($winCfg['x'] ?? 120);
+$y         = (int)($winCfg['y'] ?? 120);
+$width     = (int)($winCfg['width'] ?? ($winCfg['w'] ?? 800));
+$height    = (int)($winCfg['height'] ?? ($winCfg['h'] ?? 600));
+$style     = (int)($winCfg['style'] ?? 0x00CF0000);
+$exStyle   = (int)($winCfg['exStyle'] ?? 0x00040100);
+
+$win32 = \FFI::cdef("
+    typedef struct {
+        uint32_t cbSize;
+        uint32_t style;
+        void*    lpfnWndProc;
+        int      cbClsExtra;
+        int      cbWndExtra;
+        void*    hInstance;
+        void*    hIcon;
+        void*    hCursor;
+        void*    hbrBackground;
+        char*    lpszMenuName;
+        char*    lpszClassName;
+        void*    hIconSm;
     } WNDCLASSEXA;
 
+    void*    LoadCursorA(void* hInstance, uintptr_t lpCursorName);
     uint16_t RegisterClassExA(const WNDCLASSEXA* lpwcx);
-    void*    CreateWindowExA(uint32_t dwExStyle, const char* lpClassName, const char* lpWindowName,
-                             uint32_t dwStyle, int X, int Y, int nWidth, int nHeight,
-                             void* hWndParent, void* hMenu, void* hInstance, void* lpParam);
+    void*    CreateWindowExA(
+        uint32_t dwExStyle,
+        const char* lpClassName,
+        const char* lpWindowName,
+        uint32_t dwStyle,
+        int X, int Y, int nWidth, int nHeight,
+        void* hWndParent, void* hMenu, void* hInstance, void* lpParam
+    );
 ", "user32.dll");
 
+$gdi32 = \FFI::cdef("void* CreateSolidBrush(uint32_t color);", "gdi32.dll");
 $k32   = \FFI::cdef("void* GetModuleHandleA(const char* lpModuleName);", "kernel32.dll");
-$hInst = $k32->GetModuleHandleA(null);
 
-$wc = $u32->new('WNDCLASSEXA');
+$clsBytes = $className . "\0";
+$clsLen   = strlen($clsBytes);
+$clsBuf   = $win32->new("char[" . $clsLen . "]", false);
+$win32->memcpy($clsBuf, $clsBytes, $clsLen);
+
+$hInst    = $k32->GetModuleHandleA(null);
+$wndProc  = $win32->cast('void*', $avis->Avis_GetNativeWndProc());
+$hCursor  = $win32->LoadCursorA(null, 32512);
+$hBgBrush = $gdi32->CreateSolidBrush(0x00201C1C);
+
+$wc = $win32->new('WNDCLASSEXA');
 $wc->cbSize        = \FFI::sizeof($wc);
-$wc->style         = 0x0003; // CS_HREDRAW | CS_VREDRAW
-$wc->lpfnWndProc   = $avis->Avis_GetNativeWndProc();
+$wc->style         = 0x0003;
+$wc->lpfnWndProc   = $wndProc;
+$wc->cbClsExtra    = 0;
+$wc->cbWndExtra    = 0;
 $wc->hInstance     = $hInst;
-$wc->hbrBackground = \FFI::cast('void*', 6); // COLOR_WINDOW + 1
-$wc->lpszClassName = $className;
-$u32->RegisterClassExA(\FFI::addr($wc));
+$wc->hIcon         = null;
+$wc->hCursor       = $hCursor;
+$wc->hbrBackground = $hBgBrush;
+$wc->lpszMenuName  = null;
+$wc->lpszClassName = $win32->cast('char*', $win32->addr($clsBuf));
+$wc->hIconSm       = null;
 
-// WS_OVERLAPPEDWINDOW (0x00CF0000)
-$hwnd = $u32->CreateWindowExA(0, $className, $title, 0x00CF0000, $winX, $winY, $winW, $winH, null, null, $hInst, null);
-$avis->Avis_FilterWndProc($hwnd);
+$win32->RegisterClassExA($win32->addr($wc));
 
-return $hwnd;
+return $win32->CreateWindowExA(
+    $exStyle,
+    $className,
+    $title,
+    $style,
+    $x,
+    $y,
+    $width,
+    $height,
+    null,
+    null,
+    $hInst,
+    null
+);
