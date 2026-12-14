@@ -2419,6 +2419,15 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/example/win32_hdr.avis</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/designer/designer.rc</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/designer/designer.json</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/designer/designer.avis</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/builder/export_scanner.php</loc>
   </url>
   <url>
@@ -2437,6 +2446,18 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/runner.php</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/designer/designer_inspector.php</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/designer/designer_canvas.php</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/designer/designer_state.php</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/designer/designer_io.php</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/window_runner.php</loc>
   </url>
   <url>
@@ -2447,6 +2468,9 @@
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/proc_runner.php</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/common/designer_runner.php</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/template/win/app/app.json</loc>
