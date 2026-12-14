@@ -5,8 +5,10 @@
     "avis_root.dll",
     "avis_tracker.dll",
     "avis_fio.dll",
+    "avis_rich.dll",
     "comctl32.dll"
   ],
+
   "class": {
     "name": "AVIS_VB_FORM_DESIGNER",
     "style": ["CS_HREDRAW", "CS_VREDRAW"],

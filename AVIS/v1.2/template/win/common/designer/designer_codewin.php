@@ -1,33 +1,37 @@
 <?php
+require_once __DIR__ . '\designer_scintilla.php';
+
 class AvisDesignerCodeWin {
     private AvisDesignerState $st;
     private AvisDesignerIO $io;
+    private AvisDesignerScintilla $editor;
+    private ?AvisThemeRunner $codeTheme = null;
 
     private int $hCodeWin = 0;
-    private int $hCodeEdit = 0;
     private int $hSaveBtn = 0;
+    private int $hFormatBtn = 0;
     private int $hCloseBtn = 0;
     private bool $classRegistered = false;
     private bool $saveDown = false;
+    private bool $formatDown = false;
     private bool $closeDown = false;
 
     public function __construct(AvisDesignerState $st, AvisDesignerIO $io) {
-        $this->st = $st;
-        $this->io = $io;
+        $this->st     = $st;
+        $this->io     = $io;
+        $this->editor = new AvisDesignerScintilla($st);
     }
 
     public function openForControl(?array $rec = null): void {
-        // Sync target project directory from toolbar text box
         $this->syncProjectFolder();
 
-        // Ensure latest stubs exist in <formName>.code.php
         $codePath = $this->st->projectDir . '\\' . $this->st->formName . '.code.php';
         $existing = $this->io->readFile($codePath);
         $controls = $this->io->collectControlsSpec();
-        $codeText = $this->io->buildCodeBehindStubs($existing, $controls);
+        $rawCode  = $this->io->buildCodeBehindStubs($existing, $controls);
+        $codeText = $this->editor->prettyPrintPhp($rawCode);
         $this->io->writeFile($codePath, $codeText);
 
-        // Determine target VB event function name for the double-clicked control
         $targetFunc = 'Form_Load';
         if ($rec !== null) {
             $name = preg_replace('/[^A-Za-z0-9_]/', '_', (string)$rec['name']);
@@ -43,72 +47,71 @@ class AvisDesignerCodeWin {
             $this->createCodeWindow();
         }
 
-        // Load full PHP code into editor (raise limit to ~2GB first)
-        $this->st->win->ffi->CbordExec("SendMessageA({$this->hCodeEdit}, 0x00C5, 0x7FFFFFFE, 0)");
-        $len = strlen($codeText) + 1;
-        $buf = $this->st->win->ffi->new("char[$len]");
-        FFI::memcpy($buf, $codeText . "\0", $len);
-        $ptr = (int)$this->st->win->ffi->cast("intptr_t", FFI::addr($buf))->cdata;
-        $this->st->win->ffi->CbordExec("SendMessageA({$this->hCodeEdit}, 0x000C, 0, $ptr)"); // WM_SETTEXT
+        $this->editor->setText($codeText, false);
 
-        // Jump caret straight to "function <ControlName>_Click"
         $pos = strpos($codeText, "function {$targetFunc}(");
         if ($pos !== false) {
-            $this->st->win->ffi->CbordExec("SendMessageA({$this->hCodeEdit}, 0x00B1, $pos, $pos)"); // EM_SETSEL
-            $this->st->win->ffi->CbordExec("SendMessageA({$this->hCodeEdit}, 0x00B7, 0, 0)"); // EM_SCROLLCARET
+            $this->editor->gotoPos($pos);
         }
 
-        $title = addslashes("{$this->st->formName}.code.php - [{$targetFunc}]");
+        $title = addslashes("[ {$this->st->formName}.code.php // {$targetFunc} ]");
         $this->st->win->ffi->CbordExec("SetWindowTextA({$this->hCodeWin}, \"$title\")");
         $this->st->win->ffi->CbordExec("ShowWindow({$this->hCodeWin}, 5)");
         $this->st->win->ffi->CbordExec("SetForegroundWindow({$this->hCodeWin})");
-        $this->st->win->ffi->CbordExec("SetFocus({$this->hCodeEdit})");
+        $this->st->win->ffi->CbordExec("SetFocus({$this->editor->hwnd})");
+
+        if ($this->codeTheme !== null) {
+            $this->codeTheme->paintOverlay(true);
+        }
         $this->st->setStatus("Editing {$targetFunc}() in {$codePath}");
     }
 
     public function tick(): void {
         if ($this->hCodeWin <= 0) return;
         if ($this->st->win->ffi->CbordExec("IsWindow({$this->hCodeWin})") <= 0) {
-            $this->hCodeWin  = 0;
-            $this->hCodeEdit = 0;
+            $this->hCodeWin     = 0;
+            $this->editor->hwnd = 0;
+            $this->codeTheme    = null;
             return;
         }
 
-        // Check "Save & Build App" button inside Code Window
+        if ($this->codeTheme !== null) {
+            $this->codeTheme->paintOverlay();
+        }
+
         if ($this->hSaveBtn > 0) {
             $st     = (int)$this->st->win->ffi->CbordExec("SendMessageA({$this->hSaveBtn}, 0x00F2, 0, 0)");
             $isDown = (($st & 0x0004) !== 0);
             if ($this->saveDown && !$isDown) {
-                $this->saveFromEditorAndBuild();
+                $this->syncProjectFolder();
+                $formatted = $this->editor->prettyPrintPhp($this->editor->getText());
+                $this->editor->setText($formatted, false);
+                $this->io->exportRunnableApp($formatted);
             }
             $this->saveDown = $isDown;
         }
 
-        // Check "Close" button inside Code Window
+        if ($this->hFormatBtn > 0) {
+            $st     = (int)$this->st->win->ffi->CbordExec("SendMessageA({$this->hFormatBtn}, 0x00F2, 0, 0)");
+            $isDown = (($st & 0x0004) !== 0);
+            if ($this->formatDown && !$isDown) {
+                $formatted = $this->editor->prettyPrintPhp($this->editor->getText());
+                $this->editor->setText($formatted, false);
+                $this->st->setStatus("Formatted & highlighted {$this->st->formName}.code.php");
+            }
+            $this->formatDown = $isDown;
+        }
+
         if ($this->hCloseBtn > 0) {
             $st     = (int)$this->st->win->ffi->CbordExec("SendMessageA({$this->hCloseBtn}, 0x00F2, 0, 0)");
             $isDown = (($st & 0x0004) !== 0);
             if ($this->closeDown && !$isDown) {
                 $this->st->win->ffi->CbordExec("DestroyWindow({$this->hCodeWin})");
-                $this->hCodeWin = 0;
+                $this->hCodeWin  = 0;
+                $this->codeTheme = null;
             }
             $this->closeDown = $isDown;
         }
-    }
-
-    private function saveFromEditorAndBuild(): void {
-        if ($this->hCodeEdit <= 0) return;
-        $this->syncProjectFolder();
-
-        $textLen = (int)$this->st->win->ffi->CbordExec("GetWindowTextLengthA({$this->hCodeEdit})");
-        $alloc   = max(16, $textLen + 2);
-        $buf     = $this->st->win->ffi->new("char[$alloc]");
-        $ptr     = (int)$this->st->win->ffi->cast("intptr_t", FFI::addr($buf))->cdata;
-        $this->st->win->ffi->CbordExec("GetWindowTextA({$this->hCodeEdit}, $ptr, $alloc)");
-        $newCode = FFI::string($buf);
-
-        // Export .json, .rc, .avis and write the edited .code.php into the selected directory
-        $this->io->exportRunnableApp($newCode);
     }
 
     public function syncProjectFolder(): void {
@@ -140,55 +143,55 @@ class AvisDesignerCodeWin {
             $hArrow      = (int)$ffi->CbordExec('LoadCursorA(0, 32512)');
             $hUser32     = (int)$ffi->CbordExec('GetModuleHandleA("user32.dll")');
             $pDefWndProc = (int)$ffi->CbordExec("GetProcAddress($hUser32, \"DefWindowProcA\")");
+            $hBgBrush    = (int)$ffi->CbordExec('CreateSolidBrush(0x00181114)');
 
-            $cls = "AVIS_VB_CODE_WIN\0";
+            $cls  = "AVIS_VB_CODE_WIN\0";
             $cBuf = $ffi->new("char[" . strlen($cls) . "]");
             FFI::memcpy($cBuf, $cls, strlen($cls));
             $cPtr = (int)$ffi->cast("intptr_t", FFI::addr($cBuf))->cdata;
 
-            $wcx    = $ffi->new("uint8_t[80]");
+   $wcx    = $ffi->new("uint8_t[80]");
             $wcxPtr = (int)$ffi->cast("intptr_t", FFI::addr($wcx))->cdata;
             $ffi->cast("uint32_t*", FFI::addr($wcx[0]))[0]  = 80;
             $ffi->cast("uint32_t*", FFI::addr($wcx[4]))[0]  = 3;
             $ffi->cast("intptr_t*", FFI::addr($wcx[8]))[0]  = $pDefWndProc;
             $ffi->cast("intptr_t*", FFI::addr($wcx[24]))[0] = $hInst;
             $ffi->cast("intptr_t*", FFI::addr($wcx[40]))[0] = $hArrow;
-            $ffi->cast("intptr_t*", FFI::addr($wcx[48]))[0] = 6;
+            $ffi->cast("intptr_t*", FFI::addr($wcx[48]))[0] = $hBgBrush;
             $ffi->cast("intptr_t*", FFI::addr($wcx[64]))[0] = $cPtr;
             $ffi->CbordExec("RegisterClassExA($wcxPtr)");
             $this->classRegistered = true;
         }
 
-        // WS_OVERLAPPEDWINDOW | WS_VISIBLE = 0x10CF0000
         $this->hCodeWin = (int)$ffi->CbordExec(
-            "CreateWindowExA(0, \"AVIS_VB_CODE_WIN\", \"AVIS Code Editor\", 0x10CF0000, 220, 140, 740, 520, {$this->st->win->hwnd}, 0, $hInst, 0)"
+            "CreateWindowExA(0, \"AVIS_VB_CODE_WIN\", \"[ CVBPHP CODE EDITOR ]\", 0x10CF0000, 200, 120, 780, 560, {$this->st->win->hwnd}, 0, $hInst, 0)"
         );
 
-        // Save & Build button (ID 901) and Close button (ID 902)
         $this->hSaveBtn = (int)$ffi->CbordExec(
-            "CreateWindowExA(0, \"BUTTON\", \"Save Code && Build App\", 0x50000000, 12, 10, 175, 28, {$this->hCodeWin}, 901, $hInst, 0)"
+            "CreateWindowExA(0, \"BUTTON\", \"Save Code && Build App\", 0x50000000, 14, 12, 185, 28, {$this->hCodeWin}, 901, $hInst, 0)"
+        );
+        $this->hFormatBtn = (int)$ffi->CbordExec(
+            "CreateWindowExA(0, \"BUTTON\", \"Format PHP\", 0x50000000, 207, 12, 110, 28, {$this->hCodeWin}, 904, $hInst, 0)"
         );
         $this->hCloseBtn = (int)$ffi->CbordExec(
-            "CreateWindowExA(0, \"BUTTON\", \"Close Code Window\", 0x50000000, 195, 10, 145, 28, {$this->hCodeWin}, 902, $hInst, 0)"
+            "CreateWindowExA(0, \"BUTTON\", \"Close Code Window\", 0x50000000, 325, 12, 155, 28, {$this->hCodeWin}, 902, $hInst, 0)"
         );
 
-        // Multi-line editable PHP code box (WS_CHILD|WS_VISIBLE|WS_VSCROLL|WS_HSCROLL|ES_MULTILINE|ES_AUTOVSCROLL|ES_AUTOHSCROLL|ES_WANTRETURN = 0x503010C4)
-        $this->hCodeEdit = (int)$ffi->CbordExec(
-            "CreateWindowExA(0x200, \"EDIT\", \"\", 0x503010C4, 12, 46, 700, 425, {$this->hCodeWin}, 903, $hInst, 0)"
-        );
-		        // Apply Robo Fire Gem Blackglass & Gold to the Code Window
-        $theme = new AvisThemeRunner($this->st->win);
-        $theme->applyBlackglassGold($this->hCodeWin, [$this->hSaveBtn, $this->hCloseBtn, $this->hCodeEdit]);
+        $this->editor->create($this->hCodeWin, 14, 48, 736, 460, 903);
 
-        // Set crisp 10pt Consolas font for PHP code editing
-        $hCodeFont = (int)$ffi->CbordExec('CreateFontA(-16, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Consolas")');
-        if ($hCodeFont > 0) {
-            $ffi->CbordExec("SendMessageA({$this->hCodeEdit}, 0x0030, $hCodeFont, 1)");
+        if (class_exists('AvisThemeRunner')) {
+            $this->codeTheme = new AvisThemeRunner($this->st->win);
+            $codeControls = [
+                ['name' => 'btnCodeSave',   'class' => 'BUTTON', 'text' => 'Save Code & Build App', 'style' => [0x50000000], 'x' => 14,  'y' => 12, 'width' => 185, 'height' => 28],
+                ['name' => 'btnCodeFormat', 'class' => 'BUTTON', 'text' => 'Format PHP',            'style' => [0x50000000], 'x' => 207, 'y' => 12, 'width' => 110, 'height' => 28],
+                ['name' => 'btnCodeClose',  'class' => 'BUTTON', 'text' => 'Close Code Window',     'style' => [0x50000000], 'x' => 325, 'y' => 12, 'width' => 155, 'height' => 28],
+            ];
+            $codeHandles = [
+                'btnCodeSave'   => $this->hSaveBtn,
+                'btnCodeFormat' => $this->hFormatBtn,
+                'btnCodeClose'  => $this->hCloseBtn,
+            ];
+            $this->codeTheme->applyBlackglassGold($this->hCodeWin, $codeControls, $codeHandles);
         }
-        if ($this->st->hUiFont > 0) {
-            $ffi->CbordExec("SendMessageA({$this->hSaveBtn}, 0x0030, {$this->st->hUiFont}, 1)");
-            $ffi->CbordExec("SendMessageA({$this->hCloseBtn}, 0x0030, {$this->st->hUiFont}, 1)");
-        }
-
     }
 }

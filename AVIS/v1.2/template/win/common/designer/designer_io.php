@@ -156,13 +156,15 @@ class AvisDesignerIO {
 
         $out  = "<?php\r\n";
         $out .= "function Form_Load(AvisFormContext \$ctx): void {\r\n";
-        $out .= "    \$ctx->exec('MessageBoxA(' . \$ctx->win->hwnd . ', \"Hello\", \"{$this->st->formName}\", 64)');\r\n";
+        $out .= "    \$ctx->exec('MessageBoxA(0, \"I am CVBGOD, and I have given it to you!\", \"Hello from Joe Tron\", 64)');\r\n";
         $out .= "}\r\n\r\n";
         $out .= "function Form_Unload(AvisFormContext \$ctx): void {\r\n";
+        $out .= "    \$ctx->exec('MessageBoxA(0, \"I am CVBGOD, and I have given it to you!\", \"Good Bye from Joe Tron\", 64)');\r\n";
         $out .= "}\r\n";
 
         return $out;
     }
+
 
 
     public function writeFile(string $path, string $content): void {
