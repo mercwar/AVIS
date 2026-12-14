@@ -1,5 +1,10 @@
 [BOOT] Avis_EntryW started
 C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.2\ext
 [MODE 0] Execute Script
-C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.2\ext\..\main.avis
-[ERR] Input file not found
+C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.2\test_diag.avis
+[SAPI] php_embed_init...
+[SAPI] php_embed_init OK
+[EXEC] php_execute_script...
+[SHUTDOWN] php_embed_shutdown...
+[SHUTDOWN] complete
+[EXIT] Avis_EntryW finished

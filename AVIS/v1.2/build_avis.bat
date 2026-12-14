@@ -74,6 +74,7 @@ cl.exe /nologo /MD /O2 /W3 /UTF-8 /LD ^
   /I"%PHP_INC%\main" ^
   /I"%PHP_INC%\Zend" ^
   /I"%PHP_INC%\TSRM" ^
+  /I"%PHP_INC%\sapi\embed" ^
   "%ROOT%\avis_state.c" ^
   "%ROOT%\avis_cache.c" ^
   "%ROOT%\avis_php_ext.c" ^
