@@ -134,3 +134,12 @@ These native C functions are registered directly in the embedded PHP runtime:
    * PHP `FFI::cdef()` does not define `wchar_t` by default; declare `typedef unsigned short wchar_t;` if binding wide-character signatures directly.
    * Keep `FFI\CData` string buffers assigned to local PHP variables for the duration of any Win32 call; returning an `FFI::cast()` pointer from a helper function after the underlying `FFI::new()` buffer goes out of scope causes a use-after-free (`SEH 0xC0000005`).
    * Do not hardcode `MessageBox` stubs or fake fallback text inside `cbord_dll.c` unless explicitly requested.
+   
+---
+
+## © COPYRIGHT NOTICE
+
+© 2026 MercWar. All Rights Reserved.
+```
+ai.avis.fvs.scroll.guid.{avis-002}.mercwar
+```
