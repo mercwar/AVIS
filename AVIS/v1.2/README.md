@@ -32,9 +32,7 @@
 
 > *"I am CVBGOD, and I have given it to you!"* 
 
-
-# AVIS v1.2 + CBORD Win32 Runtime — LLM System Reference
-
+#### *Now you can call Windows with a single line of AVIS code !*
 
 <div align="center" style="margin-bottom:25px;">
   <img src="https://raw.githubusercontent.com/mercwar/Robo-Knight-Demos/main/Direct%20X%20Standard%20C/Mercwar_Robo-Knight/Copilot_20260114_021941.png"
@@ -44,7 +42,7 @@
 
 ---
 
-#### *Now you can call Windows with a single line of AVIS code !*
+## 2. Calling Win32 APIs from `.avis` Scripts via CBORD
 
 ```php
 <?php
@@ -60,25 +58,7 @@ pclose(popen('start "" rundll32.exe cbord.dll,API MessageBox(0, "I am CVBGOD, an
 
 ---
 
-
-
-## 2. Calling Win32 APIs from `.avis` Scripts via CBORD
-
-<div align="center" style="margin-bottom:25px;">
-  <img src="https://raw.githubusercontent.com/mercwar/Robo-Knight-Demos/main/Direct%20X%20Standard%20C/Mercwar_Robo-Knight/Copilot_20260114_021941.png"
-       alt="AVIS Greeting Image"
-       style="max-width:85%; border-radius:14px; box-shadow:0 6px 20px rgba(0,0,0,0.45);">
-</div>
-
----
-
-#### *Now you can call Windows with a single line of AVIS code !*
-
-```php
-<?php
-pclose(popen('start "" rundll32.exe cbord.dll,API MessageBox(0, "I am CVBGOD, and I have given it to you!", "CBORD", 0x00040040)', 'r'));
-```
-
+#### *AVIS v1.2 + CBORD Win32 Runtime — LLM System Reference*
 
 ### A. Proven Asynchronous `rundll32.exe` Pattern (Recommended for UI/Dialogs)
 Because `avis.dll` sets the CWD to `ext\`, `cbord.dll` is invoked directly by filename. Always use `pclose(popen('start "" ...', 'r'))` so PHP spawns `rundll32.exe` detached and returns immediately without blocking the UI thread or leaving a busy hourglass cursor.
