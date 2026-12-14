@@ -1,0 +1,6 @@
+php.ini: C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.2\ext\php.ini
+extension_dir: C:/Mercwar-AI/dc2win/dc2win_bk/AVIS/v1.2/ext
+ffi.enable: '1'
+php_ffi.dll exists: YES
+libffi-8.dll exists: NO
+extensions: Core, bcmath, calendar, ctype, date, hash, iconv, json, lexbor, uri, pcre, random, readline, Reflection, SPL, session, tokenizer, zlib, standard, filter, mysqlnd, Zend OPcache, PDO, Phar, libxml, SimpleXML, dom, xml, xmlreader, xmlwriter, FFI

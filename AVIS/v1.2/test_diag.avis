@@ -1,7 +1,15 @@
 <?php
-echo "AVIS v1.2 PHP Engine Echo OK!\n";
-echo "PHP Version: " . PHP_VERSION . "\n";
-echo "Script: " . __FILE__ . "\n";
+$ffi = FFI::cdef("
+    typedef void* HWND;
+    typedef const char* LPCSTR;
+    typedef unsigned int UINT;
+    int MessageBoxA(HWND hWnd, LPCSTR lpText, LPCSTR lpCaption, UINT uType);
+", "user32.dll");
 
-file_put_contents(__DIR__ . DIRECTORY_SEPARATOR . 'test_diag.txt', "ECHO_OK_" . PHP_VERSION);
-
+// MB_OK (0x0) | MB_ICONINFORMATION (0x40) | MB_TOPMOST (0x40000)
+$ffi->MessageBoxA(
+    null,
+    "AVIS v1.2 Win32 MessageBox OK!\n\nPHP Version: " . PHP_VERSION . "\nScript: " . __FILE__,
+    "AVIS Win32 Test",
+    0x00040040
+);
