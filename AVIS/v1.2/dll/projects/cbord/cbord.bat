@@ -111,7 +111,14 @@ if errorlevel 1 (
 )
 
 echo [4/5] Compiling pure DLL: %BIN%\cbord.dll...
-cl /nologo /MD /LD /Od /bigobj /I"%ROOT%" "%ROOT%\cbord_dll.c" "%LIB_DIR%\win32_all.lib" ^
+rc.exe /nologo /I"%ROOT%" /fo "%OBJ%\cbord.res" "%ROOT%\cbord.rc"
+if errorlevel 1 (
+    echo [ERROR] Failed to compile cbord.rc
+    pause
+    exit /b 1
+)
+
+cl /nologo /MD /LD /Od /bigobj /I"%ROOT%" "%ROOT%\cbord_dll.c" "%OBJ%\cbord.res" "%LIB_DIR%\win32_all.lib" ^
     /Fe:"%BIN%\cbord.dll" /Fo:"%OBJ%\cbord_dll.obj" ^
     /link /MACHINE:X64 /DEF:"%ROOT%\cbord.def" /IMPLIB:"%LIB_DIR%\cbord.lib"
 if errorlevel 1 (
@@ -134,6 +141,6 @@ if errorlevel 1 (
 echo.
 echo [DONE] Built and deployed: %EXT_DIR%\cbord.dll
 echo Testing via rundll32.exe...
-"%SystemRoot%\System32\rundll32.exe" "%EXT_DIR%\cbord.dll",API MessageBox()
+"%SystemRoot%\System32\rundll32.exe" "%EXT_DIR%\cbord.dll",API 
 pause
 exit /b 0

@@ -1,8 +1,18 @@
 #include "cbord_table.h"
+#include <shobjidl.h>
+#include <propkey.h>
+#include <propvarutil.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+
+#pragma comment(lib, "uuid.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "shell32.lib")
+
+static HINSTANCE g_hCbordInst = NULL;
+static HHOOK     g_hCbtHook   = NULL;
 
 static int CmpFuncLookup(const void* key, const void* elem) {
     return strcmp((const char*)key, ((const CbordFuncEntry*)elem)->name);
@@ -71,6 +81,58 @@ static INT_PTR ParseScalarOrConst(const char* tok) {
         return cVal;
     }
     return (INT_PTR)_strtoi64(tok, NULL, 0);
+}
+
+static void ApplyTaskbarIcon(HWND hwnd) {
+    if (!hwnd || !g_hCbordInst) return;
+
+    /* 1. Classic Win32 window & class icons */
+    HICON hBig   = (HICON)LoadImageW(g_hCbordInst, MAKEINTRESOURCEW(101), IMAGE_ICON, GetSystemMetrics(SM_CXICON),   GetSystemMetrics(SM_CYICON),   LR_DEFAULTCOLOR);
+    HICON hSmall = (HICON)LoadImageW(g_hCbordInst, MAKEINTRESOURCEW(101), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR);
+    if (hBig) {
+        SendMessageW(hwnd, WM_SETICON, ICON_BIG, (LPARAM)hBig);
+        SetClassLongPtrW(hwnd, GCLP_HICON, (LONG_PTR)hBig);
+    }
+    if (hSmall) {
+        SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)hSmall);
+        SetClassLongPtrW(hwnd, GCLP_HICONSM, (LONG_PTR)hSmall);
+    }
+
+    /* 2. Windows 10/11 Shell AppUserModel override so rundll32.exe uses cbord.dll's icon on the taskbar */
+    wchar_t dllPath[MAX_PATH] = {0};
+    wchar_t iconRes[MAX_PATH + 16] = {0};
+    GetModuleFileNameW(g_hCbordInst, dllPath, MAX_PATH);
+    _snwprintf_s(iconRes, _countof(iconRes), _TRUNCATE, L"%s,-101", dllPath);
+
+    IPropertyStore* pps = NULL;
+    if (SUCCEEDED(SHGetPropertyStoreForWindow(hwnd, &IID_IPropertyStore, (void**)&pps)) && pps) {
+        PROPVARIANT pv;
+
+        PropVariantInit(&pv);
+        pv.vt = VT_LPWSTR;
+        pv.pwszVal = L"Mercwar.CBORD.Win32";
+        pps->lpVtbl->SetValue(pps, &PKEY_AppUserModel_ID, &pv);
+
+        PropVariantInit(&pv);
+        pv.vt = VT_LPWSTR;
+        pv.pwszVal = iconRes;
+        pps->lpVtbl->SetValue(pps, &PKEY_AppUserModel_RelaunchIconResource, &pv);
+
+        PropVariantInit(&pv);
+        pv.vt = VT_LPWSTR;
+        pv.pwszVal = L"CBORD";
+        pps->lpVtbl->SetValue(pps, &PKEY_AppUserModel_RelaunchDisplayNameResource, &pv);
+
+        pps->lpVtbl->Commit(pps);
+        pps->lpVtbl->Release(pps);
+    }
+}
+
+static LRESULT CALLBACK CbordCbtProc(int nCode, WPARAM wParam, LPARAM lParam) {
+    if (nCode == HCBT_ACTIVATE && wParam != 0) {
+        ApplyTaskbarIcon((HWND)wParam);
+    }
+    return CallNextHookEx(g_hCbtHook, nCode, wParam, lParam);
 }
 
 static int ExecuteWin32Call(const char* expr, INT_PTR* outResult) {
@@ -172,12 +234,22 @@ static int ExecuteWin32Call(const char* expr, INT_PTR* outResult) {
         }
     }
 
+    g_hCbtHook = SetWindowsHookExW(WH_CBT, CbordCbtProc, NULL, GetCurrentThreadId());
 
     INT_PTR ret = 0;
     __try {
         ret = entry->fn(args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7]);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (g_hCbtHook) {
+            UnhookWindowsHookEx(g_hCbtHook);
+            g_hCbtHook = NULL;
+        }
         return 0;
+    }
+
+    if (g_hCbtHook) {
+        UnhookWindowsHookEx(g_hCbtHook);
+        g_hCbtHook = NULL;
     }
 
     if (outResult) *outResult = ret;
@@ -185,21 +257,28 @@ static int ExecuteWin32Call(const char* expr, INT_PTR* outResult) {
 }
 
 __declspec(dllexport) void CALLBACK API(HWND hwnd, HINSTANCE hinst, LPSTR lpszCmdLine, int nCmdShow) {
-    (void)hwnd;
     (void)hinst;
     (void)nCmdShow;
 
-    INT_PTR res = 0;
-    if (!lpszCmdLine || lpszCmdLine[0] == '\0') {
-        MessageBoxA(NULL, "Usage:\nrundll32.exe cbord.dll,API MessageBox()", "CBORD Win32 DLL", MB_OK | MB_ICONINFORMATION | MB_TOPMOST);
-        return;
+    HRESULT hrCom = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    ApplyTaskbarIcon(hwnd);
+
+    if (lpszCmdLine && lpszCmdLine[0] != '\0') {
+        INT_PTR res = 0;
+        ExecuteWin32Call(lpszCmdLine, &res);
     }
 
-    if (!ExecuteWin32Call(lpszCmdLine, &res)) {
-        char err[512] = {0};
-        snprintf(err, sizeof(err), "Failed to execute Win32 call:\n%s", lpszCmdLine);
-        MessageBoxA(NULL, err, "CBORD Win32 Error", MB_OK | MB_ICONERROR | MB_TOPMOST);
+    if (SUCCEEDED(hrCom)) {
+        CoUninitialize();
     }
+}
+
+__declspec(dllexport) void CALLBACK APIW(HWND hwnd, HINSTANCE hinst, LPWSTR lpszCmdLine, int nCmdShow) {
+    char utf8[2048] = {0};
+    if (lpszCmdLine && lpszCmdLine[0] != L'\0') {
+        WideCharToMultiByte(CP_UTF8, 0, lpszCmdLine, -1, utf8, sizeof(utf8), NULL, NULL);
+    }
+    API(hwnd, hinst, utf8, nCmdShow);
 }
 
 __declspec(dllexport) INT_PTR __stdcall CbordExec(const char* expr) {
@@ -208,8 +287,9 @@ __declspec(dllexport) INT_PTR __stdcall CbordExec(const char* expr) {
 }
 
 BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
-    (void)hinstDLL;
-    (void)fdwReason;
     (void)lpvReserved;
+    if (fdwReason == DLL_PROCESS_ATTACH) {
+        g_hCbordInst = hinstDLL;
+    }
     return TRUE;
 }
