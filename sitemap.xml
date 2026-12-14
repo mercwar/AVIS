@@ -2440,6 +2440,12 @@
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/avis_box_bridge.c</loc>
   </url>
   <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/windows.h</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/import_windows.bat</loc>
+  </url>
+  <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/UNINSTALL_AVIS_FILES_AS_FILES.BAT</loc>
   </url>
   <url>
@@ -8063,6 +8069,45 @@
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/reg/avis_reg.def</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/cbord/bin/cbord.dll</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/cbord/cbord.bat</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/cbord/cbord_table.h</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/cbord/lib/win32_all.lib</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/cbord/lib/cbord.lib</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/cbord/cbord_gen.c</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/cbord/cbord_dll.c</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/cbord/cbord.def</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/cbord/obj/win_defs.h</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/cbord/obj/win32_exports.txt</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/cbord/obj/cbord_gen.exe</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/cbord/obj/win_flat.h</loc>
+  </url>
+  <url>
+    <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/cbord/obj/win_inc.c</loc>
   </url>
   <url>
     <loc>https://github.com/mercwar/AVIS/blob/main/AVIS/v1.2/dll/projects/dll/avis_dll.c</loc>
