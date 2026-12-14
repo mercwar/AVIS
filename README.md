@@ -12,7 +12,7 @@
 
 *Zero-dependency Windows x64 runtime (`avis.exe`) & C header compiler (`avis_hc.exe`) for `.avis` scripts—calling Win32 APIs, allocating C structs, rendering 2D GDI & Direct3D 11 HLSL shaders, and binding UI events to external DLLs with zero VM.*
 
-##### 🔗 *Get AVIS FREE [HERE](/AVIS)*
+##### 🔗 *Get AVIS FREE [HERE](/AVIS/v1.2)*
 
 ![avis](images/avis2.png)
 
