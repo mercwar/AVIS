@@ -1,15 +1,9 @@
 <?php
-$ffi = FFI::cdef("
-    typedef void* HWND;
-    typedef const char* LPCSTR;
-    typedef unsigned int UINT;
-    int MessageBoxA(HWND hWnd, LPCSTR lpText, LPCSTR lpCaption, UINT uType);
-", "user32.dll");
+$cbord = FFI::cdef("
+    int      CbordGetConst(const char* name, intptr_t* outVal);
+    intptr_t CbordExec(const char* expr);
+", 'cbord.dll');
 
-// MB_OK (0x0) | MB_ICONINFORMATION (0x40) | MB_TOPMOST (0x40000)
-$ffi->MessageBoxA(
-    null,
-    "AVIS v1.2 Win32 MessageBox OK!\n\nPHP Version: " . PHP_VERSION . "\nScript: " . __FILE__,
-    "AVIS Win32 Test",
-    0x00040040
-);
+$ticks = $cbord->CbordExec("GetTickCount64()");
+
+pclose(popen('start "" rundll32.exe cbord.dll,API MessageBox(0, "Tick Count: ' . $ticks . '", "CBORD", 0x00040040)', 'r'));
