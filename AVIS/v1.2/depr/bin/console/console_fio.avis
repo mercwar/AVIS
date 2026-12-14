@@ -1,0 +1,56 @@
+<?php
+// bin/console_fio.avis
+
+return new class {
+    private FFI $fio;
+    private FFI $root;
+
+    public function __construct() {
+        $extDir = realpath(__DIR__ . '\\..\\..\\ext') ?: 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\ext';
+
+        $this->root = FFI::cdef("
+            int AvisRoot_Utf8ToWide(const char* utf8, uint16_t* outWide, int maxChars);
+        ", $extDir . '\\avis_root.dll');
+
+        $this->fio = FFI::cdef("
+            typedef uint64_t AVIS_FILE_HANDLE;
+            AVIS_FILE_HANDLE AvisFio_OpenWriteW(const uint16_t* wFilePath, int appendMode);
+            uint32_t         AvisFio_WriteBytes(AVIS_FILE_HANDLE hFile, const void* inBuf, uint32_t bytesToWrite);
+            int              AvisFio_Close(AVIS_FILE_HANDLE hFile);
+            char*            AvisFio_ReadAllUtf8W(const uint16_t* wFilePath, uint32_t* outBytes);
+            void             AvisFio_FreeBuffer(void* ptr);
+            int              AvisFio_WriteAllUtf8W(const uint16_t* wFilePath, const char* utf8Data, uint32_t byteLen);
+            int              AvisFio_FileExistsW(const uint16_t* wFilePath);
+            int              AvisFio_DeleteFileW(const uint16_t* wFilePath);
+        ", $extDir . '\\avis_fio.dll');
+    }
+
+    public function exists(string $path): bool {
+        return $this->fio->AvisFio_FileExistsW($this->toWide($path)) !== 0;
+    }
+
+    public function readAllUtf8(string $path): ?string {
+        $outBytes = $this->fio->new('uint32_t');
+        $ptr = $this->fio->AvisFio_ReadAllUtf8W($this->toWide($path), FFI::addr($outBytes));
+        if ($ptr === null) return null;
+
+        $len = (int)$outBytes->cdata;
+        $str = $len > 0 ? FFI::string($ptr, $len) : '';
+        $this->fio->AvisFio_FreeBuffer($ptr);
+        return $str;
+    }
+
+    public function writeAllUtf8(string $path, string $data): bool {
+        return $this->fio->AvisFio_WriteAllUtf8W($this->toWide($path), $data, strlen($data)) !== 0;
+    }
+
+    public function delete(string $path): bool {
+        return $this->fio->AvisFio_DeleteFileW($this->toWide($path)) !== 0;
+    }
+
+    private function toWide(string $utf8): FFI\CData {
+        $buf = $this->root->new('uint16_t[260]');
+        $this->root->AvisRoot_Utf8ToWide($utf8, $buf, 260);
+        return $buf;
+    }
+};

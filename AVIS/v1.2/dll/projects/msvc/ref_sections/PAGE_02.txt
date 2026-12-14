@@ -1,0 +1,140 @@
+﻿=== MSVC | PAGE 02 ===
+    wchar_t mutableCmd[8192];
+    wcsncpy_s(mutableCmd, 8192, cmdLine, _TRUNCATE);
+
+    const wchar_t* cwd = (workDir && workDir[0] && DirExistsW(workDir)) ? workDir : NULL;
+    BOOL ok = CreateProcessW(NULL, mutableCmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, cwd, &si, &pi);
+    CloseHandle(hWrite);
+
+    if (!ok) {
+        CloseHandle(hRead);
+        return 0;
+    }
+
+    size_t cap = 65536;
+    size_t total = 0;
+    char* raw = (char*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, cap);
+    if (raw) {
+        DWORD bytesRead = 0;
+        char chunk[4096];
+        while (ReadFile(hRead, chunk, sizeof(chunk) - 1, &bytesRead, NULL) && bytesRead > 0) {
+            if (total + bytesRead + 1 >= cap) {
+                size_t nextCap = cap * 2;
+                char* nextBuf = (char*)HeapReAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, raw, nextCap);
+                if (!nextBuf) break;
+                raw = nextBuf;
+                cap = nextCap;
+            }
+            memcpy(raw + total, chunk, bytesRead);
+            total += bytesRead;
+        }
+        raw[total] = '\0';
+    }
+
+    WaitForSingleObject(pi.hProcess, 60000);
+    DWORD code = 0;
+    GetExitCodeProcess(pi.hProcess, &code);
+    if (outExitCode) *outExitCode = code;
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    CloseHandle(hRead);
+
+    if (raw && total > 0) {
+        int wLen = MultiByteToWideChar(CP_UTF8, 0, raw, -1, outBuf, maxChars);
+        if (wLen <= 0) {
+            wLen = MultiByteToWideChar(CP_ACP, 0, raw, -1, outBuf, maxChars);
+        }
+        HeapFree(GetProcessHeap(), 0, raw);
+        return (wLen > 0) ? (wLen - 1) : 0;
+    }
+
+    if (raw) HeapFree(GetProcessHeap(), 0, raw);
+    return 1;
+}
+
+AVIS_MSVC_API int AVIS_CALL AvisMsvc_FindVsInstallW(AVIS_WCHAR* outPathBuf, int maxChars) {
+    if (!outPathBuf || maxChars <= 0) return 0;
+    outPathBuf[0] = 0;
+
+    if (g_vsInstallDir[0] && DirExistsW(g_vsInstallDir)) {
+        wcsncpy_s(outPathBuf, (size_t)maxChars, g_vsInstallDir, _TRUNCATE);
+        return (int)wcslen(outPathBuf);
+    }
+
+    const wchar_t* sxsKeys[2] = {
+        L"SOFTWARE\\Microsoft\\VisualStudio\\SxS\\VS7",
+        L"SOFTWARE\\WOW6432Node\\Microsoft\\VisualStudio\\SxS\\VS7"
+    };
+    const wchar_t* verNames[4] = { L"18.0", L"17.0", L"16.0", L"15.0" };
+
+    for (int k = 0; k < 2; k++) {
+        for (int v = 0; v < 4; v++) {
+            wchar_t regPath[MAX_PATH] = { 0 };
+            if (ReadRegStringW(HKEY_LOCAL_MACHINE, sxsKeys[k], verNames[v], regPath, MAX_PATH)) {
+                StripTrailingSlashW(regPath);
+                if (DirExistsW(regPath)) {
+                    wcsncpy_s(g_vsInstallDir, MAX_PATH, regPath, _TRUNCATE);
+                    wcsncpy_s(outPathBuf, (size_t)maxChars, g_vsInstallDir, _TRUNCATE);
+                    return (int)wcslen(outPathBuf);
+                }
+            }
+        }
+    }
+
+    const wchar_t* installedDirs[] = {
+        L"C:\\Program Files\\Microsoft Visual Studio\\2026\\Community",
+        L"C:\\Program Files\\Microsoft Visual Studio\\2026\\Professional",
+        L"C:\\Program Files\\Microsoft Visual Studio\\2026\\Enterprise",
+        L"C:\\Program Files\\Microsoft Visual Studio\\2026\\BuildTools",
+        L"C:\\Program Files\\Microsoft Visual Studio\\2022\\Community",
+        L"C:\\Program Files\\Microsoft Visual Studio\\2022\\Professional",
+        L"C:\\Program Files\\Microsoft Visual Studio\\2022\\Enterprise",
+        L"C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools",
+        L"C:\\Program Files (x86)\\Microsoft Visual Studio\\2019\\Community",
+        L"C:\\Program Files (x86)\\Microsoft Visual Studio\\2019\\BuildTools"
+    };
+
+    for (size_t i = 0; i < sizeof(installedDirs) / sizeof(installedDirs[0]); i++) {
+        if (DirExistsW(installedDirs[i])) {
+            wcsncpy_s(g_vsInstallDir, MAX_PATH, installedDirs[i], _TRUNCATE);
+            wcsncpy_s(outPathBuf, (size_t)maxChars, g_vsInstallDir, _TRUNCATE);
+            return (int)wcslen(outPathBuf);
+        }
+    }
+
+    return 0;
+}
+
+AVIS_MSVC_API int AVIS_CALL AvisMsvc_FindVcVarsW(AVIS_WCHAR* outPathBuf, int maxChars) {
+    if (!outPathBuf || maxChars <= 0) return 0;
+    outPathBuf[0] = 0;
+
+    if (g_vcvarsPath[0] && FileExistsW(g_vcvarsPath)) {
+        wcsncpy_s(outPathBuf, (size_t)maxChars, g_vcvarsPath, _TRUNCATE);
+        return (int)wcslen(outPathBuf);
+    }
+
+    wchar_t vsDir[MAX_PATH] = { 0 };
+    if (AvisMsvc_FindVsInstallW(vsDir, MAX_PATH) <= 0) return 0;
+
+    wchar_t candidate[MAX_PATH];
+    _snwprintf_s(candidate, MAX_PATH, _TRUNCATE, L"%s\\VC\\Auxiliary\\Build\\vcvarsall.bat", vsDir);
+    if (FileExistsW(candidate)) {
+        wcsncpy_s(g_vcvarsPath, MAX_PATH, candidate, _TRUNCATE);
+        wcsncpy_s(outPathBuf, (size_t)maxChars, g_vcvarsPath, _TRUNCATE);
+        return (int)wcslen(outPathBuf);
+    }
+    return 0;
+}
+
+AVIS_MSVC_API int AVIS_CALL AvisMsvc_IsReady(void) {
+    wchar_t path[MAX_PATH] = { 0 };
+    return (AvisMsvc_FindVcVarsW(path, MAX_PATH) > 0) ? 1 : 0;
+}
+
+AVIS_MSVC_API int AVIS_CALL AvisMsvc_InitX64(void) {
+    if (g_envInitialized) return 1;
+
+    wchar_t vsDir[MAX_PATH] = { 0 };
+    if (AvisMsvc_FindVsInstallW(vsDir, MAX_PATH) <= 0) return 0;

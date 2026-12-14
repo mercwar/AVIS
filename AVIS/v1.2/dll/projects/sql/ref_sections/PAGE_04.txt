@@ -1,0 +1,140 @@
+﻿=== SQL | PAGE 04 ===
+        if (rowCount > 0 && pos + 2 < cap) outJsonBuf[pos++] = ',';
+        if (pos + 2 < cap) outJsonBuf[pos++] = '{';
+
+        for (SQLSMALLINT c = 1; c <= colCount; ++c) {
+            if (c > 1 && pos + 2 < cap) outJsonBuf[pos++] = ',';
+
+            SQLWCHAR wColName[128] = {0};
+            SQLSMALLINT nameLen = 0;
+            SQLDescribeColW(hStmt, c, wColName, 128, &nameLen, NULL, NULL, NULL, NULL);
+
+            char colName[256] = {0};
+            WideCharToMultiByte(CP_UTF8, 0, wColName, -1, colName, sizeof(colName), NULL, NULL);
+
+            if (pos + 2 < cap) outJsonBuf[pos++] = '"';
+            AppendJsonEscaped(outJsonBuf, cap, &pos, colName);
+            if (pos + 3 < cap) { outJsonBuf[pos++] = '"'; outJsonBuf[pos++] = ':'; }
+
+            SQLWCHAR wVal[4096] = {0};
+            SQLLEN ind = 0;
+            SQLRETURN gRc = SQLGetData(hStmt, c, SQL_C_WCHAR, wVal, sizeof(wVal), &ind);
+
+            if (!SQL_SUCCEEDED(gRc) || ind == SQL_NULL_DATA) {
+                if (pos + 5 < cap) { memcpy(outJsonBuf + pos, "null", 4); pos += 4; }
+            } else {
+                char u8Val[8192] = {0};
+                WideCharToMultiByte(CP_UTF8, 0, wVal, -1, u8Val, sizeof(u8Val), NULL, NULL);
+                if (pos + 2 < cap) outJsonBuf[pos++] = '"';
+                AppendJsonEscaped(outJsonBuf, cap, &pos, u8Val);
+                if (pos + 2 < cap) outJsonBuf[pos++] = '"';
+            }
+        }
+        if (pos + 2 < cap) outJsonBuf[pos++] = '}';
+        rowCount++;
+    }
+
+    if (pos + 2 < cap) outJsonBuf[pos++] = ']';
+    outJsonBuf[pos] = 0;
+    SQLFreeHandle(SQL_HANDLE_STMT, hStmt);
+    return rowCount;
+}
+
+AVIS_SQL_API int AVIS_CALL AvisSql_ExportTemplateW(AVIS_HANDLE hDbc, const AVIS_WCHAR* wSql, const AVIS_WCHAR* wOutFilePath, const char* rowTemplateUtf8) {
+    if (!hDbc || !wSql || !wOutFilePath) return 0;
+
+    SQLHSTMT hStmt = SQL_NULL_HSTMT;
+    if (!SQL_SUCCEEDED(SQLAllocHandle(SQL_HANDLE_STMT, (SQLHDBC)hDbc, &hStmt))) {
+        return 0;
+    }
+    if (!SQL_SUCCEEDED(SQLExecDirectW(hStmt, (SQLWCHAR*)wSql, SQL_NTS))) {
+        SQLFreeHandle(SQL_HANDLE_STMT, hStmt);
+        return 0;
+    }
+
+    SQLSMALLINT colCount = 0;
+    SQLNumResultCols(hStmt, &colCount);
+
+    size_t cap = 65536;
+    size_t len = 0;
+    char* outBuf = (char*)calloc(cap, 1);
+    if (!outBuf) {
+        SQLFreeHandle(SQL_HANDLE_STMT, hStmt);
+        return 0;
+    }
+
+    while (SQL_SUCCEEDED(SQLFetch(hStmt))) {
+        char line[8192] = {0};
+        if (rowTemplateUtf8 && *rowTemplateUtf8) {
+            strncpy(line, rowTemplateUtf8, sizeof(line) - 1);
+            for (SQLSMALLINT c = 1; c <= colCount; ++c) {
+                SQLWCHAR wColName[128] = {0};
+                SQLDescribeColW(hStmt, c, wColName, 128, NULL, NULL, NULL, NULL, NULL);
+                char colName[256] = {0};
+                WideCharToMultiByte(CP_UTF8, 0, wColName, -1, colName, sizeof(colName), NULL, NULL);
+
+                SQLWCHAR wVal[4096] = {0};
+                SQLLEN ind = 0;
+                char u8Val[8192] = {0};
+                if (SQL_SUCCEEDED(SQLGetData(hStmt, c, SQL_C_WCHAR, wVal, sizeof(wVal), &ind)) && ind != SQL_NULL_DATA) {
+                    WideCharToMultiByte(CP_UTF8, 0, wVal, -1, u8Val, sizeof(u8Val), NULL, NULL);
+                }
+
+                char token[300];
+                snprintf(token, sizeof(token), "{%s}", colName);
+                size_t tokLen = strlen(token);
+                size_t valLen = strlen(u8Val);
+
+                char* hit = NULL;
+                while ((hit = strstr(line, token)) != NULL) {
+                    size_t tailLen = strlen(hit + tokLen);
+                    if ((hit - line) + valLen + tailLen + 1 >= sizeof(line)) break;
+                    memmove(hit + valLen, hit + tokLen, tailLen + 1);
+                    memcpy(hit, u8Val, valLen);
+                }
+            }
+        } else {
+            for (SQLSMALLINT c = 1; c <= colCount; ++c) {
+                SQLWCHAR wVal[4096] = {0};
+                SQLLEN ind = 0;
+                char u8Val[8192] = {0};
+                if (SQL_SUCCEEDED(SQLGetData(hStmt, c, SQL_C_WCHAR, wVal, sizeof(wVal), &ind)) && ind != SQL_NULL_DATA) {
+                    WideCharToMultiByte(CP_UTF8, 0, wVal, -1, u8Val, sizeof(u8Val), NULL, NULL);
+                }
+                if (c > 1) strncat(line, " ", sizeof(line) - strlen(line) - 1);
+                strncat(line, u8Val, sizeof(line) - strlen(line) - 1);
+            }
+        }
+
+        size_t lineLen = strlen(line);
+        if (len + lineLen + 4 >= cap) {
+            cap *= 2;
+            char* grown = (char*)realloc(outBuf, cap);
+            if (!grown) break;
+            outBuf = grown;
+        }
+        memcpy(outBuf + len, line, lineLen);
+        len += lineLen;
+        outBuf[len++] = '\r';
+        outBuf[len++] = '\n';
+        outBuf[len] = 0;
+    }
+
+    SQLFreeHandle(SQL_HANDLE_STMT, hStmt);
+    int ok = AvisFio_WriteAllUtf8W(wOutFilePath, outBuf, (uint32_t)len);
+    free(outBuf);
+    return ok;
+}
+=== FILE: sql\avis_sql.def ===
+LIBRARY avis_sql
+EXPORTS
+    AvisSql_Init
+    AvisSql_Shutdown
+    AvisSql_ConnectW
+    AvisSql_Disconnect
+    AvisSql_ExecW
+    AvisSql_QueryJsonUtf8W
+    AvisSql_ExportTemplateW
+    AvisSess_InitPathsW
+    AvisSess_LoginUserW
+    AvisSess_Logout

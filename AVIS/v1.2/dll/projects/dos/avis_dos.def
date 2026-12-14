@@ -1,0 +1,11 @@
+LIBRARY avis_dos
+EXPORTS
+    AvisDos_BindSession
+    AvisDos_InitBatchTable
+    AvisDos_SaveBatchW
+    AvisDos_DeleteBatchW
+    AvisDos_ListBatchesJsonUtf8
+    AvisDos_GetBatchBodyUtf8W
+    AvisDos_PipeExecUtf8
+    AvisDos_RunDbBatchW
+    AvisDos_ExecCmdW

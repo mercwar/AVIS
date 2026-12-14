@@ -1,0 +1,140 @@
+﻿=== CHM | PAGE 03 ===
+
+    BufInit(&ctx->stringsBuf, 4096);
+    BufInit(&ctx->urlStrBuf, 4096);
+    BufInit(&ctx->urlTblBuf, 4096);
+    BufInit(&ctx->topicsBuf, 4096);
+
+    uint8_t zero = 0;
+    BufAppend(&ctx->stringsBuf, &zero, 1);
+    BufAppend(&ctx->urlStrBuf, &zero, 1);
+
+    if (pfnTrkReg) pfnTrkReg(AVIS_CHM_STATE_KEY, ctx);
+    return (AVIS_CHM_HANDLE)(uintptr_t)ctx;
+}
+
+__declspec(dllexport) int __stdcall AvisChm_AddStreamW(AVIS_CHM_HANDLE hChm, const AVIS_WCHAR* wStreamName, const void* data, uint32_t byteLen) {
+    ChmContext* ctx = (ChmContext*)(uintptr_t)hChm;
+    if (!ctx || !ctx->rootStg || !wStreamName) return 0;
+    return WriteStreamBytes(ctx->rootStg, wStreamName, data, byteLen);
+}
+
+__declspec(dllexport) int __stdcall AvisChm_AddTopicW(
+    AVIS_CHM_HANDLE hChm,
+    const AVIS_WCHAR* wStreamName,
+    const AVIS_WCHAR* wTopicTitle,
+    const void* data,
+    uint32_t byteLen)
+{
+    ChmContext* ctx = (ChmContext*)(uintptr_t)hChm;
+    if (!ctx || !ctx->rootStg || !wStreamName) return 0;
+
+    if (!WriteStreamBytes(ctx->rootStg, wStreamName, data, byteLen)) return 0;
+
+    char fileAnsi[260];
+    char titleAnsi[260];
+    WideToAnsi(wStreamName, fileAnsi, sizeof(fileAnsi));
+    WideToAnsi(wTopicTitle, titleAnsi, sizeof(titleAnsi));
+
+    if (!titleAnsi[0]) {
+        ExtractHtmlTitle((const uint8_t*)data, byteLen, titleAnsi, sizeof(titleAnsi));
+    }
+
+    uint32_t titleOff = AddString(&ctx->stringsBuf, titleAnsi);
+    uint32_t urlTblOff = ctx->urlTblBuf.len;
+    uint32_t urlStrOff = ctx->urlStrBuf.len;
+
+    uint32_t zero2[2] = { 0, 0 };
+    BufAppend(&ctx->urlStrBuf, zero2, 8);
+    if (fileAnsi[0] != '/') BufAppend(&ctx->urlStrBuf, "/", 1);
+    BufAppend(&ctx->urlStrBuf, fileAnsi, (uint32_t)strlen(fileAnsi) + 1);
+
+    uint32_t tblRec[3] = { 0, ctx->topicCount, urlStrOff };
+    BufAppend(&ctx->urlTblBuf, tblRec, sizeof(tblRec));
+
+    uint32_t topRec[3] = { urlTblOff, titleOff, urlTblOff };
+    uint16_t flags[2] = { 6, 0 };
+    BufAppend(&ctx->topicsBuf, topRec, sizeof(topRec));
+    BufAppend(&ctx->topicsBuf, flags, sizeof(flags));
+
+    ctx->topicCount++;
+    return 1;
+}
+
+__declspec(dllexport) int __stdcall AvisChm_AddFileW(
+    AVIS_CHM_HANDLE hChm,
+    const AVIS_WCHAR* wStreamName,
+    const AVIS_WCHAR* wDiskFilePath,
+    const AVIS_WCHAR* wTopicTitle)
+{
+    uint32_t len = 0;
+    int usedFio = 0;
+    uint8_t* bytes = ReadFileBytes(wDiskFilePath, &len, &usedFio);
+    if (!bytes) return 0;
+
+    int ok = AvisChm_AddTopicW(hChm, wStreamName, wTopicTitle, bytes, len);
+    FreeFileBytes(bytes, usedFio);
+    return ok;
+}
+
+__declspec(dllexport) int __stdcall AvisChm_Commit(AVIS_CHM_HANDLE hChm) {
+    ChmContext* ctx = (ChmContext*)(uintptr_t)hChm;
+    if (!ctx || !ctx->rootStg) return 0;
+
+    ByteBuf sys;
+    BufInit(&sys, 2048);
+    uint32_t ver = 3;
+    BufAppend(&sys, &ver, 4);
+
+    if (ctx->hhcName[0])      WriteSysRec(&sys, 0, ctx->hhcName, (uint16_t)strlen(ctx->hhcName) + 1);
+    if (ctx->hhkName[0])      WriteSysRec(&sys, 1, ctx->hhkName, (uint16_t)strlen(ctx->hhkName) + 1);
+    if (ctx->defaultTopic[0]) WriteSysRec(&sys, 2, ctx->defaultTopic, (uint16_t)strlen(ctx->defaultTopic) + 1);
+    if (ctx->title[0])        WriteSysRec(&sys, 3, ctx->title, (uint16_t)strlen(ctx->title) + 1);
+
+    uint32_t opts[8] = { ctx->lcid, 0, 0, 0, 0, 0, 0, 0 };
+    FILETIME ft;
+    GetSystemTimeAsFileTime(&ft);
+    opts[5] = ft.dwLowDateTime;
+    opts[6] = ft.dwHighDateTime;
+    WriteSysRec(&sys, 4, opts, sizeof(opts));
+    WriteSysRec(&sys, 9, "AVIS CHM Compiler 1.0", 22);
+
+    uint8_t idxHdr[4096];
+    memset(idxHdr, 0xFF, sizeof(idxHdr));
+    memcpy(idxHdr, "T#SM", 4);
+    *(uint32_t*)(idxHdr + 4)  = 0;
+    *(uint32_t*)(idxHdr + 8)  = 1;
+    *(uint32_t*)(idxHdr + 12) = ctx->topicCount;
+    *(uint32_t*)(idxHdr + 16) = 0;
+    *(uint32_t*)(idxHdr + 24) = 0;
+    *(uint32_t*)(idxHdr + 28) = 0;
+
+    uint32_t ivb = 4;
+
+    WriteStreamBytes(ctx->rootStg, L"#SYSTEM", sys.data, sys.len);
+    WriteStreamBytes(ctx->rootStg, L"#STRINGS", ctx->stringsBuf.data, ctx->stringsBuf.len);
+    WriteStreamBytes(ctx->rootStg, L"#TOPICS", ctx->topicsBuf.data, ctx->topicsBuf.len);
+    WriteStreamBytes(ctx->rootStg, L"#URLSTR", ctx->urlStrBuf.data, ctx->urlStrBuf.len);
+    WriteStreamBytes(ctx->rootStg, L"#URLTBL", ctx->urlTblBuf.data, ctx->urlTblBuf.len);
+    WriteStreamBytes(ctx->rootStg, L"#IDXHDR", idxHdr, sizeof(idxHdr));
+    WriteStreamBytes(ctx->rootStg, L"#IVB", &ivb, sizeof(ivb));
+
+    ctx->rootStg->lpVtbl->Commit(ctx->rootStg, STGC_DEFAULT);
+    ctx->rootStg->lpVtbl->Release(ctx->rootStg);
+    ctx->itStorage->lpVtbl->Release(ctx->itStorage);
+
+    if (pfnTrkUnreg) pfnTrkUnreg(AVIS_CHM_STATE_KEY);
+
+    BufFree(&sys);
+    BufFree(&ctx->stringsBuf);
+    BufFree(&ctx->urlStrBuf);
+    BufFree(&ctx->urlTblBuf);
+    BufFree(&ctx->topicsBuf);
+    free(ctx);
+    return 1;
+}
+
+__declspec(dllexport) int __stdcall AvisChm_CompileHhpW(const AVIS_WCHAR* wHhpPath, const AVIS_WCHAR* wOutChmPath) {
+    if (!wHhpPath || !wHhpPath[0]) return 0;
+
+    uint32_t hhpLen = 0;

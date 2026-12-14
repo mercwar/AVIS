@@ -1,0 +1,95 @@
+﻿=== MSVCEX | PAGE 03 ===
+    EnterCriticalSection(&g_dbgLock);
+    wcsncpy_s(outLogBuf, (size_t)maxChars, g_dbgLog, _TRUNCATE);
+    int len = (int)wcslen(outLogBuf);
+    LeaveCriticalSection(&g_dbgLock);
+    return len;
+}
+
+AVIS_MSVCEX_API void AVIS_CALL AvisMsvcEx_ClearDebugLog(void) {
+    EnsureLock();
+    EnterCriticalSection(&g_dbgLock);
+    g_dbgLog[0] = 0;
+    LeaveCriticalSection(&g_dbgLock);
+}
+
+BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
+    (void)lpvReserved;
+    if (fdwReason == DLL_PROCESS_ATTACH) {
+        EnsureLock();
+        DisableThreadLibraryCalls(hinstDLL);
+    } else if (fdwReason == DLL_PROCESS_DETACH) {
+        AvisMsvcEx_StopTarget();
+    }
+    return TRUE;
+}
+=== FILE: msvcex\avis_msvcex.def ===
+LIBRARY avis_msvcex
+EXPORTS
+    AvisMsvcEx_IsReady
+    AvisMsvcEx_LaunchTargetW
+    AvisMsvcEx_AttachPid
+    AvisMsvcEx_StopTarget
+    AvisMsvcEx_IsRunning
+    AvisMsvcEx_GetLastExitCode
+    AvisMsvcEx_ReadDebugLogW
+    AvisMsvcEx_ClearDebugLog
+=== FILE: msvcex\avis_msvcex.h ===
+#ifndef AVIS_MSVCEX_H
+#define AVIS_MSVCEX_H
+
+#include "..\root\avis_root.h"
+
+#if defined(AVIS_MSVCEX_EXPORTS)
+  #define AVIS_MSVCEX_API __declspec(dllexport)
+#else
+  #define AVIS_MSVCEX_API __declspec(dllimport)
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+AVIS_MSVCEX_API int      AVIS_CALL AvisMsvcEx_IsReady(void);
+AVIS_MSVCEX_API uint32_t AVIS_CALL AvisMsvcEx_LaunchTargetW(const AVIS_WCHAR* wExePath, const AVIS_WCHAR* wArgs, const AVIS_WCHAR* wWorkDir, int debugMode);
+AVIS_MSVCEX_API int      AVIS_CALL AvisMsvcEx_AttachPid(uint32_t pid);
+AVIS_MSVCEX_API int      AVIS_CALL AvisMsvcEx_StopTarget(void);
+AVIS_MSVCEX_API int      AVIS_CALL AvisMsvcEx_IsRunning(void);
+AVIS_MSVCEX_API uint32_t AVIS_CALL AvisMsvcEx_GetLastExitCode(void);
+AVIS_MSVCEX_API int      AVIS_CALL AvisMsvcEx_ReadDebugLogW(AVIS_WCHAR* outLogBuf, int maxChars);
+AVIS_MSVCEX_API void     AVIS_CALL AvisMsvcEx_ClearDebugLog(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* AVIS_MSVCEX_H */
+=== FILE: msvcex\build_avis_msvcex.bat ===
+@echo off
+setlocal
+cd /d "%~dp0"
+
+if not exist "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext" mkdir "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext"
+
+call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul 2>&1
+if errorlevel 1 (
+    call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul 2>&1
+)
+
+rc /nologo /fo avis_msvcex.res avis_msvcex.rc
+if errorlevel 1 (
+    echo [ERROR] Failed to compile avis_msvcex.rc
+    pause
+    exit /b 1
+)
+
+cl /nologo /O2 /W3 /MD /LD /DAVIS_MSVCEX_EXPORTS avis_msvcex.c avis_msvcex.res /Fe:"C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext\avis_msvcex.dll" /link /DEF:avis_msvcex.def kernel32.lib
+if errorlevel 1 (
+    echo [ERROR] Failed to compile avis_msvcex.dll
+    pause
+    exit /b 1
+)
+
+del /q *.obj *.res *.exp *.lib 2>nul
+echo [OK] Built C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext\avis_msvcex.dll
+pause

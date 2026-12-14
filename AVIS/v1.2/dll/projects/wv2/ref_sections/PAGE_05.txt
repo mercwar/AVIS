@@ -1,0 +1,140 @@
+﻿=== WV2 | PAGE 05 ===
+
+    DWORD tickStart = GetTickCount();
+    while (!InterlockedOr(&g_Eng.isComplete, zeroVal)) {
+        PumpMessagesBriefly();
+        Sleep(5);
+        if (GetTickCount() - tickStart > 15000) break;
+    }
+    if (execHandler) Generic_Release(execHandler);
+
+    if (targetBuf != g_Eng.internalBuffer && g_Eng.internalBuffer && g_Eng.actualBytesWritten > 0) {
+        DWORD copyLen = (g_Eng.actualBytesWritten < AVIS_WV2_MAX_BUF - 1) ? g_Eng.actualBytesWritten : (AVIS_WV2_MAX_BUF - 1);
+        CopyMemory(g_Eng.internalBuffer, targetBuf, copyLen);
+        g_Eng.internalBuffer[copyLen] = '\0';
+    }
+
+    SyncWebViewToTracker();
+    return (int)g_Eng.actualBytesWritten;
+}
+
+AVIS_WV2_API int AVIS_CALL RunHeadlessInit(void) {
+    return DarkCom_InitEngine();
+}
+
+AVIS_WV2_API int AVIS_CALL RunHeadlessRequest(const char* url, const char* method, const char* postData, char* outBuffer, AVIS_DWORD outBufferSize) {
+    return DarkCom_ExecuteFetch(url, method, postData, outBuffer, outBufferSize);
+}
+
+AVIS_WV2_API int AVIS_CALL RunHeadlessScript(const char* jsCode, char* outBuffer, AVIS_DWORD outBufferSize) {
+    return DarkCom_ExecuteFetch(jsCode, "SCRIPT", NULL, outBuffer, outBufferSize);
+}
+
+AVIS_WV2_API void AVIS_CALL RunHeadlessShutdown(void) {
+    DarkCom_ShutdownEngine();
+}
+
+AVIS_WV2_API int AVIS_CALL AvisWv2_FetchW(const AVIS_WCHAR* wUrl, const AVIS_WCHAR* wMethod, const AVIS_WCHAR* wPostData, AVIS_WCHAR* outWideBuf, int maxChars) {
+    if (!wUrl || !wUrl[0] || !WaitForExposedAvisDefs(3000)) return -1;
+    char urlUtf8[2048] = { 0 };
+    char methodUtf8[32] = { 0 };
+    char postUtf8[8192] = { 0 };
+
+    pfnWideToUtf8(wUrl, urlUtf8, 2048);
+    if (wMethod && wMethod[0]) pfnWideToUtf8(wMethod, methodUtf8, 32);
+    else lstrcpynA(methodUtf8, "GET", 32);
+
+    if (wPostData && wPostData[0]) pfnWideToUtf8(wPostData, postUtf8, 8192);
+
+    int n = DarkCom_ExecuteFetch(urlUtf8, methodUtf8, postUtf8[0] ? postUtf8 : NULL, g_Eng.internalBuffer, AVIS_WV2_MAX_BUF);
+    if (n > 0 && outWideBuf && maxChars > 0) {
+        AvisWv2_GetLastResponseW(outWideBuf, maxChars);
+    }
+    return n;
+}
+
+AVIS_WV2_API int AVIS_CALL AvisWv2_NavigateW(const AVIS_WCHAR* wUrl, uint32_t timeoutMs) {
+    if (!wUrl || !wUrl[0]) return 0;
+    if (!g_Eng.webView && !AvisWv2_InitW(NULL)) return 0;
+
+    lstrcpynW(g_Eng.state.currentUrl, wUrl, 512);
+    g_Eng.state.isNavigating = 1;
+    InterlockedExchange(&g_Eng.isNavComplete, 0);
+    SyncWebViewToTracker();
+
+    if (FAILED(ICoreWebView2_Navigate(g_Eng.webView, wUrl))) {
+        g_Eng.state.isNavigating = 0;
+        return 0;
+    }
+
+    LONG zeroVal = 0;
+    DWORD maxWait = (timeoutMs > 0) ? timeoutMs : 15000;
+    DWORD start = GetTickCount();
+    while (!InterlockedOr(&g_Eng.isNavComplete, zeroVal)) {
+        if (GetTickCount() - start > maxWait) return 0;
+        PumpMessagesBriefly();
+        Sleep(5);
+    }
+    return 1;
+}
+
+AVIS_WV2_API int AVIS_CALL AvisWv2_NavigateHtmlW(const AVIS_WCHAR* wHtml, uint32_t timeoutMs) {
+    if (!wHtml || !wHtml[0]) return 0;
+    if (!g_Eng.webView && !AvisWv2_InitW(NULL)) return 0;
+
+    g_Eng.state.isNavigating = 1;
+    InterlockedExchange(&g_Eng.isNavComplete, 0);
+
+    if (FAILED(ICoreWebView2_NavigateToString(g_Eng.webView, wHtml))) {
+        g_Eng.state.isNavigating = 0;
+        return 0;
+    }
+
+    LONG zeroVal = 0;
+    DWORD maxWait = (timeoutMs > 0) ? timeoutMs : 10000;
+    DWORD start = GetTickCount();
+    while (!InterlockedOr(&g_Eng.isNavComplete, zeroVal)) {
+        if (GetTickCount() - start > maxWait) return 0;
+        PumpMessagesBriefly();
+        Sleep(5);
+    }
+    return 1;
+}
+
+AVIS_WV2_API int AVIS_CALL AvisWv2_ExecScriptW(const AVIS_WCHAR* wJsCode, AVIS_WCHAR* outResultBuf, int maxChars, uint32_t timeoutMs) {
+    if (!wJsCode || !wJsCode[0]) return 0;
+    if (!g_Eng.webView && !AvisWv2_InitW(NULL)) return 0;
+
+    HANDLE heap = GetProcessHeap();
+    ExecCompletedHandler* execHandler = (ExecCompletedHandler*)HeapAlloc(heap, HEAP_ZERO_MEMORY, sizeof(ExecCompletedHandler));
+    if (!execHandler) return 0;
+    execHandler->lpVtbl = &g_ExecVtbl;
+    execHandler->refCount = 1;
+
+    g_Eng.execResultWide = outResultBuf;
+    g_Eng.execResultMaxChars = (outResultBuf && maxChars > 0) ? (DWORD)maxChars : 0;
+    InterlockedExchange(&g_Eng.isExecComplete, 0);
+
+    HRESULT hr = ICoreWebView2_ExecuteScript(g_Eng.webView, wJsCode, (ICoreWebView2ExecuteScriptCompletedHandler*)execHandler);
+    if (FAILED(hr)) {
+        Generic_Release(execHandler);
+        return 0;
+    }
+
+    LONG zeroVal = 0;
+    DWORD maxWait = (timeoutMs > 0) ? timeoutMs : 10000;
+    DWORD start = GetTickCount();
+    while (!InterlockedOr(&g_Eng.isExecComplete, zeroVal)) {
+        if (GetTickCount() - start > maxWait) {
+            g_Eng.execResultWide = NULL;
+            Generic_Release(execHandler);
+            return 0;
+        }
+        PumpMessagesBriefly();
+        Sleep(5);
+    }
+
+    g_Eng.execResultWide = NULL;
+    Generic_Release(execHandler);
+    return 1;
+}

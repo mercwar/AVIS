@@ -1,0 +1,140 @@
+﻿=== DLL | PAGE 03 ===
+    AVIS_HANDLE heap = GetProcessHeap();
+    if (inst->entries) HeapFree(heap, 0, inst->entries);
+    if (inst->hModule) FreeLibrary(inst->hModule);
+    HeapFree(heap, 0, inst);
+}
+
+AVIS_DLL_API void* AVIS_CALL AvisDll_GetProcW(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName) {
+    AvisDllInstance* inst = (AvisDllInstance*)(uintptr_t)handle;
+    if (!inst || !wFuncName || !wFuncName[0]) return NULL;
+
+    char funcUtf8[AVIS_DLL_DEFAULT_NAME_LEN] = { 0 };
+    AvisRoot_WideToUtf8(wFuncName, funcUtf8, AVIS_DLL_DEFAULT_NAME_LEN);
+
+    for (int i = 0; i < inst->count; i++) {
+        if (StrCmpA(inst->entries[i].name, funcUtf8) == 0) {
+            return inst->entries[i].proc;
+        }
+    }
+    return inst->hModule ? GetProcAddress(inst->hModule, funcUtf8) : NULL;
+}
+
+AVIS_DLL_API void* AVIS_CALL AvisDll_GetOrdinal(AVIS_DLL_HANDLE handle, uint16_t ordinal) {
+    AvisDllInstance* inst = (AvisDllInstance*)(uintptr_t)handle;
+    if (!inst || ordinal == 0) return NULL;
+    for (int i = 0; i < inst->count; i++) {
+        if (inst->entries[i].ordinal == ordinal) {
+            return inst->entries[i].proc;
+        }
+    }
+    return inst->hModule ? GetProcAddress(inst->hModule, (const char*)(uintptr_t)ordinal) : NULL;
+}
+
+AVIS_DLL_API int AVIS_CALL AvisDll_GetCount(AVIS_DLL_HANDLE handle) {
+    AvisDllInstance* inst = (AvisDllInstance*)(uintptr_t)handle;
+    return inst ? inst->count : 0;
+}
+
+AVIS_DLL_API int AVIS_CALL AvisDll_GetNameAtW(AVIS_DLL_HANDLE handle, int index, AVIS_WCHAR* outWideBuf, int maxChars) {
+    AvisDllInstance* inst = (AvisDllInstance*)(uintptr_t)handle;
+    if (!inst || index < 0 || index >= inst->count || !outWideBuf || maxChars <= 0) return 0;
+    return AvisRoot_Utf8ToWide(inst->entries[index].name, outWideBuf, maxChars);
+}
+
+AVIS_DLL_API uint16_t AVIS_CALL AvisDll_GetOrdinalAt(AVIS_DLL_HANDLE handle, int index) {
+    AvisDllInstance* inst = (AvisDllInstance*)(uintptr_t)handle;
+    if (!inst || index < 0 || index >= inst->count) return 0;
+    return inst->entries[index].ordinal;
+}
+
+AVIS_DLL_API void* AVIS_CALL AvisDll_GetProcAt(AVIS_DLL_HANDLE handle, int index) {
+    AvisDllInstance* inst = (AvisDllInstance*)(uintptr_t)handle;
+    if (!inst || index < 0 || index >= inst->count) return NULL;
+    return inst->entries[index].proc;
+}
+
+AVIS_DLL_API int AVIS_CALL AvisDll_GetLoadedPathW(AVIS_DLL_HANDLE handle, AVIS_WCHAR* outWideBuf, int maxChars) {
+    AvisDllInstance* inst = (AvisDllInstance*)(uintptr_t)handle;
+    if (!inst || !outWideBuf || maxChars <= 0) return 0;
+    CopyWideSafe(outWideBuf, inst->dllPathWide, (size_t)maxChars);
+    int len = 0;
+    while (outWideBuf[len]) len++;
+    return len;
+}
+
+// --- Direct .avis Script Function Invokers ---
+
+AVIS_DLL_API AVIS_INT_PTR AVIS_CALL AvisDll_Call0W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName) {
+    AVIS_FN0 fn = (AVIS_FN0)AvisDll_GetProcW(handle, wFuncName);
+    return fn ? fn() : 0;
+}
+
+AVIS_DLL_API AVIS_INT_PTR AVIS_CALL AvisDll_Call1W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName, AVIS_INT_PTR a1) {
+    AVIS_FN1 fn = (AVIS_FN1)AvisDll_GetProcW(handle, wFuncName);
+    return fn ? fn(a1) : 0;
+}
+
+AVIS_DLL_API AVIS_INT_PTR AVIS_CALL AvisDll_Call2W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName, AVIS_INT_PTR a1, AVIS_INT_PTR a2) {
+    AVIS_FN2 fn = (AVIS_FN2)AvisDll_GetProcW(handle, wFuncName);
+    return fn ? fn(a1, a2) : 0;
+}
+
+AVIS_DLL_API AVIS_INT_PTR AVIS_CALL AvisDll_Call3W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName, AVIS_INT_PTR a1, AVIS_INT_PTR a2, AVIS_INT_PTR a3) {
+    AVIS_FN3 fn = (AVIS_FN3)AvisDll_GetProcW(handle, wFuncName);
+    return fn ? fn(a1, a2, a3) : 0;
+}
+
+AVIS_DLL_API AVIS_INT_PTR AVIS_CALL AvisDll_Call4W(AVIS_DLL_HANDLE handle, const AVIS_WCHAR* wFuncName, AVIS_INT_PTR a1, AVIS_INT_PTR a2, AVIS_INT_PTR a3, AVIS_INT_PTR a4) {
+    AVIS_FN4 fn = (AVIS_FN4)AvisDll_GetProcW(handle, wFuncName);
+    return fn ? fn(a1, a2, a3, a4) : 0;
+}
+
+// --- Backward-Compatible DC2DLL C Exports ---
+
+AVIS_DLL_API void AVIS_CALL DC2_SetDefaults(int maxExports, AVIS_DWORD loadFlags, int strictBind) {
+    AvisDll_SetDefaults(maxExports, loadFlags, strictBind);
+}
+
+AVIS_DLL_API DC2DLL_HANDLE AVIS_CALL DC2_LoadEx(const DC2DllConfig* cfg) {
+    if (!cfg || !cfg->dllPath || !cfg->dllPath[0]) return 0;
+
+    AVIS_WCHAR wDll[260] = { 0 };
+    AVIS_WCHAR wDef[260] = { 0 };
+    AvisRoot_Utf8ToWide(cfg->dllPath, wDll, 260);
+    if (cfg->defPath && cfg->defPath[0]) {
+        AvisRoot_Utf8ToWide(cfg->defPath, wDef, 260);
+    }
+
+    return LoadInternalW(wDll, wDef[0] ? wDef : NULL, cfg->maxExports, cfg->loadFlags, cfg->strictBind);
+}
+
+AVIS_DLL_API DC2DLL_HANDLE AVIS_CALL DC2_Load(const char* dllPath, const char* defPath, int strictBind) {
+    DC2DllConfig cfg;
+    cfg.dllPath    = dllPath;
+    cfg.defPath    = defPath;
+    cfg.maxExports = g_DefaultMaxExports;
+    cfg.loadFlags  = g_DefaultLoadFlags;
+    cfg.strictBind = strictBind;
+    return DC2_LoadEx(&cfg);
+}
+
+AVIS_DLL_API void AVIS_CALL DC2_Unload(DC2DLL_HANDLE handle) {
+    AvisDll_Unload(handle);
+}
+
+AVIS_DLL_API void* AVIS_CALL DC2_GetProc(DC2DLL_HANDLE handle, const char* funcName) {
+    AvisDllInstance* inst = (AvisDllInstance*)(uintptr_t)handle;
+    if (!inst || !funcName || !*funcName) return NULL;
+    for (int i = 0; i < inst->count; i++) {
+        if (StrCmpA(inst->entries[i].name, funcName) == 0) {
+            return inst->entries[i].proc;
+        }
+    }
+    return inst->hModule ? GetProcAddress(inst->hModule, funcName) : NULL;
+}
+
+AVIS_DLL_API void* AVIS_CALL DC2_GetOrdinal(DC2DLL_HANDLE handle, uint16_t ordinal) {
+    return AvisDll_GetOrdinal(handle, ordinal);
+}
+

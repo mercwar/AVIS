@@ -1,0 +1,140 @@
+﻿=== PAGE 02 ===
+#pragma comment(lib, "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\ext\\avis_box.lib")
+
+
+
+#ifdef ZTS
+ZEND_TSRMLS_CACHE_DEFINE()
+#endif
+
+static char g_iniEntriesBuf[1024] = {0};
+
+PHP_FUNCTION(avis_stream_write) {
+    char* str = NULL;
+    size_t str_len = 0;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "s", &str, &str_len) == FAILURE) RETURN_THROWS();
+    AvisPhp_StreamAppendUtf8(str, str_len);
+    RETURN_LONG((zend_long)str_len);
+}
+
+PHP_FUNCTION(avis_set_cdata) {
+    char* data = NULL;
+    size_t data_len = 0;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "s", &data, &data_len) == FAILURE) RETURN_THROWS();
+    AvisPhp_SetCData(data, (unsigned int)data_len);
+    RETURN_TRUE;
+}
+
+PHP_FUNCTION(avis_get_cdata) {
+    ZEND_PARSE_PARAMETERS_NONE();
+    unsigned int sz = AvisPhp_GetCData(NULL, 0);
+    if (sz == 0) RETURN_EMPTY_STRING();
+    zend_string* out = zend_string_alloc(sz, 0);
+    AvisPhp_GetCData(ZSTR_VAL(out), sz);
+    ZSTR_VAL(out)[sz] = '\0';
+    RETURN_NEW_STR(out);
+}
+
+PHP_FUNCTION(avis_console_exec) {
+    char *mode = NULL, *path = NULL, *name = NULL, *ext = NULL;
+    size_t m_len = 0, p_len = 0, n_len = 0, e_len = 0;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "ssss", &mode, &m_len, &path, &p_len, &name, &n_len, &ext, &e_len) == FAILURE) RETURN_THROWS();
+    RETURN_LONG((zend_long)AvisPhp_CallConsoleExecute(mode, path, name, ext));
+}
+
+PHP_FUNCTION(avis_load_bin) {
+    char* binPathUtf8 = NULL;
+    size_t binPathLen = 0;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "s", &binPathUtf8, &binPathLen) == FAILURE) RETURN_THROWS();
+
+    wchar_t binPathW[MAX_PATH]    = {0};
+    wchar_t origScriptW[MAX_PATH] = {0};
+    MultiByteToWideChar(CP_UTF8, 0, binPathUtf8, -1, binPathW, MAX_PATH);
+
+    if (!UnpackBinToCacheW(binPathW, origScriptW)) {
+        RETURN_FALSE;
+    }
+
+    char origUtf8[MAX_PATH * 3] = {0};
+    WideCharToMultiByte(CP_UTF8, 0, origScriptW, -1, origUtf8, sizeof(origUtf8), NULL, NULL);
+
+    zend_file_handle fh;
+    memset(&fh, 0, sizeof(fh));
+    zend_stream_init_filename(&fh, origUtf8);
+
+    zend_op_array* op_array = zend_compile_file(&fh, ZEND_INCLUDE);
+    zend_destroy_file_handle(&fh);
+
+    if (!op_array) {
+        RETURN_FALSE;
+    }
+
+    ZVAL_UNDEF(return_value);
+    zend_execute(op_array, return_value);
+
+    if (!(op_array->fn_flags & ZEND_ACC_IMMUTABLE)) {
+        destroy_op_array(op_array);
+        efree(op_array);
+    }
+}
+
+ZEND_BEGIN_ARG_INFO_EX(arginfo_avis_stream_write, 0, 0, 1)
+    ZEND_ARG_INFO(0, data)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_INFO_EX(arginfo_avis_set_cdata, 0, 0, 1)
+    ZEND_ARG_INFO(0, rawBytes)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_INFO_EX(arginfo_avis_get_cdata, 0, 0, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_INFO_EX(arginfo_avis_console_exec, 0, 0, 4)
+    ZEND_ARG_INFO(0, mode)
+    ZEND_ARG_INFO(0, path)
+    ZEND_ARG_INFO(0, name)
+    ZEND_ARG_INFO(0, ext)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_INFO_EX(arginfo_avis_load_bin, 0, 0, 1)
+    ZEND_ARG_INFO(0, binFilePath)
+ZEND_END_ARG_INFO()
+
+static const zend_function_entry avis_php_functions[] = {
+    PHP_FE(avis_stream_write, arginfo_avis_stream_write)
+    PHP_FE(avis_set_cdata,    arginfo_avis_set_cdata)
+    PHP_FE(avis_get_cdata,    arginfo_avis_get_cdata)
+    PHP_FE(avis_console_exec, arginfo_avis_console_exec)
+    PHP_FE(avis_load_bin,     arginfo_avis_load_bin)
+    PHP_FE_END
+};
+
+static int avis_sapi_startup(sapi_module_struct *sapi_module) {
+    return php_module_startup(sapi_module, NULL);
+}
+
+static size_t avis_sapi_ub_write(const char* str, size_t str_length) {
+    AvisPhp_StreamAppendUtf8(str, str_length);
+    return str_length;
+}
+
+static void avis_sapi_flush(void *server_context) {
+    (void)server_context;
+}
+
+static void avis_sapi_send_header(sapi_header_struct *sapi_header, void *server_context) {
+    (void)sapi_header;
+    (void)server_context;
+}
+
+static int avis_sapi_send_headers(sapi_headers_struct *sapi_headers) {
+    (void)sapi_headers;
+    return SAPI_HEADER_SENT_SUCCESSFULLY;
+}
+
+static char* avis_sapi_read_cookies(void) {
+    return NULL;
+}
+
+static void avis_sapi_register_variables(zval *track_vars_array) {
+    php_import_environment_variables(track_vars_array);

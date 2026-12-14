@@ -1,0 +1,140 @@
+﻿=== PAGE 03 ===
+    php_register_variable("SERVER_SOFTWARE", "AVIS-PHP-Host/1.1", track_vars_array);
+    const char* sess = Avis_GetSessionPathUtf8();
+    if (sess && sess[0] != '\0') {
+        php_register_variable("AVIS_SESSION_FILE", sess, track_vars_array);
+    }
+}
+
+static void avis_sapi_log_message(const char* message, int syslog_type_int) {
+    (void)syslog_type_int;
+    if (message) {
+        AvisPhp_StreamAppendUtf8("[PHP] ", 6);
+        AvisPhp_StreamAppendUtf8(message, strlen(message));
+        AvisPhp_StreamAppendUtf8("\n", 1);
+    }
+}
+
+static sapi_module_struct avis_sapi_module = {
+    "embed",
+    "AVIS PHP Embedded Host",
+    avis_sapi_startup,
+    php_module_shutdown_wrapper,
+    NULL,
+    NULL,
+    avis_sapi_ub_write,
+    avis_sapi_flush,
+    NULL,
+    NULL,
+    php_error,
+    NULL,
+    avis_sapi_send_headers,
+    avis_sapi_send_header,
+    NULL,
+    avis_sapi_read_cookies,
+    avis_sapi_register_variables,
+    avis_sapi_log_message,
+    NULL,
+    NULL,
+    STANDARD_SAPI_MODULE_PROPERTIES
+};
+
+static int Avis_SapiInit(int argc, char **argv) {
+    _putenv("USE_ZEND_ALLOC=0");
+    php_tsrm_startup();
+#ifdef ZTS
+    ZEND_TSRMLS_CACHE_UPDATE();
+#endif
+    sapi_startup(&avis_sapi_module);
+
+    if (avis_sapi_module.startup(&avis_sapi_module) == FAILURE) {
+        return FAILURE;
+    }
+
+    SG(request_info).argc = argc;
+    SG(request_info).argv = argv;
+
+    if (php_request_startup() == FAILURE) {
+        php_module_shutdown();
+        return FAILURE;
+    }
+
+    SG(headers_sent) = 1;
+    SG(request_info).no_headers = 1;
+    php_register_variable("PHP_SELF", "-", NULL);
+
+    zend_string* maxExecKey = zend_string_init("max_execution_time", sizeof("max_execution_time") - 1, 0);
+    zend_alter_ini_entry_chars(maxExecKey, "0", 1, PHP_INI_SYSTEM, PHP_INI_STAGE_RUNTIME);
+    zend_string_release(maxExecKey);
+
+    return SUCCESS;
+
+    return SUCCESS;
+
+
+    return SUCCESS;
+}
+
+static void Avis_SapiShutdown(void) {
+    WriteCLogW(L"[SHUTDOWN] php_request_shutdown...");
+    __try {
+        php_request_shutdown((void *)0);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        WriteCLogW(L"[WARN] SEH in php_request_shutdown");
+    }
+
+    WriteCLogW(L"[SHUTDOWN] php_module_shutdown...");
+    __try {
+        php_module_shutdown();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        WriteCLogW(L"[WARN] SEH in php_module_shutdown");
+    }
+
+    WriteCLogW(L"[SHUTDOWN] sapi_shutdown...");
+    __try {
+        sapi_shutdown();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        WriteCLogW(L"[WARN] SEH in sapi_shutdown");
+    }
+
+    WriteCLogW(L"[SHUTDOWN] tsrm_shutdown...");
+    __try {
+        tsrm_shutdown();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        WriteCLogW(L"[WARN] SEH in tsrm_shutdown");
+    }
+
+    WriteCLogW(L"[SHUTDOWN] complete");
+}
+
+int Avis_RunEngine(int mode, const wchar_t* inFileW, const wchar_t* outFileW) {
+    const wchar_t* extDir = Avis_GetExtDir();
+    wchar_t cacheDirW[MAX_PATH]    = {0};
+    wchar_t sessionFileW[MAX_PATH] = {0};
+    _snwprintf_s(cacheDirW,    MAX_PATH, _TRUNCATE, L"%s\\cache", extDir);
+    _snwprintf_s(sessionFileW, MAX_PATH, _TRUNCATE, L"%s\\cache\\avis_session.bin", extDir);
+    CreateDirectoryW(cacheDirW, NULL);
+    if (mode != 2) {
+        ClearCacheBinsRecursiveW(cacheDirW);
+    }
+
+    wchar_t execScriptW[MAX_PATH] = {0};
+    if (mode == 2) {
+        if (!UnpackBinToCacheW(inFileW, execScriptW)) {
+            WriteCLogW(L"[ERR] Invalid or missing AVISBIN1 file");
+           AvisBox_ShowReportW(
+    L"AVIS Error: Invalid .bin Module",
+    inFileW,
+    0,
+    L"avis_load_bin() rejected this .bin module (invalid OPcache header or version mismatch).",
+    L"Called from PHP script via avis_load_bin()."
+);
+
+            return 0;
+        }
+    } else {
+        wcsncpy_s(execScriptW, MAX_PATH, inFileW, _TRUNCATE);
+    }
+
+    char iniUtf8[MAX_PATH * 3]     = {0};
+    char cacheUtf8[MAX_PATH * 3]   = {0};

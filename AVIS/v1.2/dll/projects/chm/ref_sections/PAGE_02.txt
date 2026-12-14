@@ -1,0 +1,140 @@
+﻿=== CHM | PAGE 02 ===
+    if (hFile == INVALID_HANDLE_VALUE) return NULL;
+
+    LARGE_INTEGER sz;
+    if (!GetFileSizeEx(hFile, &sz) || sz.QuadPart > 0x7FFFFFFF) {
+        CloseHandle(hFile);
+        return NULL;
+    }
+
+    uint32_t len = (uint32_t)sz.QuadPart;
+    uint8_t* buf = (uint8_t*)malloc(len + 1);
+    if (!buf) {
+        CloseHandle(hFile);
+        return NULL;
+    }
+
+    DWORD readBytes = 0;
+    if (len > 0 && !ReadFile(hFile, buf, len, &readBytes, NULL)) {
+        free(buf);
+        CloseHandle(hFile);
+        return NULL;
+    }
+    buf[readBytes] = 0;
+    *outLen = readBytes;
+    CloseHandle(hFile);
+    return buf;
+}
+
+static void FreeFileBytes(uint8_t* ptr, int usedAvisFio) {
+    if (!ptr) return;
+    if (usedAvisFio && pfnFioFree) pfnFioFree(ptr);
+    else free(ptr);
+}
+
+static int WriteStreamBytes(IStorage* stg, const wchar_t* name, const void* data, uint32_t len) {
+    IStream* stm = NULL;
+    HRESULT hr = stg->lpVtbl->CreateStream(
+        stg, name, STGM_CREATE | STGM_WRITE | STGM_SHARE_EXCLUSIVE, 0, 0, &stm
+    );
+    if (FAILED(hr) || !stm) return 0;
+
+    if (len > 0 && data) {
+        ULONG written = 0;
+        hr = stm->lpVtbl->Write(stm, data, len, &written);
+        if (FAILED(hr) || written != len) {
+            stm->lpVtbl->Release(stm);
+            return 0;
+        }
+    }
+    stm->lpVtbl->Commit(stm, STGC_DEFAULT);
+    stm->lpVtbl->Release(stm);
+    return 1;
+}
+
+static void WriteSysRec(ByteBuf* sys, uint16_t code, const void* data, uint16_t len) {
+    BufAppend(sys, &code, 2);
+    BufAppend(sys, &len, 2);
+    BufAppend(sys, data, len);
+}
+
+static void ExtractHtmlTitle(const uint8_t* html, uint32_t len, char* outTitle, int maxOut) {
+    outTitle[0] = 0;
+    if (!html || len == 0) return;
+
+    const char* s = (const char*)html;
+    const char* p = s;
+    const char* end = s + len;
+
+    while (p < end - 7) {
+        if (_strnicmp(p, "<title>", 7) == 0) {
+            p += 7;
+            const char* closeTag = p;
+            while (closeTag < end - 8 && _strnicmp(closeTag, "</title>", 8) != 0) {
+                closeTag++;
+            }
+            int copyLen = (int)(closeTag - p);
+            if (copyLen >= maxOut) copyLen = maxOut - 1;
+            if (copyLen > 0) {
+                memcpy(outTitle, p, copyLen);
+                outTitle[copyLen] = 0;
+            }
+            return;
+        }
+        p++;
+    }
+}
+
+static void TrimLine(char* line) {
+    size_t n = strlen(line);
+    while (n > 0 && (line[n - 1] == '\r' || line[n - 1] == '\n' || line[n - 1] == ' ' || line[n - 1] == '\t')) {
+        line[--n] = 0;
+    }
+    char* start = line;
+    while (*start == ' ' || *start == '\t') start++;
+    if (start != line) memmove(line, start, strlen(start) + 1);
+}
+
+__declspec(dllexport) int __stdcall AvisChm_IsReady(void) {
+    ResolveAvisHosts();
+    return 1;
+}
+
+__declspec(dllexport) AVIS_CHM_HANDLE __stdcall AvisChm_CreateW(
+    const AVIS_WCHAR* wChmPath,
+    const AVIS_WCHAR* wTitle,
+    const AVIS_WCHAR* wDefaultTopic,
+    const AVIS_WCHAR* wHhcName,
+    const AVIS_WCHAR* wHhkName)
+{
+    if (!wChmPath || !wChmPath[0]) return 0;
+    ResolveAvisHosts();
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+
+    IITStorage* pITStg = NULL;
+    HRESULT hr = CoCreateInstance(&CLSID_ITStorage, NULL, CLSCTX_INPROC_SERVER, &IID_ITStorage, (void**)&pITStg);
+    if (FAILED(hr) || !pITStg) return 0;
+
+    IStorage* pRootStg = NULL;
+    hr = pITStg->lpVtbl->StgCreateDocfile(
+        pITStg, wChmPath, STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE, 0, &pRootStg
+    );
+    if (FAILED(hr) || !pRootStg) {
+        pITStg->lpVtbl->Release(pITStg);
+        return 0;
+    }
+
+    ChmContext* ctx = (ChmContext*)calloc(1, sizeof(ChmContext));
+    if (!ctx) {
+        pRootStg->lpVtbl->Release(pRootStg);
+        pITStg->lpVtbl->Release(pITStg);
+        return 0;
+    }
+
+    ctx->itStorage = pITStg;
+    ctx->rootStg = pRootStg;
+    ctx->lcid = 0x0409;
+    WideToAnsi(wTitle, ctx->title, sizeof(ctx->title));
+    WideToAnsi(wDefaultTopic, ctx->defaultTopic, sizeof(ctx->defaultTopic));
+    WideToAnsi(wHhcName, ctx->hhcName, sizeof(ctx->hhcName));
+    WideToAnsi(wHhkName, ctx->hhkName, sizeof(ctx->hhkName));

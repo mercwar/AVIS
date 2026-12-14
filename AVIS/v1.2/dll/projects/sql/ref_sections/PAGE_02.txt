@@ -1,0 +1,140 @@
+﻿=== SQL | PAGE 02 ===
+    if (!sess) return NULL;
+
+    wcsncpy(sess->userIniPath, userIni, 259);
+    AvisIni_ReadStrW(userIni, L"user", L"username", wUserName, sess->username, 64);
+    AvisIni_ReadStrW(userIni, L"user", L"role", L"developer", sess->role, 32);
+    AvisIni_ReadStrW(userIni, L"user", L"workspace", L"default", sess->workspace, 64);
+
+    AVIS_WCHAR dbFile[128] = {0};
+    AVIS_WCHAR driver[128] = {0};
+    AvisIni_ReadStrW(userIni, L"user", L"db_file", L"default.mdb", dbFile, 128);
+    AvisIni_ReadStrW(userIni, L"user", L"driver", L"{Microsoft Access Driver (*.mdb, *.accdb)}", driver, 128);
+
+    if (wcschr(dbFile, L'\\') || wcschr(dbFile, L'/')) {
+        wcsncpy(sess->mdbFullPath, dbFile, 259);
+    } else {
+        _snwprintf(sess->mdbFullPath, 259, L"%s\\%s", g_mdbDir, dbFile);
+    }
+
+    BuildSessionTokenW(sess->username, sess->sessionId, 64);
+    AvisIni_WriteStrW(userIni, L"session", L"session_id", sess->sessionId);
+    AvisIni_WriteStrW(userIni, L"session", L"active_mdb", sess->mdbFullPath);
+
+    // Connect ODBC handle if the .mdb file exists in AVIS\mdb\workspaces\mdb\
+	
+    if (AvisFio_FileExistsW(sess->mdbFullPath)) {
+        sess->hDbc = ConnectWorkspaceDbW(driver, sess->mdbFullPath);
+    }
+
+    return (AVIS_HANDLE)sess;
+}
+
+AVIS_SQL_API void AVIS_CALL AvisSess_Logout(AVIS_HANDLE hSession) {
+    AVIS_USER_SESSION* sess = ResolveSession(hSession);
+    if (!sess) return;
+
+    if (sess->hDbc) {
+        AvisSql_Disconnect(sess->hDbc);
+        sess->hDbc = NULL;
+    }
+
+    AvisIni_WriteStrW(sess->userIniPath, L"session", L"session_id", L"");
+    sess->isActive = 0;
+}
+
+AVIS_SQL_API int AVIS_CALL AvisSess_SwitchWorkspaceW(AVIS_HANDLE hSession, const AVIS_WCHAR* wWorkspaceName, const AVIS_WCHAR* wDbFileName) {
+    AVIS_USER_SESSION* sess = ResolveSession(hSession);
+    if (!sess || !wWorkspaceName || !wDbFileName) return 0;
+
+    if (sess->hDbc) {
+        AvisSql_Disconnect(sess->hDbc);
+        sess->hDbc = NULL;
+    }
+
+    wcsncpy(sess->workspace, wWorkspaceName, 63);
+    sess->workspace[63] = 0;
+
+    if (wcschr(wDbFileName, L'\\') || wcschr(wDbFileName, L'/')) {
+        wcsncpy(sess->mdbFullPath, wDbFileName, 259);
+    } else {
+        _snwprintf(sess->mdbFullPath, 259, L"%s\\%s", g_mdbDir, wDbFileName);
+    }
+
+    AvisIni_WriteStrW(sess->userIniPath, L"user", L"workspace", sess->workspace);
+    AvisIni_WriteStrW(sess->userIniPath, L"user", L"db_file", wDbFileName);
+    AvisIni_WriteStrW(sess->userIniPath, L"session", L"active_mdb", sess->mdbFullPath);
+
+    AVIS_WCHAR driver[128] = {0};
+    AvisIni_ReadStrW(sess->userIniPath, L"user", L"driver", L"{Microsoft Access Driver (*.mdb, *.accdb)}", driver, 128);
+
+    if (AvisFio_FileExistsW(sess->mdbFullPath)) {
+        sess->hDbc = ConnectWorkspaceDbW(driver, sess->mdbFullPath);
+    }
+    return 1;
+}
+
+AVIS_SQL_API int AVIS_CALL AvisSess_GetUserVarW(AVIS_HANDLE hSession, const AVIS_WCHAR* wKey, const AVIS_WCHAR* wDefault, AVIS_WCHAR* outBuf, int maxChars) {
+    AVIS_USER_SESSION* sess = ResolveSession(hSession);
+    if (!sess || !wKey || !outBuf || maxChars <= 0) return 0;
+    return AvisIni_ReadStrW(sess->userIniPath, L"vars", wKey, wDefault ? wDefault : L"", outBuf, maxChars);
+}
+
+AVIS_SQL_API int AVIS_CALL AvisSess_SetUserVarW(AVIS_HANDLE hSession, const AVIS_WCHAR* wKey, const AVIS_WCHAR* wValue) {
+    AVIS_USER_SESSION* sess = ResolveSession(hSession);
+    if (!sess || !wKey) return 0;
+    return AvisIni_WriteStrW(sess->userIniPath, L"vars", wKey, wValue ? wValue : L"");
+}
+
+AVIS_SQL_API int AVIS_CALL AvisSess_GetInfo(AVIS_HANDLE hSession, AVIS_USER_SESSION* outInfo) {
+    AVIS_USER_SESSION* sess = ResolveSession(hSession);
+    if (!sess || !outInfo) return 0;
+    memcpy(outInfo, sess, sizeof(AVIS_USER_SESSION));
+    return 1;
+}
+
+AVIS_SQL_API int AVIS_CALL AvisSess_ExecW(AVIS_HANDLE hSession, const AVIS_WCHAR* wSql, AVIS_WCHAR* outErr, int maxErrChars) {
+    AVIS_USER_SESSION* sess = ResolveSession(hSession);
+    if (!sess || !sess->hDbc) return 0;
+    return AvisSql_ExecW(sess->hDbc, wSql, outErr, maxErrChars);
+}
+
+AVIS_SQL_API int AVIS_CALL AvisSess_QueryJsonUtf8W(AVIS_HANDLE hSession, const AVIS_WCHAR* wSql, char* outJsonBuf, int maxJsonBytes) {
+    AVIS_USER_SESSION* sess = ResolveSession(hSession);
+    if (!sess || !sess->hDbc) return -1;
+    return AvisSql_QueryJsonUtf8W(sess->hDbc, wSql, outJsonBuf, maxJsonBytes);
+}
+
+AVIS_SQL_API int AVIS_CALL AvisSess_ExportTemplateW(AVIS_HANDLE hSession, const AVIS_WCHAR* wSql, const AVIS_WCHAR* wOutFilePath, const char* rowTemplateUtf8) {
+    AVIS_USER_SESSION* sess = ResolveSession(hSession);
+    if (!sess || !sess->hDbc) return 0;
+    return AvisSql_ExportTemplateW(sess->hDbc, wSql, wOutFilePath, rowTemplateUtf8);
+}
+=== FILE: sql\avis_session.h ===
+#ifndef AVIS_SESSION_H
+#define AVIS_SESSION_H
+
+#include "avis_sql.h"
+#include "..\ini\avis_ini.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct _AVIS_USER_SESSION {
+    int32_t     isActive;
+    AVIS_HANDLE hDbc;
+    AVIS_WCHAR  username[64];
+    AVIS_WCHAR  role[32];
+    AVIS_WCHAR  workspace[64];
+    AVIS_WCHAR  sessionId[64];
+    AVIS_WCHAR  userIniPath[260];
+    AVIS_WCHAR  mdbFullPath[260];
+} AVIS_USER_SESSION;
+
+AVIS_SQL_API int         AVIS_CALL AvisSess_InitPathsW(const AVIS_WCHAR* wAvisRootDir);
+AVIS_SQL_API AVIS_HANDLE AVIS_CALL AvisSess_LoginUserW(const AVIS_WCHAR* wUserName);
+AVIS_SQL_API void        AVIS_CALL AvisSess_Logout(AVIS_HANDLE hSession);
+
+AVIS_SQL_API int         AVIS_CALL AvisSess_SwitchWorkspaceW(AVIS_HANDLE hSession, const AVIS_WCHAR* wWorkspaceName, const AVIS_WCHAR* wDbFileName);
+AVIS_SQL_API int         AVIS_CALL AvisSess_GetUserVarW(AVIS_HANDLE hSession, const AVIS_WCHAR* wKey, const AVIS_WCHAR* wDefault, AVIS_WCHAR* outBuf, int maxChars);

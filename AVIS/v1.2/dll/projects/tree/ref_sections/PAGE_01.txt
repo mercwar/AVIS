@@ -1,0 +1,140 @@
+﻿=== TREE | PAGE 01 ===
+=== FILE: tree\avis_tree.c ===
+#ifndef UNICODE
+#define UNICODE
+#endif
+#ifndef _UNICODE
+#define _UNICODE
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+
+#include <windows.h>
+#include <commctrl.h>
+#include <uxtheme.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
+
+#define AVIS_TREE_EXPORTS
+#include "avis_tree.h"
+
+#pragma comment(lib, "comctl32.lib")
+#pragma comment(lib, "uxtheme.lib")
+
+typedef struct {
+    wchar_t* tagPath;
+    wchar_t* fullDirPath;
+    int      isFolder;
+    int      hydrated;
+} AvisTreeNodeData;
+
+static AvisTreeNodeData* GetNodeData(HWND hwndTv, HTREEITEM hItem) {
+    TVITEMW tvi;
+    if (!hwndTv || !hItem) return NULL;
+    ZeroMemory(&tvi, sizeof(tvi));
+    tvi.mask  = TVIF_HANDLE | TVIF_PARAM;
+    tvi.hItem = hItem;
+    if (SendMessageW(hwndTv, TVM_GETITEMW, 0, (LPARAM)&tvi) && tvi.lParam) {
+        return (AvisTreeNodeData*)tvi.lParam;
+    }
+    return NULL;
+}
+
+static void FreeNodeDataRecursive(HWND hwndTv, HTREEITEM hItem) {
+    while (hItem) {
+        HTREEITEM hChild = (HTREEITEM)SendMessageW(hwndTv, TVM_GETNEXTITEM, TVGN_CHILD, (LPARAM)hItem);
+        if (hChild) {
+            FreeNodeDataRecursive(hwndTv, hChild);
+        }
+
+        AvisTreeNodeData* nd = GetNodeData(hwndTv, hItem);
+        if (nd) {
+            TVITEMW tvi;
+            if (nd->tagPath) free(nd->tagPath);
+            if (nd->fullDirPath) free(nd->fullDirPath);
+            free(nd);
+
+            ZeroMemory(&tvi, sizeof(tvi));
+            tvi.mask   = TVIF_HANDLE | TVIF_PARAM;
+            tvi.hItem  = hItem;
+            tvi.lParam = 0;
+            SendMessageW(hwndTv, TVM_SETITEMW, 0, (LPARAM)&tvi);
+        }
+
+        hItem = (HTREEITEM)SendMessageW(hwndTv, TVM_GETNEXTITEM, TVGN_NEXT, (LPARAM)hItem);
+    }
+}
+
+static AVIS_HANDLE AddNodeInternalW(HWND hwndTv, HTREEITEM hParent, const wchar_t* wLabel, const wchar_t* wTagPath, const wchar_t* wFullDirPath, int isFolder, int hydrated) {
+    TVINSERTSTRUCTW tvis;
+    AvisTreeNodeData* nd = (AvisTreeNodeData*)calloc(1, sizeof(AvisTreeNodeData));
+    if (nd) {
+        nd->isFolder = isFolder ? 1 : 0;
+        nd->hydrated = hydrated ? 1 : 0;
+        if (wTagPath && wTagPath[0]) {
+            nd->tagPath = _wcsdup(wTagPath);
+        } else if (wLabel && wLabel[0]) {
+            nd->tagPath = _wcsdup(wLabel);
+        }
+        if (wFullDirPath && wFullDirPath[0]) {
+            nd->fullDirPath = _wcsdup(wFullDirPath);
+        }
+    }
+
+    ZeroMemory(&tvis, sizeof(tvis));
+    tvis.hParent      = hParent ? hParent : TVI_ROOT;
+    tvis.hInsertAfter = TVI_LAST;
+    tvis.item.mask    = TVIF_TEXT | TVIF_PARAM;
+    tvis.item.pszText = (LPWSTR)(wLabel ? wLabel : L"");
+    tvis.item.lParam  = (LPARAM)nd;
+
+    return (AVIS_HANDLE)SendMessageW(hwndTv, TVM_INSERTITEMW, 0, (LPARAM)&tvis);
+}
+
+static int HydrateNodeIfNeeded(HWND hwndTv, HTREEITEM hFolder) {
+    AvisTreeNodeData* nd = GetNodeData(hwndTv, hFolder);
+    HTREEITEM hChild;
+
+    if (!nd || !nd->isFolder || nd->hydrated || !nd->fullDirPath || !nd->fullDirPath[0]) {
+        return 0;
+    }
+
+    nd->hydrated = 1;
+
+    /* Delete placeholder child ("Loading...") if present */
+    hChild = (HTREEITEM)SendMessageW(hwndTv, TVM_GETNEXTITEM, TVGN_CHILD, (LPARAM)hFolder);
+    while (hChild) {
+        HTREEITEM hNext = (HTREEITEM)SendMessageW(hwndTv, TVM_GETNEXTITEM, TVGN_NEXT, (LPARAM)hChild);
+        AvisTreeNodeData* cnd = GetNodeData(hwndTv, hChild);
+        if (cnd) {
+            if (cnd->tagPath) free(cnd->tagPath);
+            if (cnd->fullDirPath) free(cnd->fullDirPath);
+            free(cnd);
+        }
+        SendMessageW(hwndTv, TVM_DELETEITEM, 0, (LPARAM)hChild);
+        hChild = hNext;
+    }
+
+    return AvisTree_PopulateDirW((AVIS_HANDLE)hwndTv, (AVIS_HANDLE)hFolder, nd->fullDirPath, nd->tagPath ? nd->tagPath : L"");
+}
+
+static LRESULT CALLBACK AvisTreeSubclassProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam, UINT_PTR uIdSubclass, DWORD_PTR dwRefData) {
+    (void)uIdSubclass;
+    (void)dwRefData;
+
+    /* Intercept '+' button click directly on the TreeView control */
+    if (uMsg == WM_LBUTTONDOWN) {
+        TVHITTESTINFO ht;
+        ZeroMemory(&ht, sizeof(ht));
+        ht.pt.x = (int)(short)LOWORD(lParam);
+        ht.pt.y = (int)(short)HIWORD(lParam);
+        if (SendMessageW(hwnd, TVM_HITTEST, 0, (LPARAM)&ht) && ht.hItem) {
+            if (ht.flags & (TVHT_ONITEMBUTTON | TVHT_ONITEM | TVHT_ONITEMLABEL | TVHT_ONITEMICON)) {
+                HydrateNodeIfNeeded(hwnd, ht.hItem);
+            }
+        }
+    }
+
+    if (uMsg == WM_LBUTTONDBLCLK) {

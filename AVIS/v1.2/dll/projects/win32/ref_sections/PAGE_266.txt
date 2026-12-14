@@ -1,0 +1,20 @@
+﻿=== WIN32 | PAGE 266 ===
+        if (strcmp(f->sname, sname) == 0 && strcmp(f->fname, fname) == 0) {
+            if (outType) *outType = f->ftype;
+            if (outOffset) *outOffset = f->offset;
+            if (outSize) *outSize = f->size;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int AvisGetFunc(const char* name, const char** outRetType, int* outParamCount, const char* const** outParamTypes) {
+    if (!name || g_funcCount == 0) return 0;
+    AvisFunc* f = (AvisFunc*)bsearch(name, g_funcs, g_funcCount, sizeof(AvisFunc), CmpF);
+    if (!f) return 0;
+    if (outRetType) *outRetType = f->retType;
+    if (outParamCount) *outParamCount = f->paramCount;
+    if (outParamTypes) *outParamTypes = f->paramTypes;
+    return 1;
+}

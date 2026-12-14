@@ -1,0 +1,59 @@
+<?php
+// bin/batch_win32.avis
+
+class AvisBatchWin32 {
+    public FFI $root;
+    public FFI $ini;
+    public mixed $k32;
+    public mixed $u32;
+    public mixed $gdi;
+    public mixed $winhdr;
+
+    public function __construct(array $ffi) {
+        $this->root   = $ffi['root'];
+        $this->ini    = $ffi['ini'];
+        $this->winhdr = $ffi['winhdr'] ?? $ffi['windows_hdr'] ?? null;
+
+        // Use already-loaded Win32 header FFI instances from avis_loader.avis / windows_hdr.dll
+        $this->k32 = $ffi['kernel32'] ?? $ffi['k32'] ?? $this->winhdr;
+        $this->u32 = $ffi['user32']   ?? $ffi['u32'] ?? $this->winhdr;
+        $this->gdi = $ffi['gdi32']    ?? $ffi['gdi'] ?? $this->winhdr;
+    }
+
+    public function iniReadStr(string $file, string $sec, string $key, string $def = ''): string {
+        $out = $this->newWide(2048);
+        $len = $this->ini->AvisIni_ReadStrW($this->toWide($file), $this->toWide($sec), $this->toWide($key), $this->toWide($def), $out, 2048);
+        return $len > 0 ? $this->fromWide($out) : $def;
+    }
+
+    public function iniReadInt(string $file, string $sec, string $key, int $def = 0): int {
+        return (int)$this->ini->AvisIni_ReadIntW($this->toWide($file), $this->toWide($sec), $this->toWide($key), $def);
+    }
+
+    public function iniListKeys(string $file, string $sec): array {
+        $out = $this->newWide(8192);
+        $len = $this->ini->AvisIni_ListSectionKeysW($this->toWide($file), $this->toWide($sec), $out, 8192);
+        if ($len <= 0) return [];
+        $raw = $this->fromWide($out);
+        return array_values(array_filter(array_map('trim', explode("\n", $raw)), static fn(string $s): bool => $s !== ''));
+    }
+
+    public function toWide(string $utf8): FFI\CData {
+        $max = strlen($utf8) + 4;
+        $buf = $this->newWide($max);
+        $this->root->AvisRoot_Utf8ToWide($utf8, $buf, $max);
+        return $buf;
+    }
+
+    public function fromWide(FFI\CData $wideBuf): string {
+        $out = $this->root->new('char[16384]');
+        $len = (int)$this->root->AvisRoot_WideToUtf8($wideBuf, $out, 16384);
+        return $len > 0 ? FFI::string($out, $len) : '';
+    }
+
+    public function newWide(int $chars): FFI\CData {
+        return $this->root->new('uint16_t[' . max(1, $chars) . ']');
+    }
+}
+
+return AvisBatchWin32::class;

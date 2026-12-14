@@ -1,0 +1,140 @@
+﻿=== PAGE 01 ===
+=== FILE: avis.def ===
+LIBRARY avis
+EXPORTS
+    Avis_EntryW
+    Avis_Entry
+    Avis_GetHostVersion
+    Avis_FilterWndProc
+    Avis_GetNativeWndProc
+    Avis_PopWindowEvent
+    Avis_PumpEvents
+=== FILE: avis_internal.h ===
+#ifndef AVIS_INTERNAL_H
+#define AVIS_INTERNAL_H
+
+#include "avis_php_redist.h"
+
+/* Global state accessors (avis_state.c) */
+HINSTANCE   Avis_GetInstance(void);
+void        Avis_SetInstance(HINSTANCE hInst);
+const wchar_t* Avis_GetExtDir(void);
+void        Avis_InitExtDirFromModule(HINSTANCE hInst);
+
+int         Avis_IsSapiStarted(void);
+void        Avis_SetSapiStarted(int started);
+
+const char* Avis_GetSessionPathUtf8(void);
+void        Avis_SetSessionPathUtf8(const char* pathUtf8);
+
+void        WriteCLogW(const wchar_t* text);
+void        Avis_InitDllSearchPaths(void);
+HRESULT     Avis_EnsureComSta(BOOL* pDidInitCom);
+void        Avis_ReleaseComSta(BOOL didInitCom);
+
+/* Cache & AVISBIN1 packaging (avis_cache.c) */
+void        EnsureParentDirectoriesW(const wchar_t* fullFilePathW);
+void        ClearCacheBinsRecursiveW(const wchar_t* dirW);
+int         FindAnyBinRecursiveW(const wchar_t* dirW, wchar_t* outBinW);
+int         PackageBinFileW(const wchar_t* srcScriptW, const wchar_t* cacheDirW, const wchar_t* rawCacheBinW, const wchar_t* outBinW);
+int         UnpackBinToCacheW(const wchar_t* inBinW, wchar_t* outOrigScriptW);
+
+/* CLI argument parsing (avis_cli.c) */
+void        CleanPathArgumentW(wchar_t* str);
+void        ParseCommandArgsW(LPWSTR cmdLine, int* outMode, wchar_t* outIn, wchar_t* outOut);
+
+#endif /* AVIS_INTERNAL_H */
+=== FILE: avis_php_redist.h ===
+#ifndef AVIS_PHP_REDIST_H
+#define AVIS_PHP_REDIST_H
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <objbase.h>
+#include <shellapi.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
+
+#pragma warning(push)
+#pragma warning(disable : 4244 4267 4013)
+
+#include "php.h"
+#include "TSRM.h"
+#include "php_main.h"
+#include "php_variables.h"
+#include "SAPI.h"
+#include "zend_API.h"
+#include "zend_compile.h"
+#include "zend_execute.h"
+#include "zend_exceptions.h"
+
+#pragma warning(pop)
+
+#ifdef ZTS
+#include "TSRM.h"
+#endif
+
+#ifndef AVIS_EXPORT
+#define AVIS_EXPORT __declspec(dllexport)
+#endif
+
+#ifndef AVIS_PHP_STREAM_CAP
+#define AVIS_PHP_STREAM_CAP (1024 * 1024)
+#endif
+
+#ifndef AVIS_PHP_CDATA_CAP
+#define AVIS_PHP_CDATA_CAP (4 * 1024 * 1024)
+#endif
+
+#pragma pack(push, 1)
+typedef struct AVIS_BIN_HEADER {
+    char     magic[8];        /* "AVISBIN1" */
+    uint32_t origPathUtf8Len;
+    uint32_t relCacheUtf8Len;
+    uint32_t binDataLen;
+} AVIS_BIN_HEADER;
+#pragma pack(pop)
+
+typedef struct AVIS_WIN_EVENT {
+    uintptr_t hwnd;
+    uint32_t  msg;
+    uintptr_t wParam;
+    intptr_t  lParam;
+} AVIS_WIN_EVENT;
+
+/* Shared runtime state & buffer APIs */
+void         AvisPhp_StreamClear(void);
+void         AvisPhp_StreamAppendUtf8(const char* str, size_t len);
+size_t       AvisPhp_StreamGetLength(void);
+const char*  AvisPhp_StreamGetBuffer(void);
+
+int          AvisPhp_SetCData(const void* pData, unsigned int byteSize);
+unsigned int AvisPhp_GetCData(void* outBuf, unsigned int maxBytes);
+
+int          AvisPhp_CallConsoleExecute(const char* mode, const char* path, const char* name, const char* extension);
+
+/* Engine & entry points */
+int          Avis_RunEngine(int mode, const wchar_t* inFileW, const wchar_t* outFileW);
+AVIS_EXPORT void CALLBACK Avis_EntryW(HWND hwnd, HINSTANCE hinst, LPWSTR lpszCmdLine, int nCmdShow);
+AVIS_EXPORT void CALLBACK Avis_Entry(HWND hwnd, HINSTANCE hinst, LPSTR lpszCmdLine, int nCmdShow);
+AVIS_EXPORT const char*   Avis_GetHostVersion(void);
+AVIS_EXPORT int  CALLBACK Avis_FilterWndProc(HWND hwnd);
+AVIS_EXPORT uintptr_t CALLBACK Avis_GetNativeWndProc(void);
+AVIS_EXPORT int  CALLBACK Avis_PopWindowEvent(AVIS_WIN_EVENT* outEvt);
+AVIS_EXPORT int CALLBACK Avis_PumpEvents(uint32_t waitMs);
+
+#endif /* AVIS_PHP_REDIST_H */
+=== FILE: avis_main.c ===
+#include "avis_internal.h"
+
+AVIS_EXPORT const char* Avis_GetHostVersion(void) {
+    return "AVIS-PHP-Host/1.1 (5C-2H/COM-STA)";
+}
+=== FILE: avis_php_ext.c ===
+#include "avis_internal.h"
+#include "dll\projects\box\avis_box.h"

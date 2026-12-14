@@ -1,0 +1,140 @@
+﻿=== CHM | PAGE 01 ===
+=== FILE: chm\avis_chm.c ===
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <objbase.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+#include "avis_chm.h"
+
+/* Built-in Windows InfoTech Storage COM GUIDs (itss.dll) */
+static const GUID CLSID_ITStorage = {
+    0x5D02926A, 0x212E, 0x11D0, { 0x9D, 0xF9, 0x00, 0xA0, 0xC9, 0x22, 0xE6, 0xEC }
+};
+
+static const GUID IID_ITStorage = {
+    0x88CC31DE, 0x27FD, 0x11D0, { 0x9D, 0xF9, 0x00, 0xA0, 0xC9, 0x22, 0xE6, 0xEC }
+};
+
+typedef struct IITStorage IITStorage;
+typedef struct IITStorageVtbl {
+    HRESULT (STDMETHODCALLTYPE *QueryInterface)(IITStorage* This, REFIID riid, void** ppvObject);
+    ULONG   (STDMETHODCALLTYPE *AddRef)(IITStorage* This);
+    ULONG   (STDMETHODCALLTYPE *Release)(IITStorage* This);
+    HRESULT (STDMETHODCALLTYPE *StgCreateDocfile)(IITStorage* This, const WCHAR* pwcsName, DWORD grfMode, DWORD reserved, IStorage** ppstgOpen);
+    HRESULT (STDMETHODCALLTYPE *StgCreateDocfileOnILockBytes)(IITStorage* This, ILockBytes* plkbyt, DWORD grfMode, DWORD reserved, IStorage** ppstgOpen);
+    HRESULT (STDMETHODCALLTYPE *StgIsStorageFile)(IITStorage* This, const WCHAR* pwcsName);
+    HRESULT (STDMETHODCALLTYPE *StgIsStorageILockBytes)(IITStorage* This, ILockBytes* plkbyt);
+    HRESULT (STDMETHODCALLTYPE *StgOpenStorage)(IITStorage* This, const WCHAR* pwcsName, IStorage* pstgPriority, DWORD grfMode, SNB snbExclude, DWORD reserved, IStorage** ppstgOpen);
+    HRESULT (STDMETHODCALLTYPE *StgOpenStorageOnILockBytes)(IITStorage* This, ILockBytes* plkbyt, IStorage* pstgPriority, DWORD grfMode, SNB snbExclude, DWORD reserved, IStorage** ppstgOpen);
+    HRESULT (STDMETHODCALLTYPE *SetControlData)(IITStorage* This, void* pControlData);
+    HRESULT (STDMETHODCALLTYPE *DefaultControlData)(IITStorage* This, void** ppControlData);
+    HRESULT (STDMETHODCALLTYPE *Compact)(IITStorage* This, const WCHAR* pwcsName, int iLevel);
+} IITStorageVtbl;
+
+struct IITStorage {
+    IITStorageVtbl* lpVtbl;
+};
+
+/* Optional AVIS host exports resolved dynamically */
+typedef char* (__stdcall *PFN_AvisFio_ReadAllUtf8W)(const wchar_t* wFilePath, uint32_t* outBytes);
+typedef void  (__stdcall *PFN_AvisFio_FreeBuffer)(void* ptr);
+typedef int   (__stdcall *PFN_AvisTracker_RegisterId64)(uint64_t key, void* ptr);
+typedef void  (__stdcall *PFN_AvisTracker_UnregisterId64)(uint64_t key);
+
+static PFN_AvisFio_ReadAllUtf8W       pfnFioReadAll = NULL;
+static PFN_AvisFio_FreeBuffer         pfnFioFree = NULL;
+static PFN_AvisTracker_RegisterId64   pfnTrkReg = NULL;
+static PFN_AvisTracker_UnregisterId64 pfnTrkUnreg = NULL;
+
+typedef struct ByteBuf {
+    uint8_t* data;
+    uint32_t len;
+    uint32_t cap;
+} ByteBuf;
+
+typedef struct ChmContext {
+    IITStorage* itStorage;
+    IStorage*   rootStg;
+    char        title[260];
+    char        defaultTopic[260];
+    char        hhcName[260];
+    char        hhkName[260];
+    uint32_t    lcid;
+    ByteBuf     stringsBuf;
+    ByteBuf     urlStrBuf;
+    ByteBuf     urlTblBuf;
+    ByteBuf     topicsBuf;
+    uint32_t    topicCount;
+} ChmContext;
+
+static void ResolveAvisHosts(void) {
+    HMODULE hFio = GetModuleHandleW(L"avis_fio.dll");
+    if (hFio) {
+        pfnFioReadAll = (PFN_AvisFio_ReadAllUtf8W)GetProcAddress(hFio, "AvisFio_ReadAllUtf8W");
+        pfnFioFree    = (PFN_AvisFio_FreeBuffer)GetProcAddress(hFio, "AvisFio_FreeBuffer");
+    }
+    HMODULE hTrk = GetModuleHandleW(L"avis_tracker.dll");
+    if (hTrk) {
+        pfnTrkReg   = (PFN_AvisTracker_RegisterId64)GetProcAddress(hTrk, "AvisTracker_RegisterId64");
+        pfnTrkUnreg = (PFN_AvisTracker_UnregisterId64)GetProcAddress(hTrk, "AvisTracker_UnregisterId64");
+    }
+}
+
+static void BufInit(ByteBuf* b, uint32_t initialCap) {
+    b->data = (uint8_t*)calloc(1, initialCap);
+    b->len = 0;
+    b->cap = initialCap;
+}
+
+static void BufAppend(ByteBuf* b, const void* src, uint32_t n) {
+    if (!n) return;
+    if (b->len + n > b->cap) {
+        uint32_t nextCap = (b->cap + n) * 2;
+        uint8_t* grown = (uint8_t*)realloc(b->data, nextCap);
+        if (!grown) return;
+        b->data = grown;
+        b->cap = nextCap;
+    }
+    memcpy(b->data + b->len, src, n);
+    b->len += n;
+}
+
+static void BufFree(ByteBuf* b) {
+    if (b->data) free(b->data);
+    b->data = NULL;
+    b->len = b->cap = 0;
+}
+
+static uint32_t AddString(ByteBuf* stringsBuf, const char* str) {
+    if (!str || !str[0]) return 0;
+    uint32_t pos = stringsBuf->len;
+    BufAppend(stringsBuf, str, (uint32_t)strlen(str) + 1);
+    return pos;
+}
+
+static void WideToAnsi(const wchar_t* w, char* out, int maxOut) {
+    if (!w || !w[0]) { out[0] = 0; return; }
+    WideCharToMultiByte(1252, 0, w, -1, out, maxOut, NULL, NULL);
+}
+
+static void AnsiToWide(const char* a, wchar_t* out, int maxOut) {
+    if (!a || !a[0]) { out[0] = 0; return; }
+    MultiByteToWideChar(1252, 0, a, -1, out, maxOut);
+}
+
+static uint8_t* ReadFileBytes(const wchar_t* wPath, uint32_t* outLen, int* usedAvisFio) {
+    *outLen = 0;
+    *usedAvisFio = 0;
+
+    if (pfnFioReadAll && pfnFioFree) {
+        char* p = pfnFioReadAll(wPath, outLen);
+        if (p) {
+            *usedAvisFio = 1;
+            return (uint8_t*)p;
+        }
+    }
+
+    HANDLE hFile = CreateFileW(wPath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);

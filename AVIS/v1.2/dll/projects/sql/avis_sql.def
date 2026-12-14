@@ -1,0 +1,19 @@
+LIBRARY avis_sql
+EXPORTS
+    AvisSql_Init
+    AvisSql_Shutdown
+    AvisSql_ConnectW
+    AvisSql_Disconnect
+    AvisSql_ExecW
+    AvisSql_QueryJsonUtf8W
+    AvisSql_ExportTemplateW
+    AvisSess_InitPathsW
+    AvisSess_LoginUserW
+    AvisSess_Logout
+    AvisSess_SwitchWorkspaceW
+    AvisSess_GetUserVarW
+    AvisSess_SetUserVarW
+    AvisSess_GetInfo
+    AvisSess_ExecW
+    AvisSess_QueryJsonUtf8W
+    AvisSess_ExportTemplateW

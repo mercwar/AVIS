@@ -1,0 +1,140 @@
+﻿=== WV2 | PAGE 09 ===
+    DWORD decodedSize = dstLen;
+    if (!CryptStringToBinaryA(b64, 0, CRYPT_STRING_BASE64, (BYTE*)dst, &decodedSize, NULL, NULL)) {
+        decodedSize = 0;
+    }
+
+    free(b64);
+    return decodedSize;
+}
+
+static HRESULT STDMETHODCALLTYPE Msg_Received(ICoreWebView2WebMessageReceivedEventHandler* This, ICoreWebView2* sender, ICoreWebView2WebMessageReceivedEventArgs* args) {
+    LPWSTR msgStr = NULL;
+    if (SUCCEEDED(ICoreWebView2WebMessageReceivedEventArgs_TryGetWebMessageAsString(args, &msgStr)) && msgStr) {
+        if (g_Eng.responseBuffer && g_Eng.responseBufferSize > 0) {
+            if (wcsncmp(msgStr, L"ERROR:", 6) == 0) {
+                WideCharToMultiByte(CP_UTF8, 0, msgStr, -1, g_Eng.responseBuffer, g_Eng.responseBufferSize, NULL, NULL);
+                g_Eng.actualBytesWritten = (DWORD)strlen(g_Eng.responseBuffer);
+            } else {
+                g_Eng.actualBytesWritten = SafeBase64Decode(msgStr, g_Eng.responseBuffer, g_Eng.responseBufferSize);
+            }
+        }
+        InterlockedExchange(&g_Eng.isComplete, 1);
+        CoTaskMemFree(msgStr);
+    }
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE Nav_Completed(ICoreWebView2NavigationCompletedEventHandler* This, ICoreWebView2* sender, ICoreWebView2NavigationCompletedEventArgs* args) {
+    InterlockedExchange(&g_Eng.isNavComplete, 1);
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE Exec_Completed(ICoreWebView2ExecuteScriptCompletedHandler* This, HRESULT result, LPCWSTR resultObjectAsJson) {
+    return S_OK;
+}
+
+// Static Vtbl mapping with exact function signatures for 64-bit MSVC
+static ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandlerVtbl envVtbl = { Env_Completed, Generic_AddRef, Generic_Release, Env_Completed };
+static ICoreWebView2CreateCoreWebView2ControllerCompletedHandlerVtbl ctrlVtbl = { Ctrl_Completed, Generic_AddRef, Generic_Release, Ctrl_Completed };
+static ICoreWebView2WebMessageReceivedEventHandlerVtbl msgVtbl = { Generic_QueryInterface, Generic_AddRef, Generic_Release, Msg_Received };
+static ICoreWebView2NavigationCompletedEventHandlerVtbl navVtbl = { Generic_QueryInterface, Generic_AddRef, Generic_Release, Nav_Completed };
+static ICoreWebView2ExecuteScriptCompletedHandlerVtbl execVtbl = { Generic_QueryInterface, Generic_AddRef, Generic_Release, Exec_Completed };
+
+DARKCOM_API void DarkCom_ShutdownEngine(void) {
+    if (g_Eng.webView) {
+        ICoreWebView2_remove_WebMessageReceived(g_Eng.webView, g_Eng.msgToken);
+        ICoreWebView2_Release(g_Eng.webView);
+        g_Eng.webView = NULL;
+    }
+    if (g_Eng.webViewCtrl) {
+        ICoreWebView2Controller_Close(g_Eng.webViewCtrl);
+        
+        for (int i = 0; i < 20; i++) {
+            MSG msg;
+            while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            Sleep(5);
+        }
+
+        ICoreWebView2Controller_Release(g_Eng.webViewCtrl);
+        g_Eng.webViewCtrl = NULL;
+    }
+    if (g_Eng.webViewEnv) {
+        ICoreWebView2Environment_Release(g_Eng.webViewEnv);
+        g_Eng.webViewEnv = NULL;
+    }
+    if (g_Eng.hwndParent) {
+        DestroyWindow(g_Eng.hwndParent);
+        g_Eng.hwndParent = NULL;
+    }
+    CoUninitialize();
+    memset(&g_Eng, 0, sizeof(g_Eng));
+}
+
+DARKCOM_API int DarkCom_InitEngine(void) {
+    if (g_Eng.webView) return 1;
+
+    HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    if (FAILED(hr) && hr != RPC_E_CHANGED_MODE) return 0;
+
+    wchar_t tempPath[MAX_PATH];
+    GetTempPathW(MAX_PATH, tempPath);
+    wchar_t cacheDir[MAX_PATH];
+    // Use Process ID to isolate cache folder per test instance, preventing Error 1412 class locks
+    swprintf_s(cacheDir, MAX_PATH, L"%sDarkCom2_Cache_%lu", tempPath, GetCurrentProcessId());
+
+    EnvCompletedHandler* envHandler = (EnvCompletedHandler*)malloc(sizeof(EnvCompletedHandler));
+    if (!envHandler) return 0;
+    envHandler->lpVtbl = &envVtbl;
+    envHandler->refCount = 1;
+
+    hr = CreateCoreWebView2EnvironmentWithOptions(NULL, cacheDir, NULL, (ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler*)envHandler);
+    if (FAILED(hr)) { 
+        free(envHandler); 
+        return 0; 
+    }
+
+    LONG zeroVal = 0;
+    while (!InterlockedOr(&g_Eng.isEnvComplete, zeroVal)) {
+        MSG msg; while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+        Sleep(5);
+    }
+
+    if (!g_Eng.webViewEnv) return 0;
+
+    g_Eng.hwndParent = CreateWindowExW(0, L"STATIC", L"DarkCom2_HeadlessHost", WS_OVERLAPPED, 0, 0, 0, 0, NULL, NULL, NULL, NULL);
+
+    CtrlCompletedHandler* ctrlHandler = (CtrlCompletedHandler*)malloc(sizeof(CtrlCompletedHandler));
+    if (!ctrlHandler) return 0;
+    ctrlHandler->lpVtbl = &ctrlVtbl;
+    ctrlHandler->refCount = 1;
+
+    hr = ICoreWebView2Environment_CreateCoreWebView2Controller(g_Eng.webViewEnv, g_Eng.hwndParent, (ICoreWebView2CreateCoreWebView2ControllerCompletedHandler*)ctrlHandler);
+    if (FAILED(hr)) { free(ctrlHandler); return 0; }
+
+    while (!InterlockedOr(&g_Eng.isControllerComplete, zeroVal)) {
+        MSG msg; while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+        Sleep(5);
+    }
+
+    if (g_Eng.webView) {
+        MsgReceivedHandler* msgHandler = (MsgReceivedHandler*)malloc(sizeof(MsgReceivedHandler));
+        if (msgHandler) {
+            msgHandler->lpVtbl = &msgVtbl;
+            msgHandler->refCount = 1;
+            ICoreWebView2_add_WebMessageReceived(g_Eng.webView, (ICoreWebView2WebMessageReceivedEventHandler*)msgHandler, &g_Eng.msgToken);
+        }
+    }
+
+    return (g_Eng.webView != NULL);
+}
+
+DARKCOM_API int DarkCom_ExecuteFetch(const char* url, const char* method, const char* postData, char* outBuffer, DWORD outBufferSize) {
+    if (!g_Eng.webView) {
+        if (!DarkCom_InitEngine()) return -1;
+    }
+
+    g_Eng.responseBuffer = outBuffer;

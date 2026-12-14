@@ -1,0 +1,140 @@
+﻿=== WV2 | PAGE 03 ===
+AVIS_WV2_API int AVIS_CALL AvisWv2_InitW(const AVIS_WCHAR* wUserDataDir) {
+    if (!WaitForExposedAvisDefs(3000)) return 0;
+    if (g_Eng.webView) return 1;
+
+    HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    if (FAILED(hr) && hr != RPC_E_CHANGED_MODE) return 0;
+
+    HANDLE heap = GetProcessHeap();
+    if (!g_Eng.internalBuffer) {
+        g_Eng.internalBuffer = (char*)HeapAlloc(heap, HEAP_ZERO_MEMORY, AVIS_WV2_MAX_BUF);
+    }
+    g_Eng.responseBuffer = g_Eng.internalBuffer;
+    g_Eng.responseBufferSize = AVIS_WV2_MAX_BUF;
+
+    wchar_t cacheDir[MAX_PATH] = { 0 };
+    if (wUserDataDir && wUserDataDir[0]) {
+        lstrcpynW(cacheDir, wUserDataDir, MAX_PATH);
+    } else {
+        wchar_t tempPath[MAX_PATH] = { 0 };
+        GetTempPathW(MAX_PATH, tempPath);
+        wsprintfW(cacheDir, L"%sAvisWv2_Cache_%lu", tempPath, GetCurrentProcessId());
+    }
+    lstrcpynW(g_Eng.state.cacheDir, cacheDir, 260);
+
+    EnvCompletedHandler* envHandler = (EnvCompletedHandler*)HeapAlloc(heap, HEAP_ZERO_MEMORY, sizeof(EnvCompletedHandler));
+    if (!envHandler) return 0;
+    envHandler->lpVtbl = &g_EnvVtbl;
+    envHandler->refCount = 1;
+
+    InterlockedExchange(&g_Eng.isEnvComplete, 0);
+    hr = CreateCoreWebView2EnvironmentWithOptions(
+        NULL, cacheDir, NULL,
+        (ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler*)envHandler
+    );
+    if (FAILED(hr)) {
+        Generic_Release(envHandler);
+        return 0;
+    }
+
+    LONG zeroVal = 0;
+    DWORD start = GetTickCount();
+    while (!InterlockedOr(&g_Eng.isEnvComplete, zeroVal)) {
+        if (GetTickCount() - start > 15000) break;
+        PumpMessagesBriefly();
+        Sleep(5);
+    }
+    Generic_Release(envHandler);
+    if (!g_Eng.webViewEnv) return 0;
+
+    if (!g_Eng.hwndParent) {
+        g_Eng.hwndParent = CreateWindowExW(
+            0, L"STATIC", L"AvisWv2_HeadlessHost",
+            WS_OVERLAPPED, 0, 0, 0, 0,
+            NULL, NULL, NULL, NULL
+        );
+        if (!g_Eng.hwndParent) return 0;
+    }
+
+    CtrlCompletedHandler* ctrlHandler = (CtrlCompletedHandler*)HeapAlloc(heap, HEAP_ZERO_MEMORY, sizeof(CtrlCompletedHandler));
+    if (!ctrlHandler) return 0;
+    ctrlHandler->lpVtbl = &g_CtrlVtbl;
+    ctrlHandler->refCount = 1;
+
+    InterlockedExchange(&g_Eng.isControllerComplete, 0);
+    hr = ICoreWebView2Environment_CreateCoreWebView2Controller(
+        g_Eng.webViewEnv, g_Eng.hwndParent,
+        (ICoreWebView2CreateCoreWebView2ControllerCompletedHandler*)ctrlHandler
+    );
+    if (FAILED(hr)) {
+        Generic_Release(ctrlHandler);
+        return 0;
+    }
+
+    start = GetTickCount();
+    while (!InterlockedOr(&g_Eng.isControllerComplete, zeroVal)) {
+        if (GetTickCount() - start > 15000) break;
+        PumpMessagesBriefly();
+        Sleep(5);
+    }
+    Generic_Release(ctrlHandler);
+    if (!g_Eng.webViewCtrl || !g_Eng.webView) return 0;
+
+    RECT bounds = { 0, 0, 1280, 800 };
+    ICoreWebView2Controller_put_Bounds(g_Eng.webViewCtrl, bounds);
+    ICoreWebView2Controller_put_IsVisible(g_Eng.webViewCtrl, FALSE);
+
+    MsgReceivedHandler* msgHandler = (MsgReceivedHandler*)HeapAlloc(heap, HEAP_ZERO_MEMORY, sizeof(MsgReceivedHandler));
+    if (msgHandler) {
+        msgHandler->lpVtbl = &g_MsgVtbl;
+        msgHandler->refCount = 1;
+        ICoreWebView2_add_WebMessageReceived(g_Eng.webView, (ICoreWebView2WebMessageReceivedEventHandler*)msgHandler, &g_Eng.msgToken);
+    }
+
+    NavCompletedHandler* navHandler = (NavCompletedHandler*)HeapAlloc(heap, HEAP_ZERO_MEMORY, sizeof(NavCompletedHandler));
+    if (navHandler) {
+        navHandler->lpVtbl = &g_NavVtbl;
+        navHandler->refCount = 1;
+        ICoreWebView2_add_NavigationCompleted(g_Eng.webView, (ICoreWebView2NavigationCompletedEventHandler*)navHandler, &g_Eng.navToken);
+    }
+
+    g_Eng.state.isInitialized = 1;
+    SyncWebViewToTracker();
+    return 1;
+}
+
+AVIS_WV2_API void AVIS_CALL AvisWv2_Shutdown(void) {
+    if (pfnTrackDelEx) {
+        pfnTrackDelEx(FG_NS_ID64, AVIS_WV2_INSTANCE_KEY);
+        if (g_Eng.hwndParent) pfnTrackDelEx(FG_NS_USER, (uint64_t)(uintptr_t)g_Eng.hwndParent);
+        if (g_Eng.webView) pfnTrackDelEx(FG_NS_MODULE, (uint64_t)(uintptr_t)g_Eng.webView);
+    }
+
+    if (g_Eng.webView) {
+        ICoreWebView2_remove_WebMessageReceived(g_Eng.webView, g_Eng.msgToken);
+        ICoreWebView2_remove_NavigationCompleted(g_Eng.webView, g_Eng.navToken);
+        ICoreWebView2_Release(g_Eng.webView);
+        g_Eng.webView = NULL;
+    }
+    if (g_Eng.webViewCtrl) {
+        ICoreWebView2Controller_Close(g_Eng.webViewCtrl);
+        for (int i = 0; i < 20; i++) {
+            PumpMessagesBriefly();
+            Sleep(5);
+        }
+        ICoreWebView2Controller_Release(g_Eng.webViewCtrl);
+        g_Eng.webViewCtrl = NULL;
+    }
+    if (g_Eng.webViewEnv) {
+        ICoreWebView2Environment_Release(g_Eng.webViewEnv);
+        g_Eng.webViewEnv = NULL;
+    }
+    if (g_Eng.hwndParent) {
+        DestroyWindow(g_Eng.hwndParent);
+        g_Eng.hwndParent = NULL;
+    }
+    if (g_Eng.internalBuffer) {
+        HeapFree(GetProcessHeap(), 0, g_Eng.internalBuffer);
+        g_Eng.internalBuffer = NULL;
+    }

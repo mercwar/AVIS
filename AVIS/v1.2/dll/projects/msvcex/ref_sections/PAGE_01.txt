@@ -1,0 +1,140 @@
+﻿=== MSVCEX | PAGE 01 ===
+=== FILE: msvcex\avis_msvcex.c ===
+#ifndef AVIS_MSVCEX_EXPORTS
+#define AVIS_MSVCEX_EXPORTS
+#endif
+
+#define UNICODE
+#define _UNICODE
+#define WIN32_LEAN_AND_MEAN
+
+#include <windows.h>
+#include <wchar.h>
+#include <stdio.h>
+#include "avis_msvcex.h"
+
+#define DBG_LOG_CAP 65536
+
+static CRITICAL_SECTION g_dbgLock;
+static int              g_lockInit      = 0;
+static HANDLE           g_hTargetProc   = NULL;
+static HANDLE           g_hDbgThread    = NULL;
+static DWORD            g_targetPid     = 0;
+static DWORD            g_lastExitCode  = 0;
+static volatile LONG    g_isRunning     = 0;
+static wchar_t          g_dbgLog[DBG_LOG_CAP] = { 0 };
+
+typedef struct _DBG_LAUNCH_CTX {
+    wchar_t cmdLine[4096];
+    wchar_t workDir[MAX_PATH];
+    int     debugMode;
+    DWORD   attachPid;
+    HANDLE  hReadyEvent;
+} DBG_LAUNCH_CTX;
+
+static void EnsureLock(void) {
+    if (!g_lockInit) {
+        InitializeCriticalSection(&g_dbgLock);
+        g_lockInit = 1;
+    }
+}
+
+static void AppendLogW(const wchar_t* line) {
+    if (!line || !*line) return;
+    EnsureLock();
+    EnterCriticalSection(&g_dbgLock);
+    size_t cur = wcslen(g_dbgLog);
+    size_t add = wcslen(line);
+    if (cur + add + 4 >= DBG_LOG_CAP) {
+        /* Keep recent half of log buffer when full */
+        size_t half = DBG_LOG_CAP / 2;
+        wmemmove(g_dbgLog, g_dbgLog + half, cur - half + 1);
+        cur = wcslen(g_dbgLog);
+    }
+    wcsncat_s(g_dbgLog, DBG_LOG_CAP, line, _TRUNCATE);
+    LeaveCriticalSection(&g_dbgLock);
+}
+
+static DWORD WINAPI DebugWorkerThread(LPVOID lpParam) {
+    DBG_LAUNCH_CTX* ctx = (DBG_LAUNCH_CTX*)lpParam;
+    if (!ctx) return 0;
+
+    PROCESS_INFORMATION pi;
+    SecureZeroMemory(&pi, sizeof(pi));
+
+    if (ctx->attachPid != 0) {
+        g_targetPid = ctx->attachPid;
+        g_hTargetProc = OpenProcess(PROCESS_ALL_ACCESS, FALSE, g_targetPid);
+        if (!g_hTargetProc || !DebugActiveProcess(g_targetPid)) {
+            AppendLogW(L"[DBG] Failed to attach to target PID.\r\n");
+            if (g_hTargetProc) { CloseHandle(g_hTargetProc); g_hTargetProc = NULL; }
+            g_targetPid = 0;
+            SetEvent(ctx->hReadyEvent);
+            HeapFree(GetProcessHeap(), 0, ctx);
+            return 0;
+        }
+        DebugSetProcessKillOnExit(FALSE);
+        InterlockedExchange(&g_isRunning, 1);
+        SetEvent(ctx->hReadyEvent);
+
+        wchar_t msg[256];
+        _snwprintf_s(msg, 256, _TRUNCATE, L"[DBG] Attached to PID %lu.\r\n", g_targetPid);
+        AppendLogW(msg);
+    } else {
+        STARTUPINFOW si;
+        SecureZeroMemory(&si, sizeof(si));
+        si.cb = sizeof(si);
+
+        DWORD flags = ctx->debugMode ? (DEBUG_ONLY_THIS_PROCESS | CREATE_NEW_CONSOLE) : CREATE_NEW_CONSOLE;
+        const wchar_t* cwd = (ctx->workDir[0]) ? ctx->workDir : NULL;
+
+        if (!CreateProcessW(NULL, ctx->cmdLine, NULL, NULL, FALSE, flags, NULL, cwd, &si, &pi)) {
+            AppendLogW(L"[DBG] CreateProcessW failed for target.\r\n");
+            SetEvent(ctx->hReadyEvent);
+            HeapFree(GetProcessHeap(), 0, ctx);
+            return 0;
+        }
+
+        g_hTargetProc = pi.hProcess;
+        g_targetPid   = pi.dwProcessId;
+        CloseHandle(pi.hThread);
+        InterlockedExchange(&g_isRunning, 1);
+        SetEvent(ctx->hReadyEvent);
+
+        wchar_t msg[256];
+        _snwprintf_s(msg, 256, _TRUNCATE, L"[DBG] Started PID %lu (DebugMode=%d).\r\n", g_targetPid, ctx->debugMode);
+        AppendLogW(msg);
+    }
+
+    int debugMode = ctx->debugMode || (ctx->attachPid != 0);
+    HeapFree(GetProcessHeap(), 0, ctx);
+
+    if (debugMode) {
+        DEBUG_EVENT ev;
+        int done = 0;
+        while (!done && WaitForDebugEvent(&ev, 250)) {
+            DWORD contStatus = DBG_CONTINUE;
+            switch (ev.dwDebugEventCode) {
+                case OUTPUT_DEBUG_STRING_EVENT: {
+                    OUTPUT_DEBUG_STRING_INFO* info = &ev.u.DebugString;
+                    if (info->lpDebugStringData && info->nDebugStringLength > 0 && g_hTargetProc) {
+                        SIZE_T nBytes = info->nDebugStringLength;
+                        if (nBytes > 4096) nBytes = 4096;
+                        BYTE buf[4100] = { 0 };
+                        SIZE_T readBytes = 0;
+                        if (ReadProcessMemory(g_hTargetProc, info->lpDebugStringData, buf, nBytes, &readBytes) && readBytes > 0) {
+                            wchar_t wLine[2060] = { 0 };
+                            if (info->fUnicode) {
+                                wcsncpy_s(wLine, 2060, (const wchar_t*)buf, _TRUNCATE);
+                            } else {
+                                MultiByteToWideChar(CP_ACP, 0, (const char*)buf, -1, wLine, 2050);
+                            }
+                            AppendLogW(L"[ODS] ");
+                            AppendLogW(wLine);
+                            AppendLogW(L"\r\n");
+                        }
+                    }
+                    break;
+                }
+                case EXCEPTION_DEBUG_EVENT: {
+                    DWORD code = ev.u.Exception.ExceptionRecord.ExceptionCode;

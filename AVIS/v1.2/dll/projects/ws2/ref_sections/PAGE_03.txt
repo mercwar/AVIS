@@ -1,0 +1,140 @@
+﻿=== WS2 | PAGE 03 ===
+    if (send(sock, reqBuf, reqLen, 0) == SOCKET_ERROR) {
+        if (pfnTrackDelEx) pfnTrackDelEx(FG_NS_KERNEL, (uint64_t)sock);
+        closesocket(sock);
+        UpdateTrackerTransfer(ctx->wUrl, ctx->wDestPath, 0, -7, 0);
+        return 0;
+    }
+
+    HANDLE heap = GetProcessHeap();
+    size_t capacity = 1024 * 1024;
+    size_t totalData = 0;
+    char* stream = (char*)HeapAlloc(heap, HEAP_ZERO_MEMORY, capacity);
+    if (!stream) {
+        if (pfnTrackDelEx) pfnTrackDelEx(FG_NS_KERNEL, (uint64_t)sock);
+        closesocket(sock);
+        return 0;
+    }
+
+    while (1) {
+        if (capacity - totalData <= 65536) {
+            size_t newCap = capacity * 2;
+            char* nextBuf = (char*)HeapReAlloc(heap, HEAP_ZERO_MEMORY, stream, newCap);
+            if (!nextBuf) break;
+            stream = nextBuf;
+            capacity = newCap;
+        }
+        int n = recv(sock, stream + totalData, (int)(capacity - totalData - 1), 0);
+        if (n > 0) {
+            totalData += (size_t)n;
+        } else {
+            break;
+        }
+    }
+
+    if (pfnTrackDelEx) pfnTrackDelEx(FG_NS_KERNEL, (uint64_t)sock);
+    closesocket(sock);
+
+    int ok = 0;
+    uint32_t bodyWritten = 0;
+    if (totalData > 0) {
+        char* body = stream;
+        size_t bodyLen = totalData;
+        for (size_t i = 0; i + 3 < totalData; i++) {
+            if (stream[i] == '\r' && stream[i + 1] == '\n' && stream[i + 2] == '\r' && stream[i + 3] == '\n') {
+                body = stream + i + 4;
+                bodyLen = totalData - (i + 4);
+                break;
+            }
+        }
+
+        AVIS_FILE_HANDLE hOut = pfnFioOpenW(ctx->wDestPath, 0);
+        if (hOut) {
+            bodyWritten = pfnFioWrite(hOut, body, (uint32_t)bodyLen);
+            pfnFioClose(hOut);
+            ok = 1;
+            InternalLog(cfg, LOG_LEVEL_INFO, "[avis_ws2] Raw WinSock2 stream committed via avis_fio.");
+        }
+    }
+
+    HeapFree(heap, 0, stream);
+    UpdateTrackerTransfer(ctx->wUrl, ctx->wDestPath, 0, ok ? 200 : -8, bodyWritten);
+    return ok;
+}
+
+static DWORD WINAPI AsyncWorkerProc(LPVOID lpParam) {
+    Ws2WorkerCtx* ctx = (Ws2WorkerCtx*)lpParam;
+    if (!ctx) return 1;
+
+    ctx->success = ExecuteTransferSync(ctx);
+
+    HANDLE heap = GetProcessHeap();
+    if (ctx->wUrl) HeapFree(heap, 0, ctx->wUrl);
+    if (ctx->wDestPath) HeapFree(heap, 0, ctx->wDestPath);
+    HeapFree(heap, 0, ctx);
+    return 0;
+}
+
+// --- DLL Entry & Public Exports ---
+
+BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
+    (void)lpvReserved;
+    if (fdwReason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(hinstDLL);
+        TryBindExposedAvisDefs();
+        AvisWs2_Init();
+    } else if (fdwReason == DLL_PROCESS_DETACH) {
+        while (g_wsInitCount > 0) {
+            WSACleanup();
+            InterlockedDecrement(&g_wsInitCount);
+        }
+    }
+    return TRUE;
+}
+
+AVIS_WS2_API int AVIS_CALL AvisWs2_IsReady(void) {
+    return WaitForExposedAvisDefs(3000);
+}
+
+AVIS_WS2_API int AVIS_CALL AvisWs2_Init(void) {
+    WSADATA wsa;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) == 0) {
+        InterlockedIncrement(&g_wsInitCount);
+        return 1;
+    }
+    return 0;
+}
+
+AVIS_WS2_API void AVIS_CALL AvisWs2_Cleanup(void) {
+    if (g_wsInitCount > 0) {
+        WSACleanup();
+        InterlockedDecrement(&g_wsInitCount);
+    }
+}
+
+AVIS_WS2_API int AVIS_CALL AvisWs2_DownloadW(const AVIS_WCHAR* wUrl, const AVIS_WCHAR* wDestPath, const AVIS_WCHAR* wUserAgent) {
+    if (!wUrl || !wDestPath || !WaitForExposedAvisDefs(3000)) return 0;
+    if (g_wsInitCount <= 0 && !AvisWs2_Init()) return 0;
+
+    Ws2WorkerCtx ctx;
+    SecureZeroMemory(&ctx, sizeof(ctx));
+    ctx.wUrl = (wchar_t*)wUrl;
+    ctx.wDestPath = (wchar_t*)wDestPath;
+    if (wUserAgent && wUserAgent[0]) {
+        pfnWideToUtf8(wUserAgent, ctx.config.custom_user_agent, sizeof(ctx.config.custom_user_agent));
+    }
+    return ExecuteTransferSync(&ctx);
+}
+
+AVIS_WS2_API AVIS_HANDLE AVIS_CALL AvisWs2_DownloadAsyncW(const AVIS_WCHAR* wUrl, const AVIS_WCHAR* wDestPath, const AVIS_WCHAR* wUserAgent) {
+    if (!wUrl || !wDestPath || !WaitForExposedAvisDefs(3000)) return NULL;
+    if (g_wsInitCount <= 0 && !AvisWs2_Init()) return NULL;
+
+    HANDLE heap = GetProcessHeap();
+    Ws2WorkerCtx* ctx = (Ws2WorkerCtx*)HeapAlloc(heap, HEAP_ZERO_MEMORY, sizeof(Ws2WorkerCtx));
+    if (!ctx) return NULL;
+
+    size_t uLen = (size_t)lstrlenW(wUrl) + 1;
+    size_t dLen = (size_t)lstrlenW(wDestPath) + 1;
+    ctx->wUrl = (wchar_t*)HeapAlloc(heap, HEAP_ZERO_MEMORY, uLen * sizeof(wchar_t));
+    ctx->wDestPath = (wchar_t*)HeapAlloc(heap, HEAP_ZERO_MEMORY, dLen * sizeof(wchar_t));

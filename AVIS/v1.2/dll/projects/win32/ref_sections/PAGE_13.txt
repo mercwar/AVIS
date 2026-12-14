@@ -1,0 +1,140 @@
+﻿=== WIN32 | PAGE 13 ===
+                }
+            } else if (braceDepth <= 0) {
+                inStruct = 0;
+                char* closeB = strrchr(p, '}');
+                if (closeB && curFieldCount > 0) {
+                    char tail[256];
+                    strncpy(tail, closeB + 1, sizeof(tail) - 1);
+                    *(tail + sizeof(tail) - 1) = 0;
+                    char* semi = strchr(tail, ';');
+                    if (semi) *semi = 0;
+
+                    char* ctx = NULL;
+                    char* aliasTok = strtok_s(tail, ",", &ctx);
+                    while (aliasTok) {
+                        Trim(aliasTok);
+                        if (*aliasTok != '*' && IsIdent(aliasTok)) {
+                            RegisterStructWithFields(aliasTok, curFieldNames, curFieldTypes, curFieldCount);
+                        }
+                        aliasTok = strtok_s(NULL, ",", &ctx);
+                    }
+                }
+            }
+            continue;
+        }
+
+        if (strlen(stmtBuf) + strlen(p) + 2 < sizeof(stmtBuf)) {
+            strcat(stmtBuf, " ");
+            strcat(stmtBuf, p);
+        } else {
+            *stmtBuf = 0;
+        }
+
+        if (strchr(stmtBuf, ';')) {
+            char* semi = strchr(stmtBuf, ';');
+            *semi = 0;
+            Trim(stmtBuf);
+
+            if (strncmp(stmtBuf, "typedef ", 8) == 0 && !strchr(stmtBuf, '{') && !strchr(stmtBuf, '(')) {
+                char* tbody = stmtBuf + 8;
+                Trim(tbody);
+                size_t tl = strlen(tbody);
+                char* alias = tbody + tl;
+                while (alias > tbody && (isalnum((unsigned char)*(alias - 1)) || *(alias - 1) == '_')) alias--;
+                if (IsIdent(alias)) {
+                    char aliasName[96];
+                    strcpy(aliasName, alias);
+                    *alias = 0;
+                    Trim(tbody);
+                    AddTypeAlias(aliasName, tbody);
+                }
+            } else if (strchr(stmtBuf, '(') && strchr(stmtBuf, ')') && !strchr(stmtBuf, '{') && !strchr(stmtBuf, '=')) {
+                ParseFunctionDecl(stmtBuf);
+            }
+            *stmtBuf = 0;
+        }
+    }
+    fclose(fp);
+}
+=== FILE: win32\windows_hdr.def ===
+LIBRARY windows_hdr
+EXPORTS
+    AvisGetConst      @1
+    AvisGetType       @2
+    AvisGetStructSize @3
+    AvisGetFieldInfo  @4
+    AvisGetFunc       @5
+=== FILE: win32\windows_meta.c ===
+#define UNICODE
+#define _UNICODE
+#include <windows.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct { const char* name; INT_PTR value; } AvisConst;
+typedef struct { const char* alias; const char* target; } AvisType;
+typedef struct { const char* name; size_t size; } AvisStruct;
+typedef struct { const char* sname; const char* fname; const char* ftype; size_t offset; size_t size; } AvisField;
+typedef struct { const char* name; const char* retType; int paramCount; const char* paramTypes[16]; } AvisFunc;
+
+static const AvisConst g_consts[] = {
+    { "ABE_BOTTOM", (INT_PTR)3LL },
+    { "ABE_LEFT", (INT_PTR)0LL },
+    { "ABE_RIGHT", (INT_PTR)2LL },
+    { "ABE_TOP", (INT_PTR)1LL },
+    { "ABL_5_WO", (INT_PTR)64LL },
+    { "ABM_ACTIVATE", (INT_PTR)6LL },
+    { "ABM_GETAUTOHIDEBAR", (INT_PTR)7LL },
+    { "ABM_GETAUTOHIDEBAREX", (INT_PTR)11LL },
+    { "ABM_GETSTATE", (INT_PTR)4LL },
+    { "ABM_GETTASKBARPOS", (INT_PTR)5LL },
+    { "ABM_NEW", (INT_PTR)0LL },
+    { "ABM_QUERYPOS", (INT_PTR)2LL },
+    { "ABM_REMOVE", (INT_PTR)1LL },
+    { "ABM_SETAUTOHIDEBAR", (INT_PTR)8LL },
+    { "ABM_SETAUTOHIDEBAREX", (INT_PTR)12LL },
+    { "ABM_SETPOS", (INT_PTR)3LL },
+    { "ABM_SETSTATE", (INT_PTR)10LL },
+    { "ABM_WINDOWPOSCHANGED", (INT_PTR)9LL },
+    { "ABN_FULLSCREENAPP", (INT_PTR)2LL },
+    { "ABN_POSCHANGED", (INT_PTR)1LL },
+    { "ABN_STATECHANGE", (INT_PTR)0LL },
+    { "ABN_WINDOWARRANGE", (INT_PTR)3LL },
+    { "ABORTDOC", (INT_PTR)2LL },
+    { "ABOVE_NORMAL_PRIORITY_CLASS", (INT_PTR)32768LL },
+    { "ABSOLUTE", (INT_PTR)1LL },
+    { "ABS_ALWAYSONTOP", (INT_PTR)2LL },
+    { "ABS_AUTOHIDE", (INT_PTR)1LL },
+    { "ACCESS_ALLOWED_ACE_TYPE", (INT_PTR)0LL },
+    { "ACCESS_ALLOWED_CALLBACK_ACE_TYPE", (INT_PTR)9LL },
+    { "ACCESS_ALLOWED_CALLBACK_OBJECT_ACE_TYPE", (INT_PTR)11LL },
+    { "ACCESS_ALLOWED_COMPOUND_ACE_TYPE", (INT_PTR)4LL },
+    { "ACCESS_ALLOWED_OBJECT_ACE_TYPE", (INT_PTR)5LL },
+    { "ACCESS_DENIED_ACE_TYPE", (INT_PTR)1LL },
+    { "ACCESS_DENIED_CALLBACK_ACE_TYPE", (INT_PTR)10LL },
+    { "ACCESS_DENIED_CALLBACK_OBJECT_ACE_TYPE", (INT_PTR)12LL },
+    { "ACCESS_DENIED_OBJECT_ACE_TYPE", (INT_PTR)6LL },
+    { "ACCESS_FILTER_SECURITY_INFORMATION", (INT_PTR)256LL },
+    { "ACCESS_MAX_LEVEL", (INT_PTR)4LL },
+    { "ACCESS_MAX_MS_ACE_TYPE", (INT_PTR)8LL },
+    { "ACCESS_MAX_MS_OBJECT_ACE_TYPE", (INT_PTR)8LL },
+    { "ACCESS_MAX_MS_V2_ACE_TYPE", (INT_PTR)3LL },
+    { "ACCESS_MAX_MS_V3_ACE_TYPE", (INT_PTR)4LL },
+    { "ACCESS_MAX_MS_V4_ACE_TYPE", (INT_PTR)8LL },
+    { "ACCESS_MAX_MS_V5_ACE_TYPE", (INT_PTR)21LL },
+    { "ACCESS_MIN_MS_ACE_TYPE", (INT_PTR)0LL },
+    { "ACCESS_MIN_MS_OBJECT_ACE_TYPE", (INT_PTR)5LL },
+    { "ACCESS_OBJECT_GUID", (INT_PTR)0LL },
+    { "ACCESS_PROPERTY_GUID", (INT_PTR)2LL },
+    { "ACCESS_PROPERTY_SET_GUID", (INT_PTR)1LL },
+    { "ACCESS_REASON_DATA_MASK", (INT_PTR)65535LL },
+    { "ACCESS_REASON_EXDATA_MASK", (INT_PTR)2130706432LL },
+    { "ACCESS_REASON_STAGING_MASK", (INT_PTR)2147483648LL },
+    { "ACCESS_REASON_TYPE_MASK", (INT_PTR)16711680LL },
+    { "ACCESS_SYSTEM_SECURITY", (INT_PTR)16777216LL },
+    { "ACE_INHERITED_OBJECT_TYPE_PRESENT", (INT_PTR)2LL },
+    { "ACE_OBJECT_TYPE_PRESENT", (INT_PTR)1LL },
+    { "ACL_REVISION", (INT_PTR)2LL },
+    { "ACL_REVISION1", (INT_PTR)1LL },

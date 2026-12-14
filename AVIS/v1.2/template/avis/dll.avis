@@ -1,0 +1,41 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '\\..\\..\\dll\\php\\AvisDllLoader.php';
+
+try {
+    // 1. Load DLLs uniformly via avis_dll(dllName, folderPath)
+    $winHdr  = avis_dll('windows_hdr', '..\\..\\ext');
+    $phpHost = avis_dll('avis_php',    '..\\..\\dll\\projects\\php');
+    $box     = avis_dll('avis_box',    '..\\..\\dll\\projects\\box');
+
+    // 2. Verify avis_php readiness and CData round-trip (using instance ->new() for PHP 8.5)
+    $ready   = $phpHost->AvisPhp_IsReady();
+    $payload = "AVIS_PHP_FFI_OK";
+    $phpHost->AvisPhp_SetCData($payload, strlen($payload));
+
+    $buf       = $phpHost->new("char[64]");
+    $len       = $phpHost->AvisPhp_GetCData($buf, 64);
+    $roundTrip = ($len > 0) ? \FFI::string($buf, $len) : '';
+    $phpHost->AvisPhp_SetCData(null, 0);
+
+    if ($roundTrip !== $payload) {
+        throw new \RuntimeException("CData round-trip mismatch: expected '{$payload}', got '{$roundTrip}'");
+    }
+
+    // 3. Query constant from windows_hdr.dll
+    $mbInfo = $winHdr->new('intptr_t');
+    $winHdr->AvisGetConst('MB_ICONINFORMATION', \FFI::addr($mbInfo));
+
+    // 4. Report success via avis_box.dll
+    $summary = sprintf(
+        "ALL DLLs Loaded Uniformly!\nwindows_hdr.dll + avis_php.dll + avis_box.dll\nIsReady: %d | CData: %s | MB_INFO: %d",
+        $ready,
+        $roundTrip,
+        (int)$mbInfo->cdata
+    );
+    $box->AvisBox_ShowReportA("AVIS DLL Verification", __FILE__, __LINE__, $summary, "Loaded via avis_dll()");
+} catch (\Throwable $e) {
+    avis_stream_write("[ERR] " . $e->getMessage() . "\n");
+    throw $e;
+}

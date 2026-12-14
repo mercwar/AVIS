@@ -1,0 +1,140 @@
+﻿=== DLL | PAGE 02 ===
+        if (StrNicmpA(trimmed, "SECTIONS", 8) == 0 ||
+            StrNicmpA(trimmed, "IMPORTS", 7) == 0 ||
+            StrNicmpA(trimmed, "VERSION", 7) == 0) {
+            inExports = 0;
+            continue;
+        }
+
+        char* p = trimmed;
+        char symName[AVIS_DLL_DEFAULT_NAME_LEN] = { 0 };
+        int ni = 0;
+        while (*p && !IsSpaceA(*p) && *p != '=' && *p != AVIS_DEF_ORDINAL_PREFIX && ni < AVIS_DLL_DEFAULT_NAME_LEN - 1) {
+            symName[ni++] = *p++;
+        }
+        symName[ni] = '\0';
+        if (symName[0] == '\0') continue;
+
+        int isDataSymbol = 0;
+        for (char* scan = p; *scan; scan++) {
+            if (StrNicmpA(scan, "DATA", 4) == 0 && (scan[4] == '\0' || IsSpaceA(scan[4]))) {
+                isDataSymbol = 1;
+                break;
+            }
+        }
+        if (isDataSymbol) continue;
+
+        uint16_t ordinal = 0;
+        for (char* scan = p; *scan; scan++) {
+            if (*scan == AVIS_DEF_ORDINAL_PREFIX && IsDigitA(*(scan + 1))) {
+                uint32_t val = 0;
+                scan++;
+                while (IsDigitA(*scan)) {
+                    val = (val * 10) + (uint32_t)(*scan - '0');
+                    scan++;
+                }
+                ordinal = (uint16_t)val;
+                break;
+            }
+        }
+
+        void* fn = GetProcAddress(inst->hModule, symName);
+        if (!fn && ordinal > 0) {
+            fn = GetProcAddress(inst->hModule, (const char*)(uintptr_t)ordinal);
+        }
+
+        if (!fn) {
+            if (strictBind) {
+                AvisFio_FreeBuffer(rawText);
+                return 0;
+            }
+            continue;
+        }
+
+        if (inst->count < inst->capacity) {
+            AvisExportEntry* entry = &inst->entries[inst->count++];
+            CopyAnsiSafe(entry->name, symName, sizeof(entry->name));
+            entry->ordinal = ordinal;
+            entry->proc    = fn;
+        }
+    }
+
+    AvisFio_FreeBuffer(rawText);
+    return 1;
+}
+
+// --- DLL Entry & Core API ---
+
+AVIS_BOOL AVIS_CALL DllMain(AVIS_HANDLE hinstDLL, AVIS_DWORD fdwReason, void* lpvReserved) {
+    (void)hinstDLL; (void)fdwReason; (void)lpvReserved;
+    return 1;
+}
+
+AVIS_DLL_API void AVIS_CALL AvisDll_SetDefaults(int maxExports, AVIS_DWORD loadFlags, int strictBind) {
+    if (maxExports > 0) g_DefaultMaxExports = maxExports;
+    if (loadFlags != 0) g_DefaultLoadFlags  = loadFlags;
+    g_DefaultStrictBind = strictBind ? 1 : 0;
+}
+
+static AVIS_DLL_HANDLE LoadInternalW(const AVIS_WCHAR* wDllPath, const AVIS_WCHAR* wDefPath, int maxExports, AVIS_DWORD loadFlags, int strictBind) {
+    if (!wDllPath || !wDllPath[0]) return 0;
+
+    int cap = (maxExports > 0) ? maxExports : g_DefaultMaxExports;
+    AVIS_DWORD flags = (loadFlags != 0) ? loadFlags : g_DefaultLoadFlags;
+
+    AVIS_WCHAR fullWide[260] = { 0 };
+    if (GetFullPathNameW(wDllPath, 260, fullWide, NULL) == 0) {
+        CopyWideSafe(fullWide, wDllPath, 260);
+    }
+
+    AVIS_HANDLE hMod = LoadLibraryExW(fullWide, NULL, flags);
+    if (!hMod) hMod = LoadLibraryW(fullWide);
+    if (!hMod) hMod = LoadLibraryW(wDllPath);
+    if (!hMod) return 0;
+
+    AVIS_HANDLE heap = GetProcessHeap();
+    AvisDllInstance* inst = (AvisDllInstance*)HeapAlloc(heap, 0x08, sizeof(AvisDllInstance));
+    if (!inst) {
+        FreeLibrary(hMod);
+        return 0;
+    }
+
+    inst->hModule  = hMod;
+    inst->capacity = cap;
+    inst->count    = 0;
+    CopyWideSafe(inst->dllPathWide, fullWide, 260);
+    AvisRoot_WideToUtf8(fullWide, inst->dllPathUtf8, 260);
+
+    inst->entries = (AvisExportEntry*)HeapAlloc(heap, 0x08, (size_t)cap * sizeof(AvisExportEntry));
+    if (!inst->entries) {
+        FreeLibrary(hMod);
+        HeapFree(heap, 0, inst);
+        return 0;
+    }
+
+    if (wDefPath && wDefPath[0]) {
+        CopyWideSafe(inst->defPathWide, wDefPath, 260);
+        if (!ParseDefAndBind(inst, wDefPath, strictBind)) {
+            AvisDll_Unload((AVIS_DLL_HANDLE)(uintptr_t)inst);
+            return 0;
+        }
+    }
+
+    uint64_t handleVal = (uint64_t)(uintptr_t)inst;
+    _FG_SetEx(FG_NS_MODULE, (uint64_t)(uintptr_t)hMod, &handleVal, sizeof(uint64_t));
+    _FG_SetEx(FG_NS_ID64, handleVal, inst, sizeof(AvisDllInstance));
+
+    return handleVal;
+}
+
+AVIS_DLL_API AVIS_DLL_HANDLE AVIS_CALL AvisDll_LoadW(const AVIS_WCHAR* wDllPath, const AVIS_WCHAR* wDefPath, int strictBind) {
+    return LoadInternalW(wDllPath, wDefPath, g_DefaultMaxExports, g_DefaultLoadFlags, strictBind);
+}
+
+AVIS_DLL_API void AVIS_CALL AvisDll_Unload(AVIS_DLL_HANDLE handle) {
+    AvisDllInstance* inst = (AvisDllInstance*)(uintptr_t)handle;
+    if (!inst) return;
+
+    _FG_DelEx(FG_NS_ID64, handle);
+    if (inst->hModule) _FG_DelEx(FG_NS_MODULE, (uint64_t)(uintptr_t)inst->hModule);
+

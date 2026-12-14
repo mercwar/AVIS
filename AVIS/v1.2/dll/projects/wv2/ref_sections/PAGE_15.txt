@@ -1,0 +1,140 @@
+﻿=== WV2 | PAGE 15 ===
+        if (wPostData) {
+            MultiByteToWideChar(CP_UTF8, 0, postData, -1, wPostData, 8192);
+            wsprintfW(optBody, L", body: '%ls'", wPostData);
+            HeapFree(heap, 0, wPostData);
+        }
+    }
+
+    wsprintfW(jsScript, fetchTmpl, wUrl, safeMethod, optHeaders, optBody);
+    HeapFree(heap, 0, optBody);
+
+    ExecCompletedHandler* execHandler = (ExecCompletedHandler*)HeapAlloc(heap, HEAP_ZERO_MEMORY, sizeof(ExecCompletedHandler));
+    if (execHandler) {
+        execHandler->lpVtbl   = &g_ExecVtbl;
+        execHandler->refCount = 1;
+        ICoreWebView2_ExecuteScript(g_Eng.webView, jsScript, (ICoreWebView2ExecuteScriptCompletedHandler*)execHandler);
+    }
+    HeapFree(heap, 0, jsScript);
+
+    DWORD tickStart = GetTickCount();
+    while (!InterlockedOr(&g_Eng.isComplete, zeroVal)) {
+        Wv2_PumpMessagesBriefly();
+        Sleep(5);
+        if (GetTickCount() - tickStart > 15000) break;
+    }
+    if (execHandler) Wv2_GenericRelease(execHandler);
+
+    if (targetBuf != g_Eng.internalBuffer && g_Eng.internalBuffer && g_Eng.actualBytesWritten > 0) {
+        DWORD copyLen = (g_Eng.actualBytesWritten < AVIS_WV2_MAX_BUF - 1) ? g_Eng.actualBytesWritten : (AVIS_WV2_MAX_BUF - 1);
+        CopyMemory(g_Eng.internalBuffer, targetBuf, copyLen);
+        g_Eng.internalBuffer[copyLen] = '\0';
+    }
+
+    Wv2_SyncWebViewToTracker();
+    return (int)g_Eng.actualBytesWritten;
+}
+
+AVIS_WV2_API int AVIS_CALL RunHeadlessInit(void) {
+    return DarkCom_InitEngine();
+}
+
+AVIS_WV2_API int AVIS_CALL RunHeadlessRequest(const char* url, const char* method, const char* postData, char* outBuffer, AVIS_DWORD outBufferSize) {
+    return DarkCom_ExecuteFetch(url, method, postData, outBuffer, outBufferSize);
+}
+
+AVIS_WV2_API int AVIS_CALL RunHeadlessScript(const char* jsCode, char* outBuffer, AVIS_DWORD outBufferSize) {
+    return DarkCom_ExecuteFetch(jsCode, "SCRIPT", NULL, outBuffer, outBufferSize);
+}
+
+AVIS_WV2_API void AVIS_CALL RunHeadlessShutdown(void) {
+    DarkCom_ShutdownEngine();
+}
+
+AVIS_WV2_API int AVIS_CALL AvisWv2_FetchW(const AVIS_WCHAR* wUrl, const AVIS_WCHAR* wMethod, const AVIS_WCHAR* wPostData, AVIS_WCHAR* outWideBuf, int maxChars) {
+    if (!wUrl || !wUrl[0]) return -1;
+    char urlUtf8[2048]  = { 0 };
+    char methodUtf8[32] = { 0 };
+    char postUtf8[8192] = { 0 };
+
+    Wv2_WideToUtf8(wUrl, urlUtf8, 2048);
+    if (wMethod && wMethod[0]) Wv2_WideToUtf8(wMethod, methodUtf8, 32);
+    else lstrcpynA(methodUtf8, "GET", 32);
+
+    if (wPostData && wPostData[0]) Wv2_WideToUtf8(wPostData, postUtf8, 8192);
+
+    int n = DarkCom_ExecuteFetch(urlUtf8, methodUtf8, postUtf8[0] ? postUtf8 : NULL, g_Eng.internalBuffer, AVIS_WV2_MAX_BUF);
+    if (n > 0 && outWideBuf && maxChars > 0) {
+        AvisWv2_GetLastResponseW(outWideBuf, maxChars);
+    }
+    return n;
+}
+
+AVIS_WV2_API int AVIS_CALL AvisWv2_GetLastResponseW(AVIS_WCHAR* outBuf, int maxChars) {
+    if (!outBuf || maxChars <= 0) return (int)g_Eng.actualBytesWritten;
+    if (!g_Eng.internalBuffer || g_Eng.actualBytesWritten == 0) {
+        outBuf[0] = 0;
+        return 0;
+    }
+    int n = Wv2_Utf8ToWide(g_Eng.internalBuffer, outBuf, maxChars);
+    return (n > 0) ? (n - 1) : 0;
+}
+
+AVIS_WV2_API int AVIS_CALL AvisWv2_SaveCaptureW(const AVIS_WCHAR* wOutFilePath) {
+    if (!wOutFilePath || !g_Eng.internalBuffer || g_Eng.actualBytesWritten == 0) return 0;
+    if (pfnFioWriteAll) {
+        return pfnFioWriteAll(wOutFilePath, g_Eng.internalBuffer, g_Eng.actualBytesWritten);
+    }
+    HANDLE hFile = CreateFileW(wOutFilePath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hFile == INVALID_HANDLE_VALUE) return 0;
+    DWORD written = 0;
+    BOOL ok = WriteFile(hFile, g_Eng.internalBuffer, g_Eng.actualBytesWritten, &written, NULL);
+    CloseHandle(hFile);
+    return ok ? 1 : 0;
+}
+=== FILE: wv2\wv2_lifecycle.c ===
+#include "avis_wv2_internal.h"
+
+static WNDPROC g_OrigContainerProc = NULL;
+
+static LRESULT CALLBACK Wv2_ContainerSubclassProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    switch (uMsg) {
+        case WM_ERASEBKGND:
+            return 1;
+
+        case WM_SIZE: {
+            if (g_Eng.webViewCtrl) {
+                RECT rc = { 0, 0, LOWORD(lParam), HIWORD(lParam) };
+                ICoreWebView2Controller_put_Bounds(g_Eng.webViewCtrl, rc);
+            }
+            return 0;
+        }
+
+        case WM_DESTROY: {
+            WNDPROC orig = g_OrigContainerProc;
+            g_OrigContainerProc = NULL;
+            if (orig) {
+                SetWindowLongPtrW(hwnd, GWLP_WNDPROC, (LONG_PTR)orig);
+            }
+            AvisWv2_Shutdown();
+            if (orig) return CallWindowProcW(orig, hwnd, uMsg, wParam, lParam);
+            return 0;
+        }
+    }
+
+    if (g_OrigContainerProc) {
+        return CallWindowProcW(g_OrigContainerProc, hwnd, uMsg, wParam, lParam);
+    }
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam);
+}
+
+
+
+
+AVIS_WV2_API int AVIS_CALL AvisWv2_IsReady(void) {
+    return Wv2_WaitForExposedAvisDefs(300);
+}
+
+AVIS_WV2_API AVIS_HANDLE AVIS_CALL AvisWv2_GetHostHwnd(void) {
+    return (AVIS_HANDLE)g_Eng.hwndParent;
+}

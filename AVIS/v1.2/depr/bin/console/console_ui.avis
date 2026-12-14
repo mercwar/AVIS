@@ -1,0 +1,331 @@
+<?php
+// bin/console_ui.avis
+
+return new class {
+    private const ID_LIST       = 2001;
+    private const ID_BTN_RUN    = 2002;
+    private const ID_BTN_SAVE   = 2003;
+    private const ID_BTN_CLEAR  = 2004;
+    private const ID_BTN_RELOAD = 2005;
+
+    private FFI $k32;
+    private FFI $u32;
+    private FFI $gdi;
+
+    private object $ini;
+    private object $fio;
+    private string $settingsPath;
+
+    private mixed $hInst;
+    private mixed $hMain = null;
+    private mixed $hList = null;
+    private mixed $hOut  = null;
+    private mixed $hIn   = null;
+    private mixed $hBtnRun = null;
+    private mixed $hBtnSave = null;
+    private mixed $hBtnReload = null;
+    private mixed $hBtnClear = null;
+    private mixed $hBgBrush = null;
+
+    private array $scripts = [];
+    private mixed $onRunItem = null;
+    private string $logBuffer = '';
+    private int $lastW = 0;
+    private int $lastH = 0;
+
+    public function init(object $ini, object $fio, string $settingsPath): self {
+        $this->ini          = $ini;
+        $this->fio          = $fio;
+        $this->settingsPath = $settingsPath;
+
+        $this->k32 = FFI::cdef("
+            void* GetModuleHandleA(const char* lpModuleName);
+            void* GetProcAddress(void* hModule, const char* lpProcName);
+        ", "kernel32.dll");
+
+        $this->gdi = FFI::cdef("
+            void* CreateSolidBrush(uint32_t color);
+        ", "gdi32.dll");
+
+        $this->u32 = FFI::cdef("
+            typedef struct {
+                uint32_t cbSize; uint32_t style; void* lpfnWndProc;
+                int cbClsExtra; int cbWndExtra; void* hInstance;
+                void* hIcon; void* hCursor; void* hbrBackground;
+                const char* lpszMenuName; const char* lpszClassName; void* hIconSm;
+            } WNDCLASSEXA;
+            typedef struct { int32_t left; int32_t top; int32_t right; int32_t bottom; } RECT;
+            typedef struct { void* hwnd; uint32_t message; uint64_t wParam; int64_t lParam; uint32_t time; int32_t pt_x; int32_t pt_y; } MSG;
+
+            uint16_t RegisterClassExA(const WNDCLASSEXA* lpwcx);
+            void*    CreateWindowExA(uint32_t dwExStyle, const char* lpClassName, const char* lpWindowName, uint32_t dwStyle, int X, int Y, int nWidth, int nHeight, void* hWndParent, void* hMenu, void* hInstance, void* lpParam);
+            int      ShowWindow(void* hWnd, int nCmdShow);
+            int      UpdateWindow(void* hWnd);
+            int      IsWindow(void* hWnd);
+            void*    SetFocus(void* hWnd);
+            void*    GetFocus(void);
+            int      GetClientRect(void* hWnd, RECT* lpRect);
+            int      MoveWindow(void* hWnd, int X, int Y, int nWidth, int nHeight, int bRepaint);
+            int      SetWindowTextA(void* hWnd, const char* lpString);
+            int      GetWindowTextLengthA(void* hWnd);
+            int      GetWindowTextA(void* hWnd, char* lpString, int nMaxCount);
+            int64_t  SendMessageA(void* hWnd, uint32_t Msg, uint64_t wParam, const char* lParam);
+            void*    LoadCursorA(void* hInstance, uintptr_t lpCursorName);
+            int      GetMessageA(MSG* lpMsg, void* hWnd, uint32_t wMsgFilterMin, uint32_t wMsgFilterMax);
+            int      TranslateMessage(const MSG* lpMsg);
+            int64_t  DispatchMessageA(const MSG* lpMsg);
+        ", "user32.dll");
+
+        $this->hInst    = $this->k32->GetModuleHandleA(null);
+        $this->hBgBrush = $this->gdi->CreateSolidBrush(0x00202020);
+        $this->buildWindowFromSettings();
+        $this->reloadScripts();
+
+        return $this;
+    }
+
+    private function buildWindowFromSettings(): void {
+        $title = $this->ini->readStr($this->settingsPath, 'window', 'title', 'AVIS Script & Console Studio');
+        $w     = $this->ini->readInt($this->settingsPath, 'window', 'width', 1120);
+        $h     = $this->ini->readInt($this->settingsPath, 'window', 'height', 680);
+
+        $hUser32 = $this->k32->GetModuleHandleA("user32.dll");
+        $defProc = $this->k32->GetProcAddress($hUser32, "DefWindowProcA");
+
+        $clsBuf = $this->k32->new("char[22]");
+        FFI::memcpy($clsBuf, "AvisSettingsConsole\0", 20);
+
+        $wc = $this->u32->new('WNDCLASSEXA');
+        $wc->cbSize        = FFI::sizeof($wc);
+        $wc->style         = 0x0003;
+        $wc->lpfnWndProc   = $defProc;
+        $wc->hInstance     = $this->hInst;
+        $wc->hCursor       = $this->u32->LoadCursorA(null, 32512);
+        $wc->hbrBackground = $this->hBgBrush;
+        $wc->lpszClassName = $this->u32->cast('const char*', FFI::addr($clsBuf[0]));
+        $this->u32->RegisterClassExA(FFI::addr($wc));
+
+        $this->hMain = $this->u32->CreateWindowExA(
+            0, "AvisSettingsConsole", $title,
+            0x00CF0000, 100, 100, $w, $h, null, null, $this->hInst, null
+        );
+        if ($this->hMain === null) return;
+
+        $this->hBtnRun    = $this->u32->CreateWindowExA(0, "BUTTON", "Run Selected",      0x50000000, 8,   8, 120, 28, $this->hMain, $this->u32->cast('void*', self::ID_BTN_RUN),    $this->hInst, null);
+        $this->hBtnSave   = $this->u32->CreateWindowExA(0, "BUTTON", "Save Input as BAT", 0x50000000, 136, 8, 140, 28, $this->hMain, $this->u32->cast('void*', self::ID_BTN_SAVE),   $this->hInst, null);
+        $this->hBtnReload = $this->u32->CreateWindowExA(0, "BUTTON", "Reload Settings",   0x50000000, 284, 8, 125, 28, $this->hMain, $this->u32->cast('void*', self::ID_BTN_RELOAD), $this->hInst, null);
+        $this->hBtnClear  = $this->u32->CreateWindowExA(0, "BUTTON", "Clear Log",         0x50000000, 417, 8, 100, 28, $this->hMain, $this->u32->cast('void*', self::ID_BTN_CLEAR),  $this->hInst, null);
+
+        $this->hList = $this->u32->CreateWindowExA(
+            0, "LISTBOX", "",
+            0x50A00001, 8, 44, 280, 580, $this->hMain, $this->u32->cast('void*', self::ID_LIST), $this->hInst, null
+        );
+
+        $this->hOut = $this->u32->CreateWindowExA(
+            0, "EDIT", "",
+            0x50200844, 296, 44, 790, 540, $this->hMain, null, $this->hInst, null
+        );
+
+        $this->hIn = $this->u32->CreateWindowExA(
+            0, "EDIT", "",
+            0x50800080, 296, 592, 790, 32, $this->hMain, null, $this->hInst, null
+        );
+
+        $this->layoutIfNeeded();
+        $this->u32->ShowWindow($this->hMain, 5);
+        $this->u32->UpdateWindow($this->hMain);
+        $this->u32->SetFocus($this->hIn);
+    }
+
+    public function reloadScripts(): void {
+        if ($this->hList === null) return;
+        $this->u32->SendMessageA($this->hList, 0x0184, 0, null); // LB_RESETCONTENT
+        $this->scripts = [];
+
+        $keys = $this->ini->listKeys($this->settingsPath, 'scripts');
+        foreach ($keys as $label) {
+            $cmd = $this->ini->readStr($this->settingsPath, 'scripts', $label, '');
+            if ($cmd !== '') {
+                $this->scripts[$label] = $cmd;
+                $this->u32->SendMessageA($this->hList, 0x0180, 0, $label); // LB_ADDSTRING
+            }
+        }
+    }
+
+    public function saveBatchScript(string $name, string $batchBody): void {
+        $safeName = preg_replace('/[^A-Za-z0-9_\-]/', '_', trim($name));
+        if ($safeName === '') {
+            $safeName = 'script_' . date('His');
+        }
+
+        $relDir  = $this->ini->readStr($this->settingsPath, 'paths', 'scriptsDir', 'scripts');
+        $fullDir = __DIR__ . DIRECTORY_SEPARATOR . str_replace('/', '\\', $relDir);
+        if (!is_dir($fullDir)) {
+            @mkdir($fullDir, 0777, true);
+        }
+
+        $batRel  = "{$relDir}\\{$safeName}.bat";
+        $batFull = "{$fullDir}\\{$safeName}.bat";
+        $content = "@echo off\r\n" . str_replace(["\r\n", "\n"], "\r\n", $batchBody) . "\r\n";
+
+        if ($this->fio->writeAllUtf8($batFull, $content)) {
+            $this->ini->writeStr($this->settingsPath, 'scripts', $safeName, $batRel);
+            $this->reloadScripts();
+            $this->log("[SAVED] Created {$batFull} and registered '{$safeName}' in console_settings.ini\n");
+        } else {
+            $this->log("[ERR] Failed to write {$batFull}\n");
+        }
+    }
+
+    public function onExecute(callable $fn): void {
+        $this->onRunItem = $fn;
+    }
+
+    public function log(string $text): void {
+        if ($text === '' || $this->hOut === null) return;
+        $norm = str_replace("\n", "\r\n", str_replace("\r\n", "\n", $text));
+        $this->logBuffer .= $norm;
+        if (strlen($this->logBuffer) > 65000) {
+            $this->logBuffer = substr($this->logBuffer, -50000);
+        }
+        $this->u32->SetWindowTextA($this->hOut, $this->logBuffer);
+        $len = $this->u32->GetWindowTextLengthA($this->hOut);
+        $this->u32->SendMessageA($this->hOut, 0x00B1, $len, null); // EM_SETSEL
+        $this->u32->SendMessageA($this->hOut, 0x00B7, 0, null);    // EM_SCROLLCARET
+    }
+
+    public function clearLog(): void {
+        $this->logBuffer = '';
+        if ($this->hOut !== null) {
+            $this->u32->SetWindowTextA($this->hOut, "");
+        }
+    }
+
+    public function runLoop(): void {
+        if ($this->hMain === null) return;
+        $msg = $this->u32->new('MSG');
+
+        while ($this->u32->GetMessageA(FFI::addr($msg), null, 0, 0) > 0) {
+            if (!$this->u32->IsWindow($this->hMain)) break;
+            $this->layoutIfNeeded();
+
+            if ($msg->message === 0x0100 && (int)$msg->wParam === 0x0D) {
+                if ($this->u32->GetFocus() == $this->hIn) {
+                    $cmd = $this->getInputText();
+                    $this->u32->SetWindowTextA($this->hIn, "");
+                    $this->handleCommandLine($cmd);
+                    continue;
+                }
+            }
+
+            if ($msg->message === 0x0111) {
+                $ctrlId = (int)$msg->wParam & 0xFFFF;
+                $code   = ((int)$msg->wParam >> 16) & 0xFFFF;
+
+                if ($ctrlId === self::ID_LIST && ($code === 1 || $code === 2)) {
+                    $this->runSelectedScript();
+                } elseif ($ctrlId === self::ID_BTN_RUN && $code === 0) {
+$this->runSelectedScript();
+} elseif ($ctrlId === self::ID_BTN_SAVE && $code === 0) {
+$raw = $this->getInputText();
+$this->u32->SetWindowTextA($this->hIn, "");
+if ($raw !== '') {
+[$label, $body] = str_contains($raw, '|')
+? explode('|', $raw, 2)
+: ['batch_' . date('His'), $raw];
+$this->saveBatchScript(trim($label), trim($body));
+} else {
+$this->log("[TIP] Type 'name | command' in the bottom box, then click 'Save Input as BAT'.\n");
+}
+} elseif ($ctrlId === self::ID_BTN_RELOAD && $code === 0) {
+$this->reloadScripts();
+$this->log("[OK] Reloaded scripts from console_settings.ini\n");
+} elseif ($ctrlId === self::ID_BTN_CLEAR && $code === 0) {
+$this->clearLog();
+}
+}
+$this->u32->TranslateMessage(FFI::addr($msg));
+$this->u32->DispatchMessageA(FFI::addr($msg));
+}
+}
+private function runSelectedScript(): void {
+if ($this->hList === null) return;
+$idx = (int)$this->u32->SendMessageA($this->hList, 0x0188, 0, null); // LB_GETCURSEL
+if ($idx < 0) {
+$this->log("[INFO] Select a script on the left list first.\n");
+return;
+}
+$labels = array_keys($this->scripts);
+$label  = $labels[$idx] ?? null;
+if ($label !== null && $this->onRunItem !== null) {
+$target = $this->scripts[$label];
+$this->log("\n> [{$label}] -> {$target}\n");
+($this->onRunItem)($target);
+}
+}
+private function handleCommandLine(string $line): void {
+$trimmed = trim($line);
+if ($trimmed === '') return;
+$this->log("\navis> {$trimmed}\n");
+if (stripos($trimmed, 'save ') === 0) {
+$rest = substr($trimmed, 5);
+[$label, $target] = explode('|', $rest, 2) + ['', ''];
+$label  = trim($label);
+$target = trim($target);
+if ($label !== '' && $target !== '') {
+$this->ini->writeStr($this->settingsPath, 'scripts', $label, $target);
+$this->reloadScripts();
+$this->log("[SAVED] Added '{$label}' = '{$target}' to console_settings.ini\n");
+} else {
+$this->log("[ERR] Usage: save  | <command_or_bat>\n");
+}
+return;
+}
+if (stripos($trimmed, 'newbat ') === 0) {
+$rest = substr($trimmed, 7);
+[$name, $body] = explode('|', $rest, 2) + ['', ''];
+if (trim($name) !== '' && trim($body) !== '') {
+$this->saveBatchScript(trim($name), trim($body));
+} else {
+$this->log("[ERR] Usage: newbat  | <batch_commands>\n");
+}
+return;
+}
+if (stripos($trimmed, 'del ') === 0) {
+$label = trim(substr($trimmed, 4));
+if ($label !== '' && $this->ini->deleteKey($this->settingsPath, 'scripts', $label)) {
+$this->reloadScripts();
+$this->log("[OK] Removed '{$label}' from console_settings.ini\n");
+} else {
+$this->log("[ERR] Key not found: {$label}\n");
+}
+return;
+}
+if ($this->onRunItem !== null) {
+($this->onRunItem)($trimmed);
+}
+}
+private function layoutIfNeeded(): void {
+if ($this->hMain === null) return;
+$rc = $this->u32->new('RECT');
+if (!$this->u32->GetClientRect($this->hMain, FFI::addr($rc))) return;
+$w = max(400, (int)$rc->right);
+$h = max(240, (int)$rc->bottom);
+if ($w === $this->lastW && $h === $this->lastH) return;
+$this->lastW = $w;
+$this->lastH = $h;
+$leftW = 280;
+$topH  = 44;
+$inH   = 32;
+$this->u32->MoveWindow($this->hList, 8, $topH, $leftW, $h - $topH - 8, 1);
+$this->u32->MoveWindow($this->hOut,  $leftW + 16, $topH, $w - $leftW - 24, $h - $topH - $inH - 16, 1);
+$this->u32->MoveWindow($this->hIn,   $leftW + 16, $h - $inH - 8, $w - $leftW - 24, $inH, 1);
+}
+private function getInputText(): string {
+$len = $this->u32->GetWindowTextLengthA($this->hIn);
+if ($len <= 0) return '';
+$buf = $this->k32->new('char[' . ($len + 2) . ']');
+$this->u32->GetWindowTextA($this->hIn, $buf, $len + 1);
+return FFI::string($buf, $len);
+}
+};

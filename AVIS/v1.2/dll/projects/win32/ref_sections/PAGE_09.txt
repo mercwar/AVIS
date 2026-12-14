@@ -1,0 +1,140 @@
+﻿=== WIN32 | PAGE 09 ===
+        "    return s ? s->size : 0;\n"
+        "}\n\n"
+        "int AvisGetFieldInfo(const char* sname, const char* fname, const char** outType, size_t* outOffset, size_t* outSize) {\n"
+        "    for (int i = 0; i < g_fieldCount; i++) {\n"
+        "        const AvisField* f = g_fields + i;\n"
+        "        if (strcmp(f->sname, sname) == 0 && strcmp(f->fname, fname) == 0) {\n"
+        "            if (outType) *outType = f->ftype;\n"
+        "            if (outOffset) *outOffset = f->offset;\n"
+        "            if (outSize) *outSize = f->size;\n"
+        "            return 1;\n"
+        "        }\n"
+        "    }\n"
+        "    return 0;\n"
+        "}\n\n"
+        "int AvisGetFunc(const char* name, const char** outRetType, int* outParamCount, const char* const** outParamTypes) {\n"
+        "    if (!name || g_funcCount == 0) return 0;\n"
+        "    AvisFunc* f = (AvisFunc*)bsearch(name, g_funcs, g_funcCount, sizeof(AvisFunc), CmpF);\n"
+        "    if (!f) return 0;\n"
+        "    if (outRetType) *outRetType = f->retType;\n"
+        "    if (outParamCount) *outParamCount = f->paramCount;\n"
+        "    if (outParamTypes) *outParamTypes = f->paramTypes;\n"
+        "    return 1;\n"
+        "}\n"
+    );
+    fclose(out);
+
+    printf("[AVIS Header Compiler] Building %s with %s (%d constants, %d types, %d structs, %d functions)...\n",
+        outDll, defFile, uConsts, uTypes, uStructs, uFuncs);
+
+    char cmd[MAX_PATH * 4];
+    snprintf(cmd, sizeof(cmd),
+        "cl.exe /nologo /LD /O2 /bigobj \"%s\" /Fe:\"%s\" /Fo:\"%s\\%s_meta.obj\" /link /DEF:\"%s\" >\"%s\" 2>&1",
+        genC, outDll, outDir, baseName, defFile, logPath);
+    if (runCmd(cmd) != 0) {
+        printf("[ERROR] Failed to compile %s. Compiler log:\n", outDll);
+        FILE* lf = fopen(logPath, "r");
+        if (lf) {
+            char errLine[512];
+            int shown = 0;
+            while (fgets(errLine, sizeof(errLine), lf) && shown < 25) {
+                printf("  %s", errLine);
+                shown++;
+            }
+            fclose(lf);
+        }
+        return 0;
+    }
+    return 1;
+}
+=== FILE: win32\hc_expr.c ===
+#include "avis_hc.h"
+
+void Trim(char* s) {
+    for (char* q = s; *q; q++) {
+        if (*q == '\r' || *q == '\n' || *q == '\t') *q = ' ';
+    }
+    char* p = s;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (p != s) memmove(s, p, strlen(p) + 1);
+    size_t l = strlen(s);
+    while (l > 0 && isspace((unsigned char)*(s + l - 1))) *(s + --l) = 0;
+}
+
+int IsIdent(const char* s) {
+    if (!s || !*s) return 0;
+    if (!isalpha((unsigned char)*s) && *s != '_') return 0;
+    for (const char* p = s + 1; *p; p++) {
+        if (!isalnum((unsigned char)*p) && *p != '_') return 0;
+    }
+    return 1;
+}
+
+void StripSalAnnotations(char* s) {
+    const char* drop[19] = {
+        "WINAPI", "APIENTRY", "CALLBACK", "__stdcall", "__cdecl", "__fastcall",
+        "WINUSERAPI", "WINGDIAPI", "WINBASEAPI", "NTSYSAPI", "DECLSPEC_IMPORT",
+        "EXTERN_C", "extern", "CONST", "const", "volatile", "struct", "enum", NULL
+    };
+    char out[1024] = {0};
+    char* ctx = NULL;
+    char* tok = strtok_s(s, " \t\r\n", &ctx);
+    while (tok) {
+        int skip = 0;
+        if (*tok == '_' && (strncmp(tok, "_In", 3) == 0 || strncmp(tok, "_Out", 4) == 0 ||
+            strncmp(tok, "_Inout", 6) == 0 || strncmp(tok, "_Ret", 4) == 0 ||
+            strncmp(tok, "_Deref", 6) == 0 || strncmp(tok, "_Field", 6) == 0 ||
+            strncmp(tok, "__in", 4) == 0 || strncmp(tok, "__out", 5) == 0 ||
+            strncmp(tok, "__inout", 7) == 0 || strncmp(tok, "__deref", 7) == 0)) {
+            skip = 1;
+        }
+        for (int i = 0; *(drop + i) && !skip; i++) {
+            if (strcmp(tok, *(drop + i)) == 0) skip = 1;
+        }
+        if (!skip) {
+            if (*out != 0) strncat(out, " ", sizeof(out) - strlen(out) - 1);
+            strncat(out, tok, sizeof(out) - strlen(out) - 1);
+        }
+        tok = strtok_s(NULL, " \t\r\n", &ctx);
+    }
+    strcpy(s, out);
+}
+
+int EvalIntExpr(const char* raw, long long* out) {
+    char s[1024];
+    strncpy(s, raw, sizeof(s) - 1);
+    *(s + sizeof(s) - 1) = 0;
+
+    char* cmt = strstr(s, "//"); if (cmt) *cmt = 0;
+    cmt = strstr(s, "/*"); if (cmt) *cmt = 0;
+    Trim(s);
+
+    size_t l = strlen(s);
+    while (l >= 2 && *s == '(' && *(s + l - 1) == ')') {
+        int depth = 0, valid = 1;
+        for (size_t i = 0; i < l - 1; i++) {
+            if (*(s + i) == '(') depth++;
+            else if (*(s + i) == ')') { depth--; if (depth == 0) { valid = 0; break; } }
+        }
+        if (!valid) break;
+        *(s + l - 1) = 0;
+        memmove(s, s + 1, l - 1);
+        Trim(s);
+        l = strlen(s);
+    }
+    if (*s == 0) return 0;
+
+    if (*s == '(') {
+        char* closeCast = strchr(s, ')');
+        if (closeCast && closeCast > s + 1) {
+            char castInner[64] = {0};
+            size_t clen = (size_t)(closeCast - (s + 1));
+            if (clen < sizeof(castInner)) {
+                memcpy(castInner, s + 1, clen);
+                Trim(castInner);
+                if (IsIdent(castInner)) {
+                    long long sub = 0;
+                    if (EvalIntExpr(closeCast + 1, &sub)) {
+                        *out = sub;
+                        return 1;

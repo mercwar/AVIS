@@ -1,0 +1,140 @@
+﻿=== FIO | PAGE 02 ===
+        actual = AvisFio_ReadBytes(hFile, buf, len);
+    }
+    buf[actual] = '\0';
+    AvisFio_Close(hFile);
+
+    if (outBytes) *outBytes = actual;
+    return buf;
+}
+
+AVIS_FIO_API void AVIS_CALL AvisFio_FreeBuffer(void* ptr) {
+    if (ptr) HeapFree(GetProcessHeap(), 0, ptr);
+}
+
+AVIS_FIO_API int AVIS_CALL AvisFio_ReadAllWideW(const AVIS_WCHAR* wFilePath, AVIS_WCHAR* outWideBuf, int maxChars) {
+    if (!outWideBuf || maxChars <= 0) return 0;
+    outWideBuf[0] = 0;
+
+    uint32_t byteLen = 0;
+    char* utf8 = AvisFio_ReadAllUtf8W(wFilePath, &byteLen);
+    if (!utf8) return 0;
+
+    int chars = AvisRoot_Utf8ToWide(utf8, outWideBuf, maxChars);
+    AvisFio_FreeBuffer(utf8);
+    return (chars > 0) ? (chars - 1) : 0;
+}
+
+AVIS_FIO_API int AVIS_CALL AvisFio_WriteAllUtf8W(const AVIS_WCHAR* wFilePath, const char* utf8Data, uint32_t byteLen) {
+    if (!wFilePath) return 0;
+    AVIS_FILE_HANDLE hFile = AvisFio_OpenWriteW(wFilePath, 0);
+    if (!hFile) return 0;
+
+    uint32_t len = byteLen;
+    if (len == 0 && utf8Data) {
+        while (utf8Data[len]) len++;
+    }
+
+    int ok = 1;
+    if (len > 0 && utf8Data) {
+        uint32_t written = AvisFio_WriteBytes(hFile, utf8Data, len);
+        ok = (written == len) ? 1 : 0;
+    }
+    AvisFio_Close(hFile);
+    return ok;
+}
+
+AVIS_FIO_API int AVIS_CALL AvisFio_WriteAllWideW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wText) {
+    if (!wFilePath) return 0;
+    if (!wText || !wText[0]) return AvisFio_WriteAllUtf8W(wFilePath, "", 0);
+
+    size_t wLen = 0;
+    while (wText[wLen]) wLen++;
+    int maxUtf8 = (int)((wLen + 1) * 4);
+
+    AVIS_HANDLE heap = GetProcessHeap();
+    char* utf8Buf = (char*)HeapAlloc(heap, 0x08, (size_t)maxUtf8);
+    if (!utf8Buf) return 0;
+
+    int bytes = AvisRoot_WideToUtf8(wText, utf8Buf, maxUtf8);
+    int ok = 0;
+    if (bytes > 0) {
+        ok = AvisFio_WriteAllUtf8W(wFilePath, utf8Buf, (uint32_t)(bytes - 1));
+    }
+    HeapFree(heap, 0, utf8Buf);
+    return ok;
+}
+
+// --- Path & Tracker Query Helpers ---
+
+AVIS_FIO_API int AVIS_CALL AvisFio_FileExistsW(const AVIS_WCHAR* wFilePath) {
+    if (!wFilePath || !wFilePath[0]) return 0;
+    AVIS_DWORD attr = GetFileAttributesW(wFilePath);
+    return (attr != 0xFFFFFFFFU && (attr & 0x10U) == 0) ? 1 : 0;
+}
+
+AVIS_FIO_API int AVIS_CALL AvisFio_DeleteFileW(const AVIS_WCHAR* wFilePath) {
+    if (!wFilePath || !wFilePath[0]) return 0;
+    return DeleteFileW(wFilePath) ? 1 : 0;
+}
+
+AVIS_FIO_API int AVIS_CALL AvisFio_GetTrackedRecord(AVIS_FILE_HANDLE hFile, AVIS_FIO_RECORD* outRec) {
+    if (!hFile || !outRec) return 0;
+    AVIS_FIO_RECORD* rec = (AVIS_FIO_RECORD*)_FG_GetEx(FG_NS_KERNEL, hFile);
+    if (!rec) return 0;
+    *outRec = *rec;
+    return 1;
+}
+=== FILE: fio\avis_fio.def ===
+LIBRARY avis_fio
+EXPORTS
+    AvisFio_OpenReadW
+    AvisFio_OpenWriteW
+    AvisFio_GetSize
+    AvisFio_ReadBytes
+    AvisFio_WriteBytes
+    AvisFio_Close
+    AvisFio_ReadAllUtf8W
+    AvisFio_FreeBuffer
+    AvisFio_ReadAllWideW
+    AvisFio_WriteAllUtf8W
+    AvisFio_WriteAllWideW
+    AvisFio_FileExistsW
+    AvisFio_DeleteFileW
+    AvisFio_GetTrackedRecord
+=== FILE: fio\avis_fio.h ===
+#ifndef AVIS_FIO_H
+#define AVIS_FIO_H
+
+#include "avis_root.h"
+#include "avis_tracker.h"
+
+#if defined(AVIS_FIO_EXPORTS)
+  #define AVIS_FIO_API __declspec(dllexport)
+#else
+  #define AVIS_FIO_API __declspec(dllimport)
+#endif
+
+typedef uint64_t AVIS_FILE_HANDLE;
+
+typedef struct _AVIS_FIO_RECORD {
+    uint64_t   hWin32File;
+    uint64_t   fileSize;
+    uint32_t   accessMode;     // 1 = Read, 2 = Write, 3 = ReadWrite
+    uint32_t   isOpen;
+    AVIS_WCHAR filePath[260];
+} AVIS_FIO_RECORD;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// Tracked Handle-Based File Operations (Registers HANDLE in avis_tracker FG_NS_KERNEL)
+AVIS_FIO_API AVIS_FILE_HANDLE AVIS_CALL AvisFio_OpenReadW(const AVIS_WCHAR* wFilePath);
+AVIS_FIO_API AVIS_FILE_HANDLE AVIS_CALL AvisFio_OpenWriteW(const AVIS_WCHAR* wFilePath, int appendMode);
+AVIS_FIO_API uint64_t         AVIS_CALL AvisFio_GetSize(AVIS_FILE_HANDLE hFile);
+AVIS_FIO_API uint32_t         AVIS_CALL AvisFio_ReadBytes(AVIS_FILE_HANDLE hFile, void* outBuf, uint32_t bytesToRead);
+AVIS_FIO_API uint32_t         AVIS_CALL AvisFio_WriteBytes(AVIS_FILE_HANDLE hFile, const void* inBuf, uint32_t bytesToWrite);
+AVIS_FIO_API int              AVIS_CALL AvisFio_Close(AVIS_FILE_HANDLE hFile);
+
+// High-Level Whole-File Helpers

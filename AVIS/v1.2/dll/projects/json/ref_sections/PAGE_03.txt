@@ -1,0 +1,140 @@
+﻿=== JSON | PAGE 03 ===
+    int n = AvisJson_GetStringW(hJson, wKey, tmp, 4096);
+    if (n > 0 && pfnRootWin32) {
+        AVIS_FN4 fnSendMsg = (AVIS_FN4)pfnRootWin32("SendMessageW");
+        if (fnSendMsg) {
+            fnSendMsg((AVIS_INT_PTR)targetHwnd, 12, 0, (AVIS_INT_PTR)tmp); // 12 = WM_SETTEXT
+        }
+    }
+    return n;
+}
+=== FILE: json\avis_json.def ===
+LIBRARY avis_json
+EXPORTS
+    AvisJson_IsReady
+    AvisJson_ParseFileW
+    AvisJson_ParseStringW
+    AvisJson_SaveFileW
+    AvisJson_Free
+    AvisJson_GetStringW
+    AvisJson_SetStringW
+    AvisJson_GetIntW
+    AvisJson_SetIntW
+    AvisJson_ArrayCount
+    AvisJson_GetArrayItem
+    AvisJson_GetObjectItemW
+    AvisJson_PushKeyToHwndW
+=== FILE: json\avis_json.h ===
+#ifndef AVIS_JSON_H
+#define AVIS_JSON_H
+
+#include "avis_root.h"
+#include "avis_tracker.h"
+#include "avis_fio.h"
+
+#if defined(AVIS_JSON_EXPORTS)
+  #define AVIS_JSON_API __declspec(dllexport)
+#elif defined(_USRDLL) || defined(_WINDLL) || defined(AVIS_JSON_IMPORT)
+  #define AVIS_JSON_API __declspec(dllimport)
+#else
+  #define AVIS_JSON_API
+#endif
+
+typedef uint64_t AVIS_JSON_HANDLE;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// Dependency Verification
+AVIS_JSON_API int              AVIS_CALL AvisJson_IsReady(void);
+
+// Parse, Save & Free JSON Documents (Uses avis_fio.dll + tracks in avis_tracker.dll)
+AVIS_JSON_API AVIS_JSON_HANDLE AVIS_CALL AvisJson_ParseFileW(const AVIS_WCHAR* wFilePath);
+AVIS_JSON_API AVIS_JSON_HANDLE AVIS_CALL AvisJson_ParseStringW(const AVIS_WCHAR* wJsonText);
+AVIS_JSON_API int              AVIS_CALL AvisJson_SaveFileW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wFilePath, int formatted);
+AVIS_JSON_API void             AVIS_CALL AvisJson_Free(AVIS_JSON_HANDLE hJson);
+
+// Query & Mutate Object Keys / Array Elements Directly from .avis Scripts
+AVIS_JSON_API int              AVIS_CALL AvisJson_GetStringW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wKey, AVIS_WCHAR* outBuf, int maxChars);
+AVIS_JSON_API int              AVIS_CALL AvisJson_SetStringW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wKey, const AVIS_WCHAR* wValue);
+AVIS_JSON_API AVIS_INT_PTR     AVIS_CALL AvisJson_GetIntW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wKey, AVIS_INT_PTR defaultVal);
+AVIS_JSON_API int              AVIS_CALL AvisJson_SetIntW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wKey, AVIS_INT_PTR val);
+AVIS_JSON_API int              AVIS_CALL AvisJson_ArrayCount(AVIS_JSON_HANDLE hArray);
+AVIS_JSON_API AVIS_JSON_HANDLE AVIS_CALL AvisJson_GetArrayItem(AVIS_JSON_HANDLE hArray, int index);
+AVIS_JSON_API AVIS_JSON_HANDLE AVIS_CALL AvisJson_GetObjectItemW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey);
+
+// Direct UI Helper: Push a JSON string value straight into an AVIS EDIT/STATIC HWND
+AVIS_JSON_API int              AVIS_CALL AvisJson_PushKeyToHwndW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wKey, AVIS_HANDLE targetHwnd);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // AVIS_JSON_H
+=== FILE: json\build_avis_json.bat ===
+@echo off
+setlocal EnableDelayedExpansion
+set "ROOT=%~dp0"
+if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
+
+where cl.exe >nul 2>&1
+if errorlevel 1 (
+    set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+    if exist "!VSWHERE!" (
+        for /f "usebackq tokens=*" %%I in (`"!VSWHERE!" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do (
+            set "VS_PATH=%%I"
+        )
+    )
+    if defined VS_PATH (
+        if exist "!VS_PATH!\VC\Auxiliary\Build\vcvars64.bat" (
+            call "!VS_PATH!\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1
+        )
+    )
+)
+
+where cl.exe >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] MSVC toolchain not found.
+    pause
+    exit /b 1
+)
+
+set "REDIST=%ROOT%\redist"
+set "AVIS_EXT=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext"
+set "AVIS_ROOT_INC=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\dll\projects\root"
+set "AVIS_TRACK_INC=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\dll\projects\tracker"
+set "AVIS_FIO_INC=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\dll\projects\avis_fio"
+
+if not exist "%AVIS_ROOT_INC%\avis_root.h" set "AVIS_ROOT_INC=%ROOT%\..\root"
+if not exist "%AVIS_TRACK_INC%\avis_tracker.h" set "AVIS_TRACK_INC=%ROOT%\..\avis_tracker"
+if not exist "%AVIS_FIO_INC%\avis_fio.h" set "AVIS_FIO_INC=%ROOT%\..\fio"
+
+mkdir "%REDIST%" "%AVIS_EXT%" 2>nul
+
+echo [1/3] Compiling avis_json.rc...
+rc.exe /nologo /fo "%ROOT%\avis_json.res" "%ROOT%\avis_json.rc"
+if errorlevel 1 (
+    echo [ERROR] Failed to compile avis_json.rc
+    pause
+    exit /b 1
+)
+
+echo [2/3] Compiling avis_json.dll to %REDIST%\...
+cl.exe /nologo /O2 /W3 /LD /I"%ROOT%" /I"%AVIS_ROOT_INC%" /I"%AVIS_TRACK_INC%" /I"%AVIS_FIO_INC%" "%ROOT%\avis_json.c" "%ROOT%\cJSON.c" "%ROOT%\avis_json.res" "%ROOT%\avis_json.def" /Fe:"%REDIST%\avis_json.dll" /Fo:"%ROOT%\\" kernel32.lib
+if errorlevel 1 (
+    echo [ERROR] Failed to compile avis_json.dll
+    pause
+    exit /b 1
+)
+
+del /q "%ROOT%\*.obj" "%ROOT%\*.res" "%REDIST%\avis_json.exp" "%REDIST%\avis_json.lib" >nul 2>&1
+
+echo [3/3] Deploying avis_json.dll to %AVIS_EXT%\...
+copy /y "%REDIST%\avis_json.dll" "%AVIS_EXT%\" >nul
+
+echo.
+echo [DONE] Ready: %AVIS_EXT%\avis_json.dll
+pause
+endlocal
+=== FILE: json\cJSON.c ===

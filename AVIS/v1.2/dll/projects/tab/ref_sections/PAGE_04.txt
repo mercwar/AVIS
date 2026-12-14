@@ -1,0 +1,92 @@
+﻿=== TAB | PAGE 04 ===
+    (void)lpvReserved;
+    if (fdwReason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(hinstDLL);
+    }
+    return TRUE;
+}
+=== FILE: tab\avis_tab.def ===
+LIBRARY avis_tab
+EXPORTS
+    AvisTab_CreateW
+    AvisTab_AddTabW
+    AvisTab_FindByPathW
+    AvisTab_GetCount
+    AvisTab_GetCurSel
+    AvisTab_SetCurSel
+    AvisTab_GetTabPathW
+    AvisTab_GetTabEditor
+    AvisTab_SetTabTitleW
+    AvisTab_RemoveTab
+    AvisTab_ClearAll
+    AvisTab_CloseOthers
+=== FILE: tab\avis_tab.h ===
+#ifndef AVIS_TAB_H
+#define AVIS_TAB_H
+
+#include "..\root\avis_root.h"
+
+#if defined(AVIS_TAB_EXPORTS)
+  #define AVIS_TAB_API __declspec(dllexport)
+#else
+  #define AVIS_TAB_API __declspec(dllimport)
+#endif
+
+/* Tab context menu command IDs sent via WM_COMMAND to parent window */
+#define AVIS_TAB_CMD_CLOSE        3201
+#define AVIS_TAB_CMD_CLOSE_ALL    3202
+#define AVIS_TAB_CMD_CLOSE_OTHERS 3203
+#define AVIS_TAB_CMD_COPY_PATH    3204
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+AVIS_TAB_API AVIS_HANDLE AVIS_CALL AvisTab_CreateW(AVIS_HANDLE hParent, int ctrlId, int x, int y, int w, int h, int darkTheme);
+AVIS_TAB_API int         AVIS_CALL AvisTab_AddTabW(AVIS_HANDLE hTab, const AVIS_WCHAR* wTitle, const AVIS_WCHAR* wFilePath, AVIS_HANDLE hEditor);
+AVIS_TAB_API int         AVIS_CALL AvisTab_FindByPathW(AVIS_HANDLE hTab, const AVIS_WCHAR* wFilePath);
+AVIS_TAB_API int         AVIS_CALL AvisTab_GetCount(AVIS_HANDLE hTab);
+AVIS_TAB_API int         AVIS_CALL AvisTab_GetCurSel(AVIS_HANDLE hTab);
+AVIS_TAB_API void        AVIS_CALL AvisTab_SetCurSel(AVIS_HANDLE hTab, int index);
+AVIS_TAB_API int         AVIS_CALL AvisTab_GetTabPathW(AVIS_HANDLE hTab, int index, AVIS_WCHAR* outPathBuf, int maxChars);
+AVIS_TAB_API AVIS_HANDLE AVIS_CALL AvisTab_GetTabEditor(AVIS_HANDLE hTab, int index);
+AVIS_TAB_API void        AVIS_CALL AvisTab_SetTabTitleW(AVIS_HANDLE hTab, int index, const AVIS_WCHAR* wTitle);
+AVIS_TAB_API int         AVIS_CALL AvisTab_RemoveTab(AVIS_HANDLE hTab, int index);
+AVIS_TAB_API void        AVIS_CALL AvisTab_ClearAll(AVIS_HANDLE hTab);
+AVIS_TAB_API void        AVIS_CALL AvisTab_CloseOthers(AVIS_HANDLE hTab, int keepIndex);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* AVIS_TAB_H */
+=== FILE: tab\build_avis_tab.bat ===
+@echo off
+setlocal
+cd /d "%~dp0"
+
+if not exist "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext" mkdir "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext"
+
+call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul 2>&1
+if errorlevel 1 (
+    call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul 2>&1
+)
+
+rc /nologo /fo avis_tab.res avis_tab.rc
+if errorlevel 1 (
+    echo [ERROR] Failed to compile avis_tab.rc
+    pause
+    exit /b 1
+)
+
+cl /nologo /O2 /W3 /MD /LD /DAVIS_TAB_EXPORTS avis_tab.c avis_tab.res /Fe:"C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext\avis_tab.dll" /link /DEF:avis_tab.def kernel32.lib user32.lib gdi32.lib
+if errorlevel 1 (
+    echo [ERROR] Failed to compile avis_tab.dll
+    pause
+    exit /b 1
+)
+
+del /q *.obj *.res *.exp *.lib 2>nul
+del /q "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext\avis_tab.lib" "C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext\avis_tab.exp" 2>nul
+echo [OK] Built C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext\avis_tab.dll
+pause

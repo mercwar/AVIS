@@ -1,0 +1,140 @@
+﻿=== WS2 | PAGE 01 ===
+=== FILE: ws2\avis_ws2.c ===
+#define AVIS_WS2_EXPORTS
+#include "avis_ws2.h"
+
+#define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <winhttp.h>
+#include <stdio.h>
+
+// Function Pointers Bound Once Host AVIS Exposes Each DLL
+typedef int              (AVIS_CALL *PFN_RootUtf8ToWide)(const char* utf8, AVIS_WCHAR* outWide, int maxChars);
+typedef int              (AVIS_CALL *PFN_RootWideToUtf8)(const AVIS_WCHAR* wide, char* outUtf8, int maxBytes);
+typedef int              (AVIS_CALL *PFN_RootGetWorkDirW)(AVIS_WCHAR* outBuf, int maxChars);
+typedef void             (AVIS_CALL *PFN_TrackSetEx)(FG_NAMESPACE ns, uint64_t id, void* src, size_t size);
+typedef int              (AVIS_CALL *PFN_TrackDelEx)(FG_NAMESPACE ns, uint64_t id);
+typedef AVIS_FILE_HANDLE (AVIS_CALL *PFN_FioOpenWriteW)(const AVIS_WCHAR* wFilePath, int appendMode);
+typedef uint32_t         (AVIS_CALL *PFN_FioWriteBytes)(AVIS_FILE_HANDLE hFile, const void* inBuf, uint32_t bytesToWrite);
+typedef int              (AVIS_CALL *PFN_FioClose)(AVIS_FILE_HANDLE hFile);
+typedef int              (AVIS_CALL *PFN_FioReadAllWideW)(const AVIS_WCHAR* wFilePath, AVIS_WCHAR* outWideBuf, int maxChars);
+typedef int              (AVIS_CALL *PFN_FioDeleteFileW)(const AVIS_WCHAR* wFilePath);
+typedef AVIS_JSON_HANDLE (AVIS_CALL *PFN_JsonParseFileW)(const AVIS_WCHAR* wFilePath);
+
+static PFN_RootUtf8ToWide   pfnUtf8ToWide  = NULL;
+static PFN_RootWideToUtf8   pfnWideToUtf8  = NULL;
+static PFN_RootGetWorkDirW  pfnGetWorkDir  = NULL;
+static PFN_TrackSetEx       pfnTrackSetEx  = NULL;
+static PFN_TrackDelEx       pfnTrackDelEx  = NULL;
+static PFN_FioOpenWriteW    pfnFioOpenW    = NULL;
+static PFN_FioWriteBytes    pfnFioWrite    = NULL;
+static PFN_FioClose         pfnFioClose    = NULL;
+static PFN_FioReadAllWideW  pfnFioReadWide = NULL;
+static PFN_FioDeleteFileW   pfnFioDelFile  = NULL;
+static PFN_JsonParseFileW   pfnJsonParseF  = NULL;
+
+static volatile LONG        g_wsInitCount  = 0;
+
+typedef struct {
+    wchar_t*      wUrl;
+    wchar_t*      wDestPath;
+    NetworkConfig config;
+    int           success;
+} Ws2WorkerCtx;
+
+static void* FindExposedSymbol(const wchar_t* modName, const wchar_t* altModName, const char* procName) {
+    HMODULE h = GetModuleHandleW(modName);
+    if (!h && altModName) h = GetModuleHandleW(altModName);
+    if (!h) h = GetModuleHandleW(NULL);
+    return h ? (void*)GetProcAddress(h, procName) : NULL;
+}
+
+static int TryBindExposedAvisDefs(void) {
+    if (!pfnUtf8ToWide)  pfnUtf8ToWide  = (PFN_RootUtf8ToWide)FindExposedSymbol(L"avis_root.dll", L"ext\\avis_root.dll", "AvisRoot_Utf8ToWide");
+    if (!pfnWideToUtf8)  pfnWideToUtf8  = (PFN_RootWideToUtf8)FindExposedSymbol(L"avis_root.dll", L"ext\\avis_root.dll", "AvisRoot_WideToUtf8");
+    if (!pfnGetWorkDir)  pfnGetWorkDir  = (PFN_RootGetWorkDirW)FindExposedSymbol(L"avis_root.dll", L"ext\\avis_root.dll", "AvisRoot_GetWorkDirW");
+
+    if (!pfnTrackSetEx)  pfnTrackSetEx  = (PFN_TrackSetEx)FindExposedSymbol(L"avis_tracker.dll", L"ext\\avis_tracker.dll", "_FG_SetEx");
+    if (!pfnTrackDelEx)  pfnTrackDelEx  = (PFN_TrackDelEx)FindExposedSymbol(L"avis_tracker.dll", L"ext\\avis_tracker.dll", "_FG_DelEx");
+
+    if (!pfnFioOpenW)    pfnFioOpenW    = (PFN_FioOpenWriteW)FindExposedSymbol(L"avis_fio.dll", L"ext\\avis_fio.dll", "AvisFio_OpenWriteW");
+    if (!pfnFioWrite)    pfnFioWrite    = (PFN_FioWriteBytes)FindExposedSymbol(L"avis_fio.dll", L"ext\\avis_fio.dll", "AvisFio_WriteBytes");
+    if (!pfnFioClose)    pfnFioClose    = (PFN_FioClose)FindExposedSymbol(L"avis_fio.dll", L"ext\\avis_fio.dll", "AvisFio_Close");
+    if (!pfnFioReadWide) pfnFioReadWide = (PFN_FioReadAllWideW)FindExposedSymbol(L"avis_fio.dll", L"ext\\avis_fio.dll", "AvisFio_ReadAllWideW");
+    if (!pfnFioDelFile)  pfnFioDelFile  = (PFN_FioDeleteFileW)FindExposedSymbol(L"avis_fio.dll", L"ext\\avis_fio.dll", "AvisFio_DeleteFileW");
+
+    if (!pfnJsonParseF)  pfnJsonParseF  = (PFN_JsonParseFileW)FindExposedSymbol(L"avis_json.dll", L"ext\\avis_json.dll", "AvisJson_ParseFileW");
+
+    return (pfnUtf8ToWide && pfnWideToUtf8 && pfnFioOpenW && pfnFioWrite && pfnFioClose) ? 1 : 0;
+}
+
+// Waits cleanly for AVIS host to expose root, tracker, fio, and json symbols without blocking UI messages
+static int WaitForExposedAvisDefs(uint32_t timeoutMs) {
+    if (TryBindExposedAvisDefs()) return 1;
+
+    DWORD maxWait = (timeoutMs > 0) ? timeoutMs : 3000;
+    DWORD start = GetTickCount();
+    MSG msg;
+
+    while (GetTickCount() - start < maxWait) {
+        if (TryBindExposedAvisDefs()) return 1;
+        while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        Sleep(25);
+    }
+    return TryBindExposedAvisDefs();
+}
+
+static void InternalLog(const NetworkConfig* config, LogLevel level, const char* fmt, ...) {
+    if (!config || !config->enable_logging || !config->log_callback) return;
+    char buf[1024];
+    va_list args;
+    va_start(args, fmt);
+    _vsnprintf_s(buf, sizeof(buf), _TRUNCATE, fmt, args);
+    va_end(args);
+    config->log_callback(level, buf);
+}
+
+static void UpdateTrackerTransfer(const wchar_t* wUrl, const wchar_t* wDest, int running, int status, uint32_t bytes) {
+    if (!pfnTrackSetEx) return;
+    AVIS_WS2_TRANSFER tr;
+    SecureZeroMemory(&tr, sizeof(tr));
+    tr.isRunning       = running;
+    tr.lastStatus      = status;
+    tr.bytesDownloaded = bytes;
+    tr.hThread         = (uint64_t)GetCurrentThreadId();
+    if (wUrl)  lstrcpynW(tr.url, wUrl, 512);
+    if (wDest) lstrcpynW(tr.destPath, wDest, 260);
+    pfnTrackSetEx(FG_NS_ID64, AVIS_WS2_STATE_KEY, &tr, sizeof(tr));
+}
+
+static int ExecuteTransferSync(Ws2WorkerCtx* ctx) {
+    if (!ctx || !ctx->wUrl || !ctx->wDestPath) return 0;
+    if (!WaitForExposedAvisDefs(3000)) return 0;
+
+    NetworkConfig* cfg = &ctx->config;
+    const char* activeUa = (cfg->custom_user_agent[0] != '\0') ? cfg->custom_user_agent : "AVIS-WS2/1.0";
+    DWORD timeoutMs = (cfg->timeout_ms > 0) ? cfg->timeout_ms : 15000;
+
+    UpdateTrackerTransfer(ctx->wUrl, ctx->wDestPath, 1, 0, 0);
+
+    // 1. Native WinHTTP TLS/HTTPS Routing Pipeline
+    if (_wcsnicmp(ctx->wUrl, L"https://", 8) == 0) {
+        wchar_t wUa[256] = { 0 };
+        pfnUtf8ToWide(activeUa, wUa, 256);
+
+        HINTERNET hSession = WinHttpOpen(wUa, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+        if (!hSession) {
+            InternalLog(cfg, LOG_LEVEL_ERROR, "[avis_ws2] WinHttpOpen failed.");
+            UpdateTrackerTransfer(ctx->wUrl, ctx->wDestPath, 0, -1, 0);
+            return 0;
+        }
+        if (pfnTrackSetEx) pfnTrackSetEx(FG_NS_REG, (uint64_t)(uintptr_t)hSession, &hSession, sizeof(HINTERNET));
+
+        WinHttpSetTimeouts(hSession, (int)timeoutMs, (int)timeoutMs, (int)timeoutMs, (int)timeoutMs);
+
+        URL_COMPONENTSW urlComp;
+        SecureZeroMemory(&urlComp, sizeof(urlComp));

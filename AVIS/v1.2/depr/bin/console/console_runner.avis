@@ -1,0 +1,119 @@
+<?php
+// bin/batch_runner.avis
+
+return new class {
+    private object $ini;
+    private object $fio;
+    private string $scriptsIni;
+
+    public function init(object $ini, object $fio, string $scriptsIni): self {
+        $this->ini        = $ini;
+        $this->fio        = $fio;
+        $this->scriptsIni = $scriptsIni;
+        return $this;
+    }
+
+    public function runBatch(string $rawPath, object $ui): void {
+        $path = trim($rawPath, "\"'");
+        if ($path === '') return;
+
+        $resolved = realpath($path)
+            ?: realpath(__DIR__ . DIRECTORY_SEPARATOR . $path)
+            ?: realpath($this->getScriptsDir() . DIRECTORY_SEPARATOR . $path);
+
+        if (!$resolved || !is_file($resolved)) {
+            $ui->log("[ERR] Batch file not found: {$path}\r\n");
+            return;
+        }
+
+        $workDir = dirname($resolved);
+        $ui->log("============================================================\r\n");
+        $ui->log("[RUN] {$resolved}\r\n");
+        $ui->log("============================================================\r\n");
+
+        $proc = popen("cmd.exe /c \"cd /d \"{$workDir}\" && \"{$resolved}\"\" 2>&1", 'r');
+        if (!$proc) {
+            $ui->log("[ERR] Failed to start cmd.exe\r\n");
+            return;
+        }
+
+        while (!feof($proc)) {
+            $line = fgets($proc);
+            if ($line !== false) {
+                $ui->log($line);
+            }
+        }
+
+        $rc = pclose($proc);
+        $ui->log("[EXIT CODE: {$rc}]\r\n\r\n");
+    }
+
+    public function runInlineCommand(string $cmd, object $ui): void {
+        $trimmed = trim($cmd);
+        if ($trimmed === '') return;
+
+        $ui->log("> {$trimmed}\r\n");
+        $proc = popen("cmd.exe /c \"{$trimmed}\" 2>&1", 'r');
+        if (!$proc) {
+            $ui->log("[ERR] Failed to execute command.\r\n");
+            return;
+        }
+
+        while (!feof($proc)) {
+            $line = fgets($proc);
+            if ($line !== false) {
+                $ui->log($line);
+            }
+        }
+
+        $rc = pclose($proc);
+        $ui->log("[EXIT CODE: {$rc}]\r\n");
+    }
+
+    public function saveNewBatch(string $label, string $commands, object $ui): bool {
+        $safeFile = preg_replace('/[^A-Za-z0-9_\-]/', '_', trim($label));
+        if ($safeFile === '') {
+            $safeFile = 'batch_' . date('His');
+        }
+
+        $dir = $this->getScriptsDir();
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0777, true);
+        }
+
+        $relDir  = $this->ini->readStr($this->scriptsIni, 'settings', 'scriptsDir', 'scripts');
+        $relPath = "{$relDir}\\{$safeFile}.bat";
+        $absPath = "{$dir}\\{$safeFile}.bat";
+
+        $body = "@echo off\r\n" . str_replace(["\r\n", "\n"], "\r\n", trim($commands)) . "\r\n";
+
+        if (!$this->fio->writeAllUtf8($absPath, $body)) {
+            $ui->log("[ERR] Failed to write batch file: {$absPath}\r\n");
+            return false;
+        }
+
+        $this->ini->writeStr($this->scriptsIni, 'scripts', trim($label), $relPath);
+        $ui->log("[SAVED] {$label} -> {$absPath}\r\n");
+        return true;
+    }
+
+    public function deleteBatch(string $label, object $ui): bool {
+        $relPath = $this->ini->readStr($this->scriptsIni, 'scripts', $label, '');
+        if ($relPath !== '') {
+            $absPath = realpath(__DIR__ . DIRECTORY_SEPARATOR . $relPath);
+            if ($absPath && str_starts_with(strtolower($absPath), strtolower($this->getScriptsDir()))) {
+                $this->fio->delete($absPath);
+            }
+        }
+        $ok = $this->ini->deleteKey($this->scriptsIni, 'scripts', $label);
+        if ($ok) {
+            $ui->log("[DELETED] Removed '{$label}' from batch_scripts.ini\r\n");
+        }
+        return $ok;
+    }
+
+    public function getScriptsDir(): string {
+        $rel = $this->ini->readStr($this->scriptsIni, 'settings', 'scriptsDir', 'scripts');
+        return __DIR__ . DIRECTORY_SEPARATOR . str_replace('/', '\\', $rel);
+    }
+};

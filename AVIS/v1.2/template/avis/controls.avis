@@ -1,0 +1,69 @@
+<?php
+require_once 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\php\\AvisDllLoader.php';
+require_once 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\php\\AvisControlLoader.php';
+require_once 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\php\\AvisJsonPort.php';
+
+// 1. Load Root -> Tracker -> FIO -> JSON DLLs once
+$rootDll    = avis_dll('avis_root',    '..\\..\\dll\\projects\\root');
+$trackerDll = avis_dll('avis_tracker', '..\\..\\dll\\projects\\tracker');
+$fioDll     = avis_dll('avis_fio',     '..\\..\\dll\\projects\\fio');
+$jsonDll    = avis_dll('avis_json',    '..\\..\\dll\\projects\\json');
+$avis       = avis_dll('avis',         '..\\..\\');
+
+// 2. Read cwin.json
+$cwinJsonPath = __DIR__ . '\\cwin.json';
+if (!is_file($cwinJsonPath)) {
+    throw new \RuntimeException("Missing window JSON file: {$cwinJsonPath}");
+}
+
+$formSpec = json_decode((string)file_get_contents($cwinJsonPath), true);
+if (!is_array($formSpec)) {
+    throw new \RuntimeException("Invalid JSON in {$cwinJsonPath}: " . json_last_error_msg());
+}
+
+$winCfg   = $formSpec['window']   ?? array();
+$controls = $formSpec['controls'] ?? array();
+
+// 3. Port the window node to cwin.avis to create the host window and get $hwnd
+$cwinTemplate = __DIR__ . '\\cwin.avis';
+$hwnd = AvisJsonPort::portToFile($winCfg, $cwinTemplate);
+if (is_int($hwnd) && $hwnd > 0) {
+    $hwnd = \FFI::cast('void*', $hwnd);
+}
+
+// 4. Loop through controls in cwin.json and mount each control onto $hwnd
+$mountedControls = array();
+foreach ($controls as $controlNode) {
+    if (!is_array($controlNode)) {
+        continue;
+    }
+    $mountedControls[] = avis_control_from_json($controlNode, $hwnd);
+}
+
+// 5. Show window and run the AVIS Win32 event loop
+$u32 = \FFI::cdef("
+    int ShowWindow(void* hWnd, int nCmdShow);
+    int UpdateWindow(void* hWnd);
+    int DestroyWindow(void* hWnd);
+", "user32.dll");
+
+$u32->ShowWindow($hwnd, 5); // SW_SHOW
+$u32->UpdateWindow($hwnd);
+
+$evt  = $avis->new('AVIS_WIN_EVENT');
+$pEvt = \FFI::addr($evt);
+
+while ($avis->Avis_PumpEvents(16)) {
+    while ($avis->Avis_PopWindowEvent($pEvt)) {
+        if ((int)$evt->msg === 0x0111) { // WM_COMMAND
+            $ctrlId = ((int)$evt->wParam) & 0xFFFF;
+            if ($ctrlId === 102) {
+                $u32->DestroyWindow($hwnd);
+            } else {
+                AvisControlLoader::dispatchCommand((int)$evt->wParam, (int)$evt->lParam);
+            }
+        } elseif ((int)$evt->msg === 0x0002) { // WM_DESTROY
+            break 2;
+        }
+    }
+}

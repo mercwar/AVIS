@@ -1,0 +1,90 @@
+<?php
+// bin/console_ini.avis
+
+class AvisConsoleIni {
+    private FFI $ini;
+    private FFI $root;
+
+    public function __construct() {
+        $extDir = realpath(__DIR__ . '\\..\\..\\ext') ?: 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\ext';
+
+        $this->root = FFI::cdef("
+            int AvisRoot_Utf8ToWide(const char* utf8, uint16_t* outWide, int maxChars);
+            int AvisRoot_WideToUtf8(const uint16_t* wide, char* outUtf8, int maxBytes);
+        ", $extDir . '\\avis_root.dll');
+
+        $this->ini = FFI::cdef("
+            int     AvisIni_ReadStrW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey, const uint16_t* wDefault, uint16_t* outBuf, int maxChars);
+            int32_t AvisIni_ReadIntW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey, int32_t defaultVal);
+            int     AvisIni_WriteStrW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey, const uint16_t* wValue);
+            int     AvisIni_DeleteKeyW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey);
+            int     AvisIni_ListSectionKeysW(const uint16_t* wFilePath, const uint16_t* wSection, uint16_t* outBuf, int maxChars);
+        ", $extDir . '\\avis_ini.dll');
+    }
+
+    public function readStr(string $file, string $section, string $key, string $default = ''): string {
+        $out = $this->ini->new('uint16_t[2048]');
+        $len = $this->ini->AvisIni_ReadStrW(
+            $this->toWide($file, 260),
+            $this->toWide($section, 128),
+            $this->toWide($key, 128),
+            $this->toWide($default, 512),
+            $out,
+            2048
+        );
+        return $len > 0 ? $this->fromWide($out, 4096) : $default;
+    }
+
+    public function readInt(string $file, string $section, string $key, int $default = 0): int {
+        return (int)$this->ini->AvisIni_ReadIntW(
+            $this->toWide($file, 260),
+            $this->toWide($section, 128),
+            $this->toWide($key, 128),
+            $default
+        );
+    }
+
+    public function writeStr(string $file, string $section, string $key, string $value): bool {
+        return $this->ini->AvisIni_WriteStrW(
+            $this->toWide($file, 260),
+            $this->toWide($section, 128),
+            $this->toWide($key, 128),
+            $this->toWide($value, 2048)
+        ) !== 0;
+    }
+
+    public function deleteKey(string $file, string $section, string $key): bool {
+        return $this->ini->AvisIni_DeleteKeyW(
+            $this->toWide($file, 260),
+            $this->toWide($section, 128),
+            $this->toWide($key, 128)
+        ) !== 0;
+    }
+
+    public function listKeys(string $file, string $section): array {
+        $out = $this->ini->new('uint16_t[8192]');
+        $len = $this->ini->AvisIni_ListSectionKeysW(
+            $this->toWide($file, 260),
+            $this->toWide($section, 128),
+            $out,
+            8192
+        );
+        if ($len <= 0) return [];
+        $raw = $this->fromWide($out, 16384);
+        return array_values(array_filter(array_map('trim', explode("\n", $raw)), static fn(string $s): bool => $s !== ''));
+    }
+
+    private function toWide(string $utf8, int $maxChars): FFI\CData {
+        $buf = $this->root->new("uint16_t[{$maxChars}]");
+        $this->root->AvisRoot_Utf8ToWide($utf8, $buf, $maxChars);
+        return $buf;
+    }
+
+    private function fromWide(FFI\CData $wideBuf, int $maxBytes): string {
+        $utf8  = $this->root->new("char[{$maxBytes}]");
+        $bytes = $this->root->AvisRoot_WideToUtf8($wideBuf, $utf8, $maxBytes);
+        return $bytes > 0 ? FFI::string($utf8, $bytes) : '';
+    }
+}
+
+return AvisConsoleIni::class;

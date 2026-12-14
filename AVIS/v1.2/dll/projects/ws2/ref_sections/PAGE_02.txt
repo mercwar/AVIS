@@ -1,0 +1,140 @@
+﻿=== WS2 | PAGE 02 ===
+        urlComp.dwStructSize = sizeof(urlComp);
+
+        wchar_t hostName[512] = { 0 };
+        wchar_t urlPath[2048] = { 0 };
+        urlComp.lpszHostName     = hostName;
+        urlComp.dwHostNameLength = 512;
+        urlComp.lpszUrlPath      = urlPath;
+        urlComp.dwUrlPathLength  = 2048;
+
+        if (!WinHttpCrackUrl(ctx->wUrl, (DWORD)lstrlenW(ctx->wUrl), 0, &urlComp)) {
+            if (pfnTrackDelEx) pfnTrackDelEx(FG_NS_REG, (uint64_t)(uintptr_t)hSession);
+            WinHttpCloseHandle(hSession);
+            UpdateTrackerTransfer(ctx->wUrl, ctx->wDestPath, 0, -2, 0);
+            return 0;
+        }
+
+        HINTERNET hConnect = WinHttpConnect(hSession, hostName, urlComp.nPort ? urlComp.nPort : INTERNET_DEFAULT_HTTPS_PORT, 0);
+        if (!hConnect) {
+            if (pfnTrackDelEx) pfnTrackDelEx(FG_NS_REG, (uint64_t)(uintptr_t)hSession);
+            WinHttpCloseHandle(hSession);
+            UpdateTrackerTransfer(ctx->wUrl, ctx->wDestPath, 0, -3, 0);
+            return 0;
+        }
+
+        HINTERNET hRequest = WinHttpOpenRequest(hConnect, L"GET", urlPath, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+        if (!hRequest) {
+            WinHttpCloseHandle(hConnect);
+            if (pfnTrackDelEx) pfnTrackDelEx(FG_NS_REG, (uint64_t)(uintptr_t)hSession);
+            WinHttpCloseHandle(hSession);
+            UpdateTrackerTransfer(ctx->wUrl, ctx->wDestPath, 0, -4, 0);
+            return 0;
+        }
+
+        DWORD secFlags = SECURITY_FLAG_IGNORE_UNKNOWN_CA | SECURITY_FLAG_IGNORE_CERT_DATE_INVALID | SECURITY_FLAG_IGNORE_CERT_CN_INVALID;
+        WinHttpSetOption(hRequest, WINHTTP_OPTION_SECURITY_FLAGS, &secFlags, sizeof(secFlags));
+
+        wchar_t headers[512];
+        wsprintfW(headers, L"User-Agent: %ls\r\nAccept: */*\r\nAccept-Encoding: identity\r\n", wUa);
+
+        int ok = 0;
+        DWORD dwStatusCode = 0;
+        uint32_t totalWritten = 0;
+
+        if (WinHttpSendRequest(hRequest, headers, -1L, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+            WinHttpReceiveResponse(hRequest, NULL)) {
+
+            DWORD dwSize = sizeof(dwStatusCode);
+            WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &dwStatusCode, &dwSize, WINHTTP_NO_HEADER_INDEX);
+
+            if (dwStatusCode < 400) {
+                AVIS_FILE_HANDLE hOut = pfnFioOpenW(ctx->wDestPath, 0);
+                if (hOut) {
+                    DWORD downloaded = 0;
+                    char chunk[16384];
+                    while (WinHttpReadData(hRequest, chunk, sizeof(chunk), &downloaded) && downloaded > 0) {
+                        pfnFioWrite(hOut, chunk, downloaded);
+                        totalWritten += downloaded;
+                    }
+                    pfnFioClose(hOut);
+                    ok = 1;
+                    InternalLog(cfg, LOG_LEVEL_INFO, "[avis_ws2] WinHTTP HTTPS transfer committed via avis_fio.");
+                }
+            } else {
+                InternalLog(cfg, LOG_LEVEL_ERROR, "[avis_ws2] HTTP error status: %lu", dwStatusCode);
+            }
+        }
+
+        WinHttpCloseHandle(hRequest);
+        WinHttpCloseHandle(hConnect);
+        if (pfnTrackDelEx) pfnTrackDelEx(FG_NS_REG, (uint64_t)(uintptr_t)hSession);
+        WinHttpCloseHandle(hSession);
+
+        UpdateTrackerTransfer(ctx->wUrl, ctx->wDestPath, 0, (int)dwStatusCode, totalWritten);
+        return ok;
+    }
+
+    // 2. Pure WinSock2 TCP Pipeline for Plain HTTP
+    char urlUtf8[2048] = { 0 };
+    pfnWideToUtf8(ctx->wUrl, urlUtf8, 2048);
+
+    char host[256]  = { 0 };
+    char port[16]   = "80";
+    char path[1536] = "/";
+
+    const char* p = urlUtf8;
+    if (_strnicmp(p, "http://", 7) == 0) p += 7;
+
+    const char* slash = strchr(p, '/');
+    if (!slash) {
+        lstrcpynA(host, p, sizeof(host));
+    } else {
+        size_t hostLen = (size_t)(slash - p);
+        if (hostLen >= sizeof(host)) hostLen = sizeof(host) - 1;
+        memcpy(host, p, hostLen);
+        host[hostLen] = '\0';
+        lstrcpynA(path, slash, sizeof(path));
+    }
+
+    char* colon = strchr(host, ':');
+    if (colon) {
+        *colon = '\0';
+        lstrcpynA(port, colon + 1, sizeof(port));
+    }
+
+    struct addrinfo hints;
+    SecureZeroMemory(&hints, sizeof(hints));
+    hints.ai_family   = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_protocol = IPPROTO_TCP;
+
+    struct addrinfo* res = NULL;
+    if (getaddrinfo(host, port, &hints, &res) != 0) {
+        InternalLog(cfg, LOG_LEVEL_ERROR, "[avis_ws2] DNS lookup failed for %s", host);
+        UpdateTrackerTransfer(ctx->wUrl, ctx->wDestPath, 0, -5, 0);
+        return 0;
+    }
+
+    SOCKET sock = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    if (sock == INVALID_SOCKET || connect(sock, res->ai_addr, (int)res->ai_addrlen) == SOCKET_ERROR) {
+        if (sock != INVALID_SOCKET) closesocket(sock);
+        freeaddrinfo(res);
+        UpdateTrackerTransfer(ctx->wUrl, ctx->wDestPath, 0, -6, 0);
+        return 0;
+    }
+    freeaddrinfo(res);
+
+    if (pfnTrackSetEx) pfnTrackSetEx(FG_NS_KERNEL, (uint64_t)sock, &sock, sizeof(SOCKET));
+    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char*)&timeoutMs, sizeof(timeoutMs));
+
+    char reqBuf[2048];
+    int reqLen = _snprintf_s(reqBuf, sizeof(reqBuf), _TRUNCATE,
+        "GET %s HTTP/1.1\r\n"
+        "Host: %s\r\n"
+        "User-Agent: %s\r\n"
+        "Accept: */*\r\n"
+        "Accept-Encoding: identity\r\n"
+        "Connection: close\r\n\r\n",
+        path, host, activeUa);
+

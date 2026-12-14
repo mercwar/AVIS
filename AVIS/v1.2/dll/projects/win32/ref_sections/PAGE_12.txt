@@ -1,0 +1,140 @@
+﻿=== WIN32 | PAGE 12 ===
+        return 1;
+    }
+
+    DeleteFileA(probeC);
+    DeleteFileA(ppTxt);
+    DeleteFileA(logPath);
+    char objTmp[MAX_PATH], expTmp[MAX_PATH], libTmp[MAX_PATH];
+    snprintf(objTmp, sizeof(objTmp), "%s\\%s_meta.obj", outDir, baseName);
+    snprintf(expTmp, sizeof(expTmp), "%s\\%s_hdr.exp",  outDir, baseName);
+    snprintf(libTmp, sizeof(libTmp), "%s\\%s_hdr.lib",  outDir, baseName);
+    DeleteFileA(objTmp);
+    DeleteFileA(expTmp);
+    DeleteFileA(libTmp);
+
+    printf("[DONE] Ready-to-use DLL + DEF compiled: %s (%s)\n", outDll, defFile);
+    return 0;
+}
+=== FILE: win32\hc_parse.c ===
+#include "avis_hc.h"
+
+void ParsePreprocessedFile(const char* ppPath) {
+    FILE* fp = fopen(ppPath, "r");
+    if (!fp) return;
+
+    char rawChunk[2048];
+    char line[8192];
+    int inStruct = 0, inEnum = 0, braceDepth = 0;
+    long long enumNextVal = 0;
+    char curFieldNames[128][96];
+    char curFieldTypes[128][64];
+    int curFieldCount = 0;
+    char stmtBuf[4096] = {0};
+
+    while (fgets(rawChunk, sizeof(rawChunk), fp)) {
+        *line = 0;
+        strncat(line, rawChunk, sizeof(line) - 1);
+
+        while (1) {
+            size_t curL = strlen(line);
+            while (curL > 0 && (*(line + curL - 1) == '\r' || *(line + curL - 1) == '\n')) {
+                *(line + --curL) = 0;
+            }
+            if (curL > 0 && *(line + curL - 1) == 92) {
+                *(line + --curL) = ' ';
+                if (!fgets(rawChunk, sizeof(rawChunk), fp)) break;
+                strncat(line, rawChunk, sizeof(line) - strlen(line) - 1);
+            } else {
+                break;
+            }
+        }
+
+        char* p = line;
+        while (*p && isspace((unsigned char)*p)) p++;
+        if (*p == 0) continue;
+
+        if (*p == '#') {
+            if (strncmp(p, "#define ", 8) == 0 || strncmp(p, "#define\t", 8) == 0) {
+                p += 8;
+                while (*p && isspace((unsigned char)*p)) p++;
+                char name[96];
+                int n = 0;
+                while (*p && (isalnum((unsigned char)*p) || *p == '_')) {
+                    if (n < 95) *(name + n++) = *p;
+                    p++;
+                }
+                *(name + n) = 0;
+                if (n > 0 && *p != '(') {
+                    long long val = 0;
+                    if (EvalIntExpr(p, &val)) AddConst(name, val);
+                }
+            }
+            continue;
+        }
+
+        if (!inStruct && !inEnum && (strncmp(p, "enum ", 5) == 0 || strncmp(p, "typedef enum", 12) == 0) && strchr(p, '{')) {
+            inEnum = 1;
+            enumNextVal = 0;
+            continue;
+        }
+        if (inEnum) {
+            if (strchr(p, '}')) {
+                inEnum = 0;
+                continue;
+            }
+            char item[256];
+            strncpy(item, p, sizeof(item) - 1);
+            *(item + sizeof(item) - 1) = 0;
+            char* comma = strchr(item, ',');
+            if (comma) *comma = 0;
+            Trim(item);
+            if (*item != 0) {
+                char* eq = strchr(item, '=');
+                if (eq) {
+                    *eq = 0;
+                    Trim(item);
+                    long long ev = 0;
+                    if (EvalIntExpr(eq + 1, &ev)) enumNextVal = ev;
+                }
+                if (IsIdent(item)) AddConst(item, enumNextVal++);
+            }
+            continue;
+        }
+
+        if (!inStruct && strncmp(p, "typedef struct", 14) == 0 && strchr(p, '{') && !strchr(p, '}')) {
+            inStruct = 1;
+            braceDepth = 1;
+            curFieldCount = 0;
+            continue;
+        }
+        if (inStruct) {
+            for (char* c = p; *c; c++) {
+                if (*c == '{') braceDepth++;
+                else if (*c == '}') braceDepth--;
+            }
+            if (braceDepth == 1 && !strchr(p, '{') && !strchr(p, '}') && !strchr(p, '(') && strchr(p, ';')) {
+                if (strchr(p, ':') != NULL || strchr(p, ',') != NULL) continue;
+
+                char fstmt[256];
+                strncpy(fstmt, p, sizeof(fstmt) - 1);
+                *(fstmt + sizeof(fstmt) - 1) = 0;
+                char* semi = strchr(fstmt, ';'); if (semi) *semi = 0;
+                char* brk  = strchr(fstmt, '['); if (brk)  *brk  = 0;
+                Trim(fstmt);
+
+                size_t l = strlen(fstmt);
+                char* fname = fstmt + l;
+                while (fname > fstmt && (isalnum((unsigned char)*(fname - 1)) || *(fname - 1) == '_')) fname--;
+                if (IsIdent(fname) && curFieldCount < 128) {
+                    char savedName[96];
+                    strcpy(savedName, fname);
+                    *fname = 0;
+                    Trim(fstmt);
+                    if (*fstmt != 0) {
+                        strcpy(*(curFieldNames + curFieldCount), savedName);
+                        char* ft = *(curFieldTypes + curFieldCount);
+                        strncpy(ft, fstmt, 63);
+                        *(ft + 63) = 0;
+                        curFieldCount++;
+                    }

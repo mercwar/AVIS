@@ -1,0 +1,140 @@
+﻿=== PHP | PAGE 01 ===
+=== FILE: php\avis_php.def ===
+LIBRARY avis_php
+EXPORTS
+    AvisPhp_IsReady
+    AvisPhp_InitAppW
+    AvisPhp_ShutdownApp
+    AvisPhp_SetIniFileW
+    AvisPhp_SetSessionFileW
+    AvisPhp_RunFileW
+    AvisPhp_EvalW
+    AvisPhp_CommandW
+    AvisPhp_StreamClear
+    AvisPhp_StreamReadW
+    AvisPhp_StreamFlushToFileW
+    AvisPhp_StreamPushToHwnd
+    AvisPhp_SetCData
+    AvisPhp_GetCData
+=== FILE: php\avis_php.h ===
+#ifndef AVIS_PHP_H
+#define AVIS_PHP_H
+
+#include "avis_root.h"
+#include "avis_tracker.h"
+#include "avis_fio.h"
+#include "avis_json.h"
+#include "avis_console.h"
+
+#if defined(AVIS_PHP_EXPORTS)
+  #define AVIS_PHP_API __declspec(dllexport)
+#elif defined(_USRDLL) || defined(_WINDLL) || defined(AVIS_PHP_IMPORT)
+  #define AVIS_PHP_API __declspec(dllimport)
+#else
+  #define AVIS_PHP_API
+#endif
+
+#define AVIS_PHP_STREAM_CAP 65536
+#define AVIS_PHP_INSTANCE_KEY 0x50485030ULL
+
+typedef struct _AVIS_PHP_INSTANCE {
+    int32_t     isInitialized;
+    int32_t     isRequestActive;
+    uint32_t    requestCount;
+    int32_t     lastExitStatus;
+    uint32_t    streamWritePos;
+    uint32_t    cdataPayloadSize;
+    uint64_t    targetHwnd;
+    AVIS_WCHAR  iniPath[260];
+    AVIS_WCHAR  sessionFilePath[260];
+    AVIS_WCHAR  activeScriptPath[260];
+} AVIS_PHP_INSTANCE;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// Application-Level Instance & INI / Session File Configuration (Apache-style SAPI)
+AVIS_PHP_API int          AVIS_CALL AvisPhp_IsReady(void);
+AVIS_PHP_API int          AVIS_CALL AvisPhp_InitAppW(const AVIS_WCHAR* wIniPath, const AVIS_WCHAR* wSessionFilePath);
+AVIS_PHP_API void         AVIS_CALL AvisPhp_ShutdownApp(void);
+AVIS_PHP_API int          AVIS_CALL AvisPhp_SetIniFileW(const AVIS_WCHAR* wIniPath);
+AVIS_PHP_API int          AVIS_CALL AvisPhp_SetSessionFileW(const AVIS_WCHAR* wSessionFilePath);
+
+// Script & Inline Execution inside the Live Application Instance
+AVIS_PHP_API int          AVIS_CALL AvisPhp_RunFileW(const AVIS_WCHAR* wScriptPath);
+AVIS_PHP_API int          AVIS_CALL AvisPhp_EvalW(const AVIS_WCHAR* wPhpCode);
+AVIS_PHP_API int          AVIS_CALL AvisPhp_CommandW(const AVIS_WCHAR* wCmd, const AVIS_WCHAR* wArg1, const AVIS_WCHAR* wArg2);
+
+// Live Bidirectional Data Stream & Cross-Program CData Migration
+AVIS_PHP_API void         AVIS_CALL AvisPhp_StreamClear(void);
+AVIS_PHP_API uint32_t     AVIS_CALL AvisPhp_StreamReadW(AVIS_WCHAR* outWideBuf, int maxChars);
+AVIS_PHP_API int          AVIS_CALL AvisPhp_StreamFlushToFileW(const AVIS_WCHAR* wOutFilePath);
+AVIS_PHP_API int          AVIS_CALL AvisPhp_StreamPushToHwnd(AVIS_HANDLE targetHwnd);
+AVIS_PHP_API int          AVIS_CALL AvisPhp_SetCData(const void* pData, uint32_t byteSize);
+AVIS_PHP_API uint32_t     AVIS_CALL AvisPhp_GetCData(void* outBuf, uint32_t maxBytes);
+
+// Internal Module Hooks (Shared across avis_php_*.c)
+int          AvisPhp_BindHostDependencies(void);
+void*        AvisPhp_Win32Proc(const char* funcName);
+int          AvisPhp_Utf8ToWide(const char* utf8, AVIS_WCHAR* outWide, int maxChars);
+int          AvisPhp_WideToUtf8(const AVIS_WCHAR* wide, char* outUtf8, int maxBytes);
+AVIS_PHP_INSTANCE* AvisPhp_GetState(void);
+
+void         AvisPhp_StreamAppendUtf8(const char* str, size_t len);
+const char*  AvisPhp_StreamGetRawUtf8(uint32_t* outLen);
+void         AvisPhp_SyncSessionToTracker(void);
+
+int          AvisPhp_SapiStartup(const char* iniPathUtf8);
+void         AvisPhp_SapiShutdown(void);
+int          AvisPhp_SapiExecFile(const char* scriptUtf8, const char* sessionUtf8);
+int          AvisPhp_SapiEvalCode(const char* codeUtf8, const char* sessionUtf8);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // AVIS_PHP_H
+=== FILE: php\avis_php_main.c ===
+#define AVIS_PHP_EXPORTS
+#include "avis_php.h"
+
+__declspec(dllimport) AVIS_HANDLE AVIS_CALL GetModuleHandleW(const AVIS_WCHAR* lpModuleName);
+__declspec(dllimport) AVIS_HANDLE AVIS_CALL LoadLibraryW(const AVIS_WCHAR* lpLibFileName);
+__declspec(dllimport) void*       AVIS_CALL GetProcAddress(AVIS_HANDLE hModule, const char* lpProcName);
+
+typedef void* (AVIS_CALL *PFN_RootResolveWin32)(const char* funcName);
+typedef int   (AVIS_CALL *PFN_RootUtf8ToWide)(const char* utf8, AVIS_WCHAR* outWide, int maxChars);
+typedef int   (AVIS_CALL *PFN_RootWideToUtf8)(const AVIS_WCHAR* wide, char* outUtf8, int maxBytes);
+
+static AVIS_HANDLE          g_hSelf        = NULL;
+static AVIS_HANDLE          g_hRootDll     = NULL;
+static AVIS_HANDLE          g_hTrackerDll  = NULL;
+static AVIS_HANDLE          g_hFioDll      = NULL;
+static AVIS_HANDLE          g_hJsonDll     = NULL;
+static AVIS_HANDLE          g_hConsoleDll  = NULL;
+
+static PFN_RootResolveWin32 pfnRootWin32   = NULL;
+static PFN_RootUtf8ToWide   pfnUtf8ToWide  = NULL;
+static PFN_RootWideToUtf8   pfnWideToUtf8  = NULL;
+
+static AVIS_PHP_INSTANCE    g_phpState;
+typedef int (AVIS_CALL *PFN_ConDcExecute)(const char* mode, const char* path, const char* name, const char* extension);
+
+int AvisPhp_CallConsoleExecute(const char* mode, const char* path, const char* name, const char* extension) {
+    if (!AvisPhp_BindHostDependencies() || !g_hConsoleDll) return 0;
+    PFN_ConDcExecute fn = (PFN_ConDcExecute)GetProcAddress(g_hConsoleDll, "DC_Execute");
+    return fn ? fn(mode, path, name, extension) : 0;
+}
+
+static void ShowMissingDepAlert(const AVIS_WCHAR* msgText) {
+    AVIS_HANDLE hUser = GetModuleHandleW(L"user32.dll");
+    if (!hUser) hUser = LoadLibraryW(L"user32.dll");
+    if (hUser) {
+        AVIS_FN4 fnMsgBox = (AVIS_FN4)GetProcAddress(hUser, "MessageBoxW");
+        if (fnMsgBox) {
+            fnMsgBox(0, (AVIS_INT_PTR)msgText, (AVIS_INT_PTR)L"AVIS PHP - Missing Dependency", 0x00000010L);
+        }
+    }
+}
+

@@ -1,0 +1,140 @@
+﻿=== WS2 | PAGE 04 ===
+    if (!ctx->wUrl || !ctx->wDestPath) {
+        if (ctx->wUrl) HeapFree(heap, 0, ctx->wUrl);
+        if (ctx->wDestPath) HeapFree(heap, 0, ctx->wDestPath);
+        HeapFree(heap, 0, ctx);
+        return NULL;
+    }
+
+    lstrcpynW(ctx->wUrl, wUrl, (int)uLen);
+    lstrcpynW(ctx->wDestPath, wDestPath, (int)dLen);
+    if (wUserAgent && wUserAgent[0]) {
+        pfnWideToUtf8(wUserAgent, ctx->config.custom_user_agent, sizeof(ctx->config.custom_user_agent));
+    }
+
+    HANDLE hThread = CreateThread(NULL, 0, AsyncWorkerProc, ctx, 0, NULL);
+    if (!hThread) {
+        HeapFree(heap, 0, ctx->wUrl);
+        HeapFree(heap, 0, ctx->wDestPath);
+        HeapFree(heap, 0, ctx);
+        return NULL;
+    }
+
+    if (pfnTrackSetEx) pfnTrackSetEx(FG_NS_KERNEL, (uint64_t)(uintptr_t)hThread, &hThread, sizeof(HANDLE));
+    return (AVIS_HANDLE)hThread;
+}
+
+AVIS_WS2_API int AVIS_CALL AvisWs2_WaitTransfer(AVIS_HANDLE hThread, uint32_t timeoutMs) {
+    if (!hThread) return 0;
+    DWORD res = WaitForSingleObject((HANDLE)hThread, (timeoutMs > 0) ? timeoutMs : 15000);
+    if (pfnTrackDelEx) pfnTrackDelEx(FG_NS_KERNEL, (uint64_t)(uintptr_t)hThread);
+    CloseHandle((HANDLE)hThread);
+    return (res == WAIT_OBJECT_0) ? 1 : 0;
+}
+
+AVIS_WS2_API int AVIS_CALL AvisWs2_FetchToWideW(const AVIS_WCHAR* wUrl, const AVIS_WCHAR* wUserAgent, AVIS_WCHAR* outWideBuf, int maxChars) {
+    if (!wUrl || !outWideBuf || maxChars <= 0 || !WaitForExposedAvisDefs(3000)) return 0;
+
+    wchar_t tempDir[MAX_PATH] = { 0 };
+    wchar_t tempFile[MAX_PATH] = { 0 };
+    if (pfnGetWorkDir && pfnGetWorkDir(tempDir, MAX_PATH) > 0) {
+        wsprintfW(tempFile, L"%s\\avis_ws2_tmp_%lu.dat", tempDir, GetCurrentThreadId());
+    } else {
+        GetTempPathW(MAX_PATH, tempDir);
+        wsprintfW(tempFile, L"%savis_ws2_tmp_%lu.dat", tempDir, GetCurrentThreadId());
+    }
+
+    if (!AvisWs2_DownloadW(wUrl, tempFile, wUserAgent)) return 0;
+
+    int n = pfnFioReadWide ? pfnFioReadWide(tempFile, outWideBuf, maxChars) : 0;
+    if (pfnFioDelFile) pfnFioDelFile(tempFile);
+    return n;
+}
+
+AVIS_WS2_API AVIS_JSON_HANDLE AVIS_CALL AvisWs2_FetchToJsonW(const AVIS_WCHAR* wUrl, const AVIS_WCHAR* wUserAgent) {
+    if (!wUrl || !WaitForExposedAvisDefs(3000) || !pfnJsonParseF) return 0;
+
+    wchar_t tempDir[MAX_PATH] = { 0 };
+    wchar_t tempFile[MAX_PATH] = { 0 };
+    if (pfnGetWorkDir && pfnGetWorkDir(tempDir, MAX_PATH) > 0) {
+        wsprintfW(tempFile, L"%s\\avis_ws2_json_%lu.json", tempDir, GetCurrentThreadId());
+    } else {
+        GetTempPathW(MAX_PATH, tempDir);
+        wsprintfW(tempFile, L"%savis_ws2_json_%lu.json", tempDir, GetCurrentThreadId());
+    }
+
+    if (!AvisWs2_DownloadW(wUrl, tempFile, wUserAgent)) return 0;
+
+    AVIS_JSON_HANDLE hJson = pfnJsonParseF(tempFile);
+    if (pfnFioDelFile) pfnFioDelFile(tempFile);
+    return hJson;
+}
+
+// Backward-Compatible dc2ws2 C Exports
+AVIS_WS2_API int AVIS_CALL Dc2ws2Init(void) {
+    return AvisWs2_Init();
+}
+
+AVIS_WS2_API void AVIS_CALL Dc2ws2Cleanup(void) {
+    AvisWs2_Cleanup();
+}
+
+AVIS_WS2_API AVIS_HANDLE AVIS_CALL Dc2ws2DownloadAsync(const char* url, const char* dest_path, const NetworkConfig* config) {
+    if (!url || !dest_path || !WaitForExposedAvisDefs(3000)) return NULL;
+    if (g_wsInitCount <= 0 && !AvisWs2_Init()) return NULL;
+
+    HANDLE heap = GetProcessHeap();
+    Ws2WorkerCtx* ctx = (Ws2WorkerCtx*)HeapAlloc(heap, HEAP_ZERO_MEMORY, sizeof(Ws2WorkerCtx));
+    if (!ctx) return NULL;
+
+    ctx->wUrl = (wchar_t*)HeapAlloc(heap, HEAP_ZERO_MEMORY, 2048 * sizeof(wchar_t));
+    ctx->wDestPath = (wchar_t*)HeapAlloc(heap, HEAP_ZERO_MEMORY, MAX_PATH * sizeof(wchar_t));
+    if (!ctx->wUrl || !ctx->wDestPath) {
+        if (ctx->wUrl) HeapFree(heap, 0, ctx->wUrl);
+        if (ctx->wDestPath) HeapFree(heap, 0, ctx->wDestPath);
+        HeapFree(heap, 0, ctx);
+        return NULL;
+    }
+
+    pfnUtf8ToWide(url, ctx->wUrl, 2048);
+    pfnUtf8ToWide(dest_path, ctx->wDestPath, MAX_PATH);
+    if (config) ctx->config = *config;
+
+    HANDLE hThread = CreateThread(NULL, 0, AsyncWorkerProc, ctx, 0, NULL);
+    if (!hThread) {
+        HeapFree(heap, 0, ctx->wUrl);
+        HeapFree(heap, 0, ctx->wDestPath);
+        HeapFree(heap, 0, ctx);
+        return NULL;
+    }
+
+    if (pfnTrackSetEx) pfnTrackSetEx(FG_NS_KERNEL, (uint64_t)(uintptr_t)hThread, &hThread, sizeof(HANDLE));
+    return (AVIS_HANDLE)hThread;
+}
+=== FILE: ws2\avis_ws2.def ===
+LIBRARY avis_ws2
+EXPORTS
+    AvisWs2_IsReady
+    AvisWs2_Init
+    AvisWs2_Cleanup
+    AvisWs2_DownloadW
+    AvisWs2_DownloadAsyncW
+    AvisWs2_WaitTransfer
+    AvisWs2_FetchToWideW
+    AvisWs2_FetchToJsonW
+    Dc2ws2Init
+    Dc2ws2Cleanup
+    Dc2ws2DownloadAsync
+=== FILE: ws2\avis_ws2.h ===
+#ifndef AVIS_WS2_H
+#define AVIS_WS2_H
+
+#include "avis_root.h"
+#include "avis_tracker.h"
+
+#ifndef FG_NAMESPACE_DEFINED
+#define FG_NAMESPACE_DEFINED
+typedef enum _FG_NAMESPACE {
+    FG_NS_USER   = 0,
+    FG_NS_KERNEL = 1,
+    FG_NS_GDI    = 2,

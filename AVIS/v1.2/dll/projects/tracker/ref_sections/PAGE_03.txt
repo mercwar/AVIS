@@ -1,0 +1,140 @@
+﻿=== TRACKER | PAGE 03 ===
+    FG_ENTRY* prev = NULL;
+    FG_ENTRY* cur = g_matrices[ns][r][c];
+    while (cur) {
+        if (cur->key == id) {
+            if (prev) prev->next = cur->next;
+            else g_matrices[ns][r][c] = cur->next;
+            if (cur->data) TrackFree(cur->data);
+            TrackFree(cur);
+            return 1;
+        }
+        prev = cur;
+        cur = cur->next;
+    }
+    return 0;
+}
+
+AVIS_TRACK_API FG_Handle AVIS_CALL _FG_Let(FG_Handle hndl, size_t size) {
+    return _FG_LetEx(FG_NS_USER, hndl, size);
+}
+
+AVIS_TRACK_API void* AVIS_CALL _FG_Get(FG_Handle handle) {
+    return _FG_GetEx(FG_NS_USER, handle);
+}
+
+AVIS_TRACK_API void AVIS_CALL _FG_Set(FG_Handle handle, void* src, size_t size) {
+    _FG_SetEx(FG_NS_USER, handle, src, size);
+}
+
+AVIS_TRACK_API int AVIS_CALL AvisTrack_RegisterTab(AVIS_HANDLE hTabCtrl, int tabIndex, AVIS_HANDLE hEditorWnd, const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wTitle) {
+    if (!g_matrices[FG_NS_USER] && !InitTrackerEngine()) return 0;
+
+    AVIS_TAB_RECORD rec;
+    for (size_t i = 0; i < sizeof(rec); i++) ((uint8_t*)&rec)[i] = 0;
+
+    rec.tabIndex   = tabIndex;
+    rec.isDirty    = 0;
+    rec.hTabCtrl   = (uint64_t)(uintptr_t)hTabCtrl;
+    rec.hEditorWnd = (uint64_t)(uintptr_t)hEditorWnd;
+    CopyWideSafe(rec.filePath, wFilePath, 260);
+    CopyWideSafe(rec.tabTitle, wTitle, 64);
+
+    uint64_t slotKey = MakeTabSlotKey(hTabCtrl, tabIndex);
+    _FG_SetEx(FG_NS_USER, slotKey, &rec, sizeof(AVIS_TAB_RECORD));
+
+    if (hEditorWnd) {
+        _FG_SetEx(FG_NS_USER, (uint64_t)(uintptr_t)hEditorWnd, &rec, sizeof(AVIS_TAB_RECORD));
+    }
+    if (wFilePath && wFilePath[0] != 0) {
+        _FG_SetEx(FG_NS_ID64, HashPath64W(wFilePath), &rec, sizeof(AVIS_TAB_RECORD));
+    }
+    return 1;
+}
+
+AVIS_TRACK_API int AVIS_CALL AvisTrack_FindOpenFileW(const AVIS_WCHAR* wFilePath, AVIS_TAB_RECORD* outRec) {
+    if (!wFilePath || wFilePath[0] == 0) return -1;
+    AVIS_TAB_RECORD* found = (AVIS_TAB_RECORD*)_FG_GetEx(FG_NS_ID64, HashPath64W(wFilePath));
+    if (found && PathEqualsNoCaseW(found->filePath, wFilePath)) {
+        if (outRec) CopyMem(outRec, found, sizeof(AVIS_TAB_RECORD));
+        return found->tabIndex;
+    }
+    return -1;
+}
+
+AVIS_TRACK_API int AVIS_CALL AvisTrack_GetTabByIndex(AVIS_HANDLE hTabCtrl, int tabIndex, AVIS_TAB_RECORD* outRec) {
+    AVIS_TAB_RECORD* found = (AVIS_TAB_RECORD*)_FG_GetEx(FG_NS_USER, MakeTabSlotKey(hTabCtrl, tabIndex));
+    if (!found) return 0;
+    if (outRec) CopyMem(outRec, found, sizeof(AVIS_TAB_RECORD));
+    return 1;
+}
+
+AVIS_TRACK_API AVIS_HANDLE AVIS_CALL AvisTrack_GetTabEditorHwnd(AVIS_HANDLE hTabCtrl, int tabIndex) {
+    AVIS_TAB_RECORD rec;
+    if (!AvisTrack_GetTabByIndex(hTabCtrl, tabIndex, &rec)) return NULL;
+    return (AVIS_HANDLE)(uintptr_t)rec.hEditorWnd;
+}
+
+AVIS_TRACK_API int AVIS_CALL AvisTrack_SetTabDirty(AVIS_HANDLE hTabCtrl, int tabIndex, int isDirty) {
+    AVIS_TAB_RECORD* found = (AVIS_TAB_RECORD*)_FG_GetEx(FG_NS_USER, MakeTabSlotKey(hTabCtrl, tabIndex));
+    if (!found) return 0;
+    found->isDirty = isDirty;
+    if (found->hEditorWnd) {
+        AVIS_TAB_RECORD* byEd = (AVIS_TAB_RECORD*)_FG_GetEx(FG_NS_USER, found->hEditorWnd);
+        if (byEd) byEd->isDirty = isDirty;
+    }
+    if (found->filePath[0] != 0) {
+        AVIS_TAB_RECORD* byPath = (AVIS_TAB_RECORD*)_FG_GetEx(FG_NS_ID64, HashPath64W(found->filePath));
+        if (byPath) byPath->isDirty = isDirty;
+    }
+    return 1;
+}
+
+AVIS_TRACK_API int AVIS_CALL AvisTrack_CloseTab(AVIS_HANDLE hTabCtrl, int tabIndex) {
+    uint64_t slotKey = MakeTabSlotKey(hTabCtrl, tabIndex);
+    AVIS_TAB_RECORD* found = (AVIS_TAB_RECORD*)_FG_GetEx(FG_NS_USER, slotKey);
+    if (!found) return 0;
+    if (found->hEditorWnd) _FG_DelEx(FG_NS_USER, found->hEditorWnd);
+    if (found->filePath[0] != 0) _FG_DelEx(FG_NS_ID64, HashPath64W(found->filePath));
+    _FG_DelEx(FG_NS_USER, slotKey);
+    return 1;
+}
+
+AVIS_TRACK_API int AVIS_CALL AvisTrack_GetTabCount(AVIS_HANDLE hTabCtrl) {
+    if (!g_matrices[FG_NS_USER]) return 0;
+    uint64_t targetTab = (uint64_t)(uintptr_t)hTabCtrl;
+    int count = 0;
+    for (int r = 0; r < 256; r++) {
+        for (int c = 0; c < 256; c++) {
+            FG_ENTRY* cur = g_matrices[FG_NS_USER][r][c];
+            while (cur) {
+                if ((cur->key & 0x8000000000000000ULL) != 0 && cur->size == sizeof(AVIS_TAB_RECORD)) {
+                    AVIS_TAB_RECORD* rec = (AVIS_TAB_RECORD*)cur->data;
+                    if (rec && rec->hTabCtrl == targetTab) count++;
+                }
+                cur = cur->next;
+            }
+        }
+    }
+    return count;
+}
+=== FILE: tracker\avis_tracker.def ===
+LIBRARY avis_tracker
+EXPORTS
+    MW_WINS DATA
+    MW_GDI  DATA
+    MW_KERN DATA
+    MW_MODS DATA
+    MW_REG  DATA
+    MW_IDS  DATA
+    InitTrackerEngine
+    ShutdownTrackerEngine
+    AvisTrack_IsRootLinked
+    _FG_LetEx
+    _FG_GetEx
+    _FG_SetEx
+    _FG_DelEx
+    _FG_Let
+    _FG_Get
+    _FG_Set
+    AvisTrack_RegisterTab

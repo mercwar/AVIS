@@ -1,0 +1,95 @@
+<?php
+// bin/batch_actions.avis
+
+class AvisBatchActions {
+    private object $win;
+    private object $runner;
+    private array $batchKeys = [];
+
+    public function __construct(object $win, object $runner) {
+        $this->win    = $win;
+        $this->runner = $runner;
+
+        $this->win->onAction(function (string $action): void {
+            $this->dispatch($action);
+        });
+
+        $this->reloadDbBatches();
+    }
+
+    public function reloadDbBatches(): void {
+        $this->win->listClear('scriptList');
+        $map = $this->runner->getDbBatchNames();
+        $this->batchKeys = array_keys($map);
+
+        foreach ($map as $displayLabel) {
+            $this->win->listAdd($displayLabel, 'scriptList');
+        }
+    }
+
+    public function dispatch(string $action): void {
+        switch ($action) {
+            case 'runSelectedBatch':
+                $name = $this->getSelectedBatchName();
+                if ($name !== null) {
+                    $this->runner->runDbBatch($name, '', $this->win);
+                }
+                break;
+            case 'saveInputAsBatch':
+            case 'saveOrRunInput':
+                if ($this->runner->isRecording() && $action === 'saveInputAsBatch') {
+                    $this->runner->stopAndSaveRobot($this->win);
+                    break;
+                }
+
+                $raw = trim($this->win->readText('inputBox'));
+                $this->win->setText('', 'inputBox');
+
+                if ($raw === '') {
+                    if ($this->runner->isRecording()) {
+                        $this->runner->stopAndSaveRobot($this->win);
+                    } else {
+                        $this->win->log("[TIP] Type 'record <cat/Name>' or 'recordrun <cat/Name>' to start the batch robot.\r\n");
+                    }
+                    return;
+                }
+
+                if (!$this->runner->isRecording() && str_contains($raw, '|')) {
+                    [$label, $cmds] = explode('|', $raw, 2);
+                    if ($this->runner->saveDbBatch($label, $cmds, $this->win)) {
+                        $this->reloadDbBatches();
+                    }
+                } elseif (!$this->runner->isRecording() && $action === 'saveInputAsBatch') {
+                    $this->runner->startRobotRecord($raw, true, $this->win);
+                } else {
+                    $this->runner->executeTarget($raw, $this->win);
+                }
+                break;
+
+
+            case 'deleteSelectedBatch':
+                $name = $this->getSelectedBatchName();
+                if ($name !== null && $this->runner->deleteDbBatch($name, $this->win)) {
+                    $this->reloadDbBatches();
+                }
+                break;
+
+            case 'reloadBatchIni':
+                $this->win->reloadBindings();
+                $this->reloadDbBatches();
+                $this->win->log("[OK] Refreshed DB batch list.\r\n");
+                break;
+
+            case 'clearOutputLog':
+                $this->win->clearLog();
+                break;
+        }
+    }
+
+    private function getSelectedBatchName(): ?string {
+        $idx = $this->win->listGetSel('scriptList');
+        return ($idx >= 0 && isset($this->batchKeys[$idx])) ? $this->batchKeys[$idx] : null;
+    }
+}
+
+return AvisBatchActions::class;

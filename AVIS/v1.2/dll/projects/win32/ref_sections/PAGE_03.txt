@@ -1,0 +1,140 @@
+﻿=== WIN32 | PAGE 03 ===
+    strncpy(buf, stmt, sizeof(buf) - 1);
+    *(buf + sizeof(buf) - 1) = '\0';
+    Trim(buf);
+
+    if (strpbrk(buf, "\"\\{}#") != NULL) return;
+
+    char* openP = strchr(buf, '(');
+    char* closeP = strrchr(buf, ')');
+    if (!openP || !closeP || closeP < openP) return;
+
+    *openP = '\0';
+    *closeP = '\0';
+
+    char left[512], paramStr[1536];
+    strncpy(left, buf, sizeof(left) - 1); *(left + sizeof(left) - 1) = '\0';
+    strncpy(paramStr, openP + 1, sizeof(paramStr) - 1); *(paramStr + sizeof(paramStr) - 1) = '\0';
+    StripSalAnnotations(left);
+    Trim(left);
+
+    size_t len = strlen(left);
+    if (len == 0) return;
+    char* fnStart = left + len;
+    while (fnStart > left && (isalnum((unsigned char)*(fnStart - 1)) || *(fnStart - 1) == '_')) {
+        fnStart--;
+    }
+    if (!IsIdent(fnStart)) return;
+
+    char fnName[96], retType[64];
+    strncpy(fnName, fnStart, 95);
+    *(fnName + 95) = '\0';
+    *fnStart = '\0';
+    Trim(left);
+    if (*left == '\0') strcpy(retType, "void");
+    else strncpy(retType, left, 63);
+    *(retType + 63) = '\0';
+
+    if (g_funcCount >= MAX_FUNCS) return;
+    FuncEntry* fe = g_funcs + g_funcCount;
+    memset(fe, 0, sizeof(FuncEntry));
+    strcpy(fe->name, fnName);
+    strcpy(fe->retType, retType);
+
+    Trim(paramStr);
+    if (*paramStr != '\0' && strcmp(paramStr, "void") != 0 && strcmp(paramStr, "VOID") != 0) {
+        char* ctx = NULL;
+        char* ptok = strtok_s(paramStr, ",", &ctx);
+        while (ptok && fe->paramCount < MAX_PARAMS) {
+            char pclean[256];
+            strncpy(pclean, ptok, sizeof(pclean) - 1);
+            *(pclean + sizeof(pclean) - 1) = '\0';
+            StripSalAnnotations(pclean);
+            Trim(pclean);
+
+            char* sp = strrchr(pclean, ' ');
+            char* star = strrchr(pclean, '*');
+            if (sp && (!star || sp > star)) {
+                char* ident = sp + 1;
+                if (IsIdent(ident)) *sp = '\0';
+            } else if (star && IsIdent(star + 1)) {
+                *(star + 1) = '\0';
+            }
+            Trim(pclean);
+            if (*pclean == '\0') strcpy(pclean, "INT_PTR");
+            char* dstParam = *(fe->paramTypes + fe->paramCount);
+            strncpy(dstParam, pclean, 63);
+            *(dstParam + 63) = '\0';
+            fe->paramCount++;
+            ptok = strtok_s(NULL, ",", &ctx);
+        }
+    }
+    g_funcCount++;
+}
+
+static void ParsePreprocessedFile(const char* ppPath) {
+    FILE* fp = fopen(ppPath, "r");
+    if (!fp) return;
+
+    char rawChunk[2048];
+    char line[8192];
+    int inStruct = 0, inEnum = 0, braceDepth = 0;
+    long long enumNextVal = 0;
+    char curFieldNames[128][96];
+    char curFieldTypes[128][64];
+    int curFieldCount = 0;
+    char stmtBuf[4096] = {0};
+
+    while (fgets(rawChunk, sizeof(rawChunk), fp)) {
+        *line = '\0';
+        strncat(line, rawChunk, sizeof(line) - 1);
+
+        while (1) {
+            size_t curL = strlen(line);
+            while (curL > 0 && (*(line + curL - 1) == '\r' || *(line + curL - 1) == '\n')) {
+                *(line + --curL) = '\0';
+            }
+            if (curL > 0 && *(line + curL - 1) == '\\') {
+                *(line + --curL) = ' ';
+                if (!fgets(rawChunk, sizeof(rawChunk), fp)) break;
+                strncat(line, rawChunk, sizeof(line) - strlen(line) - 1);
+            } else {
+                break;
+            }
+        }
+
+        char* p = line;
+        while (*p && isspace((unsigned char)*p)) p++;
+        if (*p == '\0') continue;
+
+        if (*p == '#') {
+            if (strncmp(p, "#define ", 8) == 0 || strncmp(p, "#define\t", 8) == 0) {
+                p += 8;
+                while (*p && isspace((unsigned char)*p)) p++;
+                char name[96];
+                int n = 0;
+                while (*p && (isalnum((unsigned char)*p) || *p == '_')) {
+                    if (n < 95) *(name + n++) = *p;
+                    p++;
+                }
+                *(name + n) = '\0';
+                if (n > 0 && *p != '(') {
+                    long long val = 0;
+                    if (EvalIntExpr(p, &val)) AddConst(name, val);
+                }
+            }
+            continue;
+        }
+
+        if (!inStruct && !inEnum && (strncmp(p, "enum ", 5) == 0 || strncmp(p, "typedef enum", 12) == 0) && strchr(p, '{')) {
+            inEnum = 1;
+            enumNextVal = 0;
+            continue;
+        }
+        if (inEnum) {
+            if (strchr(p, '}')) {
+                inEnum = 0;
+                continue;
+            }
+            char item[256];
+            strncpy(item, p, sizeof(item) - 1);

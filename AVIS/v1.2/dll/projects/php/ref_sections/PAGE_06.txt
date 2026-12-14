@@ -1,0 +1,140 @@
+﻿=== PHP | PAGE 06 ===
+    if (st) st->streamWritePos = 0;
+}
+
+AVIS_PHP_API uint32_t AVIS_CALL AvisPhp_StreamReadW(AVIS_WCHAR* outWideBuf, int maxChars) {
+    if (!outWideBuf || maxChars <= 0) return g_streamLen;
+    if (g_streamLen == 0) {
+        outWideBuf[0] = 0;
+        return 0;
+    }
+    int n = AvisPhp_Utf8ToWide(g_streamBuf, outWideBuf, maxChars);
+    return (n > 0) ? (uint32_t)(n - 1) : 0;
+}
+
+AVIS_PHP_API int AVIS_CALL AvisPhp_StreamFlushToFileW(const AVIS_WCHAR* wOutFilePath) {
+    if (!wOutFilePath || !wOutFilePath[0]) return 0;
+    AVIS_HANDLE hFio = GetModuleHandleW(L"avis_fio.dll");
+    if (!hFio) hFio = GetModuleHandleW(L"ext\\avis_fio.dll");
+    if (!hFio) return 0;
+
+    PFN_FioWriteAllUtf8W fnWrite = (PFN_FioWriteAllUtf8W)GetProcAddress(hFio, "AvisFio_WriteAllUtf8W");
+    if (!fnWrite) return 0;
+
+    return fnWrite(wOutFilePath, g_streamBuf, g_streamLen);
+}
+
+AVIS_PHP_API int AVIS_CALL AvisPhp_StreamPushToHwnd(AVIS_HANDLE targetHwnd) {
+    if (!targetHwnd) return 0;
+    AVIS_FN4 fnSendMsg = (AVIS_FN4)AvisPhp_Win32Proc("SendMessageW");
+    AVIS_FN0 fnGetHeap = (AVIS_FN0)AvisPhp_Win32Proc("GetProcessHeap");
+    AVIS_FN3 fnAlloc   = (AVIS_FN3)AvisPhp_Win32Proc("HeapAlloc");
+    AVIS_FN3 fnFree    = (AVIS_FN3)AvisPhp_Win32Proc("HeapFree");
+    if (!fnSendMsg || !fnGetHeap || !fnAlloc || !fnFree) return 0;
+
+    int maxChars = (int)g_streamLen + 4;
+    AVIS_INT_PTR heap = fnGetHeap();
+    AVIS_WCHAR* wideTmp = (AVIS_WCHAR*)fnAlloc(heap, 0x08, (AVIS_INT_PTR)maxChars * sizeof(AVIS_WCHAR));
+    if (!wideTmp) return 0;
+
+    AvisPhp_Utf8ToWide(g_streamBuf, wideTmp, maxChars);
+    fnSendMsg((AVIS_INT_PTR)targetHwnd, 12, 0, (AVIS_INT_PTR)wideTmp); // 12 = WM_SETTEXT
+    fnFree(heap, 0, (AVIS_INT_PTR)wideTmp);
+
+    AVIS_PHP_INSTANCE* st = AvisPhp_GetState();
+    if (st) st->targetHwnd = (uint64_t)(uintptr_t)targetHwnd;
+    return (int)g_streamLen;
+}
+
+AVIS_PHP_API int AVIS_CALL AvisPhp_SetCData(const void* pData, uint32_t byteSize) {
+    if (!pData || byteSize == 0) {
+        g_cdataLen = 0;
+        return 1;
+    }
+    if (byteSize > AVIS_PHP_STREAM_CAP) byteSize = AVIS_PHP_STREAM_CAP;
+    const uint8_t* src = (const uint8_t*)pData;
+    for (uint32_t i = 0; i < byteSize; i++) g_cdataBuf[i] = src[i];
+    g_cdataLen = byteSize;
+
+    AVIS_PHP_INSTANCE* st = AvisPhp_GetState();
+    if (st) st->cdataPayloadSize = g_cdataLen;
+    AvisPhp_SyncSessionToTracker();
+    return 1;
+}
+
+AVIS_PHP_API uint32_t AVIS_CALL AvisPhp_GetCData(void* outBuf, uint32_t maxBytes) {
+    if (!outBuf || maxBytes == 0) return g_cdataLen;
+    uint32_t toCopy = (g_cdataLen < maxBytes) ? g_cdataLen : maxBytes;
+    uint8_t* dst = (uint8_t*)outBuf;
+    for (uint32_t i = 0; i < toCopy; i++) dst[i] = g_cdataBuf[i];
+    return toCopy;
+}
+=== FILE: php\build_avis_php.bat ===
+@echo off
+setlocal EnableDelayedExpansion
+set "ROOT=%~dp0"
+if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
+
+where cl.exe >nul 2>&1
+if errorlevel 1 (
+    set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+    if exist "!VSWHERE!" (
+        for /f "usebackq tokens=*" %%I in (`"!VSWHERE!" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do (
+            set "VS_PATH=%%I"
+        )
+    )
+    if defined VS_PATH (
+        if exist "!VS_PATH!\VC\Auxiliary\Build\vcvars64.bat" (
+            call "!VS_PATH!\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1
+        )
+    )
+)
+
+where cl.exe >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] MSVC toolchain not found.
+    pause
+    exit /b 1
+)
+
+set "REDIST=%ROOT%\redist"
+set "AVIS_EXT=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\ext"
+
+set "AVIS_ROOT_INC=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\dll\projects\root"
+set "AVIS_TRACK_INC=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\dll\projects\tracker"
+set "AVIS_FIO_INC=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\dll\projects\avis_fio"
+set "AVIS_JSON_INC=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\dll\projects\json"
+set "AVIS_CON_INC=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\dll\projects\console"
+
+if not exist "%AVIS_ROOT_INC%\avis_root.h" set "AVIS_ROOT_INC=%ROOT%\..\root"
+if not exist "%AVIS_TRACK_INC%\avis_tracker.h" set "AVIS_TRACK_INC=%ROOT%\..\avis_tracker"
+if not exist "%AVIS_FIO_INC%\avis_fio.h" set "AVIS_FIO_INC=%ROOT%\..\fio"
+if not exist "%AVIS_JSON_INC%\avis_json.h" set "AVIS_JSON_INC=%ROOT%\..\json"
+if not exist "%AVIS_CON_INC%\avis_console.h" set "AVIS_CON_INC=%ROOT%\..\console"
+
+rem Auto-discover php.h anywhere under %ROOT% or dc2win_bk
+set "PHP_INC="
+for /f "delims=" %%F in ('dir /s /b "%ROOT%\php.h" 2^>nul') do (
+    set "MAIN_DIR=%%~dpF"
+    if "!MAIN_DIR:~-1!"=="\" set "MAIN_DIR=!MAIN_DIR:~0,-1!"
+    for %%P in ("!MAIN_DIR!\..") do set "PHP_INC=%%~fP"
+)
+if not defined PHP_INC (
+    for /f "delims=" %%F in ('dir /s /b "C:\Mercwar-AI\dc2win\dc2win_bk\php.h" 2^>nul') do (
+        set "MAIN_DIR=%%~dpF"
+        if "!MAIN_DIR:~-1!"=="\" set "MAIN_DIR=!MAIN_DIR:~0,-1!"
+        for %%P in ("!MAIN_DIR!\..") do set "PHP_INC=%%~fP"
+    )
+)
+
+if not defined PHP_INC (
+    echo [ERROR] php.h not found anywhere under %ROOT% or C:\Mercwar-AI\dc2win\dc2win_bk\
+    echo [HINT] Extract your PHP 8.5 Development Pack ^(php-devel-pack-8.5.x-nts-Win32-vs17-x64.zip^) into %ROOT%\php-dev\
+    pause
+    exit /b 1
+)
+
+rem Auto-discover php8.lib or php8ts.lib
+set "PHP_LIB="
+for /f "delims=" %%L in ('dir /s /b "%ROOT%\php8*.lib" 2^>nul') do set "PHP_LIB=%%L"
+if not defined PHP_LIB (

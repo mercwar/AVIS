@@ -1,0 +1,140 @@
+﻿=== PAGE 12 ===
+    if exist "%BOOT_LOG%" type "%BOOT_LOG%"
+    pause
+    exit /b 1
+)
+
+echo [2/6] Compiling wv2_reader_panel.bin...
+rundll32.exe "%AVIS_DLL%",Avis_Entry -c "%WV2_SRC%" -o "%WV2_BIN%"
+if not exist "%WV2_BIN%" (
+    echo [ERROR] Failed to produce %WV2_BIN%
+    if exist "%BOOT_LOG%" type "%BOOT_LOG%"
+    pause
+    exit /b 1
+)
+
+echo [3/6] Compiling wv2_json_host.bin...
+rundll32.exe "%AVIS_DLL%",Avis_Entry -c "%HOST_SRC%" -o "%HOST_BIN%"
+if not exist "%HOST_BIN%" (
+    echo [ERROR] Failed to produce %HOST_BIN%
+    if exist "%BOOT_LOG%" type "%BOOT_LOG%"
+    pause
+    exit /b 1
+)
+
+echo [4/6] Compiling mdi_win32_ffi.bin...
+rundll32.exe "%AVIS_DLL%",Avis_Entry -c "%MDI_FFI_SRC%" -o "%MDI_FFI_BIN%"
+if not exist "%MDI_FFI_BIN%" (
+    echo [ERROR] Failed to produce %MDI_FFI_BIN%
+    if exist "%BOOT_LOG%" type "%BOOT_LOG%"
+    pause
+    exit /b 1
+)
+
+echo [5/6] Compiling mdi_workspace.bin...
+rundll32.exe "%AVIS_DLL%",Avis_Entry -c "%MDI_WS_SRC%" -o "%MDI_WS_BIN%"
+if not exist "%MDI_WS_BIN%" (
+    echo [ERROR] Failed to produce %MDI_WS_BIN%
+    if exist "%BOOT_LOG%" type "%BOOT_LOG%"
+    pause
+    exit /b 1
+)
+
+echo [6/6] Launching mdi_host.avis...
+rundll32.exe "%AVIS_DLL%",Avis_Entry "%MDI_SRC%"
+
+if exist "%BOOT_LOG%" (
+    echo.
+    echo [LOG] %BOOT_LOG%:
+    type "%BOOT_LOG%"
+)
+
+pause
+endlocal
+=== FILE: import_php.bat ===
+@echo off
+setlocal
+
+set "BASE=C:\Mercwar-AI\dc2win\dc2win_bk"
+set "AVIS_ROOT=%BASE%\AVIS"
+set "PROJ=%AVIS_ROOT%\v1.1"
+set "SRC_PHP_DEV=%BASE%\dc2php\php-dev\php-8.5.13-devel-vs17-x64"
+set "SRC_PHP_BIN=%BASE%\dc2php\php"
+set "DST_PHP_DIR=%AVIS_ROOT%\php"
+
+if not exist "%SRC_PHP_DEV%\include" (
+    echo [ERROR] Source PHP SDK include folder not found: %SRC_PHP_DEV%\include
+    pause
+    exit /b 1
+)
+
+if not exist "%PROJ%\php-dev\include" mkdir "%PROJ%\php-dev\include"
+if not exist "%PROJ%\php-dev\lib" mkdir "%PROJ%\php-dev\lib"
+if not exist "%DST_PHP_DIR%\ext" mkdir "%DST_PHP_DIR%\ext"
+if not exist "%AVIS_ROOT%\ext" mkdir "%AVIS_ROOT%\ext"
+
+echo [1/4] Copying PHP 8.5.13 Dev headers to %PROJ%\php-dev\include...
+xcopy /e /i /y /q "%SRC_PHP_DEV%\include" "%PROJ%\php-dev\include\" >nul
+if errorlevel 1 (
+    echo [ERROR] Failed to copy PHP Dev headers.
+    pause
+    exit /b 1
+)
+
+echo [2/4] Copying PHP 8.5.13 Dev .lib files to %PROJ%\php-dev\lib...
+copy /y "%SRC_PHP_DEV%\lib\*.lib" "%PROJ%\php-dev\lib\" >nul
+if errorlevel 1 (
+    echo [ERROR] Failed to copy .lib files from %SRC_PHP_DEV%\lib.
+    pause
+    exit /b 1
+)
+
+echo [3/4] Copying all PHP runtime DLLs and php.ini to %DST_PHP_DIR%...
+copy /y "%SRC_PHP_BIN%\*.dll" "%DST_PHP_DIR%\" >nul
+if errorlevel 1 (
+    echo [ERROR] Failed to copy DLLs from %SRC_PHP_BIN%.
+    pause
+    exit /b 1
+)
+if exist "%SRC_PHP_BIN%\php.ini" copy /y "%SRC_PHP_BIN%\php.ini" "%DST_PHP_DIR%\" >nul
+
+echo [4/4] Copying standard PHP extensions to %DST_PHP_DIR%\ext...
+if exist "%SRC_PHP_BIN%\ext" (
+    xcopy /e /i /y /q "%SRC_PHP_BIN%\ext" "%DST_PHP_DIR%\ext\" >nul
+)
+
+echo.
+echo [DONE] PHP 8.5.13 SDK in %PROJ%\php-dev and runtime DLLs in %DST_PHP_DIR%!
+pause
+endlocal
+=== FILE: install.bat ===
+@echo off
+setlocal EnableDelayedExpansion
+
+set "PROJ_DIR=%~dp0"
+if "%PROJ_DIR:~-1%"=="\" set "PROJ_DIR=%PROJ_DIR:~0,-1%"
+for %%I in ("%PROJ_DIR%\..") do set "AVIS_ROOT=%%~fI"
+
+set "DLL_PATH=%AVIS_ROOT%\ext\avis.dll"
+set "ICON_PATH=%PROJ_DIR%\favi-con.ico"
+set "TEST_AVIS=%PROJ_DIR%\test_boot.avis"
+set "BOOT_LOG=%AVIS_ROOT%\ext\dll_boot.log"
+
+if not exist "%DLL_PATH%" (
+    echo [ERROR] avis.dll not found at: %DLL_PATH%
+    echo         Run build_avis.bat first.
+    pause
+    exit /b 1
+)
+
+echo [1/3] Registering .avis file association under HKCU...
+reg add "HKCU\Software\Classes\.avis" /ve /d "Mercwar.AvisScript" /f >nul
+if errorlevel 1 (
+    echo [ERROR] Failed to write .avis registry key.
+    pause
+    exit /b 1
+)
+
+reg add "HKCU\Software\Classes\Mercwar.AvisScript" /ve /d "AVIS PHP Script" /f >nul
+reg add "HKCU\Software\Classes\Mercwar.AvisScript\shell\open\command" /ve /d "rundll32.exe \"%DLL_PATH%\",Avis_Entry \"%%1\"" /f >nul
+

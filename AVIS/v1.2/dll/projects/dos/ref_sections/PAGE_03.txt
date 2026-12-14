@@ -1,0 +1,140 @@
+﻿=== DOS | PAGE 03 ===
+    }
+
+    CloseHandle(hOutRead);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+
+    DWORD exitCode = 0;
+    GetExitCodeProcess(pi.hProcess, &exitCode);
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+
+    if (rawOut) {
+        if (outCaptureBuf && maxChars > 0 && len > 0) {
+            MultiByteToWideChar(CP_UTF8, 0, rawOut, -1, outCaptureBuf, maxChars);
+            outCaptureBuf[maxChars - 1] = 0;
+        }
+        free(rawOut);
+    }
+
+    return (int)exitCode;
+}
+AVIS_DOS_API int AVIS_CALL AvisDos_RunDbBatchW(AVIS_HANDLE hSession, const AVIS_WCHAR* wBatchName, const AVIS_WCHAR* wArgs, AVIS_WCHAR* outCaptureBuf, int maxChars) {
+    if (outCaptureBuf && maxChars > 0) outCaptureBuf[0] = 0;
+    AVIS_HANDLE sess = hSession ? hSession : g_activeSession;
+    if (!sess || !wBatchName || !wBatchName[0]) return -1;
+
+    char* bodyUtf8 = (char*)calloc(32768, 1);
+    if (!bodyUtf8) return -1;
+
+    if (!AvisDos_GetBatchBodyUtf8W(sess, wBatchName, bodyUtf8, 32768)) {
+        free(bodyUtf8);
+        if (outCaptureBuf && maxChars > 0) {
+            _snwprintf(outCaptureBuf, (size_t)(maxChars - 1), L"[ERR] Batch '%s' not found in workspace DB.\r\n", wBatchName);
+        }
+        return -1;
+    }
+
+    _FG_SetEx(FG_NS_DOS_BATCH, HashWide64(L"last_batch"), (void*)wBatchName, (uint32_t)((wcslen(wBatchName) + 1) * sizeof(AVIS_WCHAR)));
+
+    char argsUtf8[4096] = {0};
+    if (wArgs && wArgs[0]) {
+        WideCharToMultiByte(CP_UTF8, 0, wArgs, -1, argsUtf8, sizeof(argsUtf8), NULL, NULL);
+    }
+
+    char* pipedScript = (char*)calloc(65536, 1);
+    if (!pipedScript) {
+        free(bodyUtf8);
+        return -1;
+    }
+
+    const char* src = bodyUtf8;
+    size_t dstPos = 0;
+    size_t argLen = strlen(argsUtf8);
+
+    while (*src && dstPos + 2 < 65536) {
+        if (src[0] == '%' && src[1] == '*') {
+            if (dstPos + argLen + 2 < 65536) {
+                memcpy(pipedScript + dstPos, argsUtf8, argLen);
+                dstPos += argLen;
+            }
+            src += 2;
+        } else {
+            pipedScript[dstPos++] = *src++;
+        }
+    }
+    pipedScript[dstPos] = 0;
+
+    int rc = AvisDos_PipeExecUtf8(pipedScript, NULL, outCaptureBuf, maxChars);
+
+    free(pipedScript);
+    free(bodyUtf8);
+    return rc;
+}
+
+AVIS_DOS_API int AVIS_CALL AvisDos_ExecCmdW(const AVIS_WCHAR* wDosCmd, AVIS_WCHAR* outCaptureBuf, int maxChars) {
+    if (!wDosCmd || !wDosCmd[0]) return -1;
+    char cmdUtf8[8192] = {0};
+    WideCharToMultiByte(CP_UTF8, 0, wDosCmd, -1, cmdUtf8, sizeof(cmdUtf8), NULL, NULL);
+    return AvisDos_PipeExecUtf8(cmdUtf8, NULL, outCaptureBuf, maxChars);
+}
+=== FILE: dos\avis_dos.def ===
+LIBRARY avis_dos
+EXPORTS
+    AvisDos_BindSession
+    AvisDos_InitBatchTable
+    AvisDos_SaveBatchW
+    AvisDos_DeleteBatchW
+    AvisDos_ListBatchesJsonUtf8
+    AvisDos_GetBatchBodyUtf8W
+    AvisDos_PipeExecUtf8
+    AvisDos_RunDbBatchW
+    AvisDos_ExecCmdW
+=== FILE: dos\avis_dos.h ===
+#ifndef AVIS_DOS_H
+#define AVIS_DOS_H
+
+#include "..\root\avis_root.h"
+#include "..\tracker\avis_tracker.h"
+#include "..\fio\avis_fio.h"
+#include "..\sql\avis_sql.h"
+#include "..\sql\avis_session.h"
+
+#if defined(AVIS_DOS_EXPORTS)
+  #define AVIS_DOS_API __declspec(dllexport)
+#else
+  #define AVIS_DOS_API __declspec(dllimport)
+#endif
+
+#define FG_NS_DOS_BATCH  0x444F5310ULL
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// Session binding & DB table setup
+AVIS_DOS_API int  AVIS_CALL AvisDos_BindSession(AVIS_HANDLE hSession);
+AVIS_DOS_API int  AVIS_CALL AvisDos_InitBatchTable(AVIS_HANDLE hSession);
+
+// Database-backed batch CRUD (exclusively DB-stored)
+AVIS_DOS_API int  AVIS_CALL AvisDos_SaveBatchW(AVIS_HANDLE hSession, const AVIS_WCHAR* wBatchName, const AVIS_WCHAR* wCategory, const AVIS_WCHAR* wScriptBody);
+AVIS_DOS_API int  AVIS_CALL AvisDos_DeleteBatchW(AVIS_HANDLE hSession, const AVIS_WCHAR* wBatchName);
+AVIS_DOS_API int  AVIS_CALL AvisDos_ListBatchesJsonUtf8(AVIS_HANDLE hSession, char* outJsonBuf, int maxJsonBytes);
+AVIS_DOS_API int  AVIS_CALL AvisDos_GetBatchBodyUtf8W(AVIS_HANDLE hSession, const AVIS_WCHAR* wBatchName, char* outBodyBuf, int maxBodyBytes);
+
+// Pure pipe execution (streams DB batch script straight into cmd.exe stdin pipe & captures stdout/stderr)
+AVIS_DOS_API int  AVIS_CALL AvisDos_PipeExecUtf8(const char* scriptUtf8, const AVIS_WCHAR* wWorkDir, AVIS_WCHAR* outCaptureBuf, int maxChars);
+AVIS_DOS_API int  AVIS_CALL AvisDos_RunDbBatchW(AVIS_HANDLE hSession, const AVIS_WCHAR* wBatchName, const AVIS_WCHAR* wArgs, AVIS_WCHAR* outCaptureBuf, int maxChars);
+AVIS_DOS_API int  AVIS_CALL AvisDos_ExecCmdW(const AVIS_WCHAR* wDosCmd, AVIS_WCHAR* outCaptureBuf, int maxChars);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // AVIS_DOS_H
+=== FILE: dos\build_avis_dos.bat ===
+@echo off
+setlocal EnableDelayedExpansion
+set "PROJ_DIR=%~dp0"
+if "%PROJ_DIR:~-1%"=="\" set "PROJ_DIR=%PROJ_DIR:~0,-1%"
+

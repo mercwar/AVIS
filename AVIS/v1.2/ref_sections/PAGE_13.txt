@@ -1,0 +1,33 @@
+﻿=== PAGE 13 ===
+echo [2/3] Configuring icon and refreshing Explorer cache...
+if exist "%ICON_PATH%" (
+    reg add "HKCU\Software\Classes\Mercwar.AvisScript\DefaultIcon" /ve /d "\"%ICON_PATH%\",0" /f >nul
+)
+ie4uinit.exe -show >nul 2>&1
+
+echo [3/3] Launching test_boot.avis via avis.dll...
+if exist "%TEST_AVIS%" (
+    rundll32.exe "%DLL_PATH%",Avis_Entry "%TEST_AVIS%"
+) else (
+    echo [WARN] test_boot.avis not found at: %TEST_AVIS%
+    rundll32.exe "%DLL_PATH%",Avis_Entry
+)
+
+if exist "%PROJ_DIR%\boot_ok.txt" (
+    echo.
+    echo [RESULT] Output from PHP runtime:
+    type "%PROJ_DIR%\boot_ok.txt"
+    echo.
+)
+
+if exist "%BOOT_LOG%" (
+    echo.
+    echo [LOG] %BOOT_LOG%:
+    type "%BOOT_LOG%"
+    echo.
+)
+
+echo.
+echo [DONE] avis.dll registered and tested. Double-clicking any .avis file in Explorer will now run it via avis.dll.
+pause
+endlocal

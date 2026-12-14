@@ -1,0 +1,140 @@
+﻿=== MSVC | PAGE 03 ===
+    if (!ResolveWindowsSdkFromRegistry()) return 0;
+
+    wchar_t msvcBase[MAX_PATH];
+    _snwprintf_s(msvcBase, MAX_PATH, _TRUNCATE, L"%s\\VC\\Tools\\MSVC", vsDir);
+
+    wchar_t toolsVer[64] = { 0 };
+    if (!FindLatestSubdirW(msvcBase, toolsVer, 64)) return 0;
+
+    _snwprintf_s(g_vcToolsDir, MAX_PATH, _TRUNCATE, L"%s\\%s", msvcBase, toolsVer);
+
+    wchar_t oldPath[32768] = { 0 };
+    GetEnvironmentVariableW(L"PATH", oldPath, 32768);
+
+    wchar_t newPath[32768];
+    _snwprintf_s(newPath, 32768, _TRUNCATE,
+        L"%s\\bin\\Hostx64\\x64;%s\\bin\\%s\\x64;%s\\bin\\x64;%s",
+        g_vcToolsDir, g_winSdkDir, g_winSdkVer, g_winSdkDir, oldPath);
+
+    wchar_t newInc[16384];
+    _snwprintf_s(newInc, 16384, _TRUNCATE,
+        L"%s\\include;%s\\atlmfc\\include;%s\\Include\\%s\\ucrt;%s\\Include\\%s\\um;%s\\Include\\%s\\shared;%s\\Include\\%s\\winrt",
+        g_vcToolsDir, g_vcToolsDir,
+        g_winSdkDir, g_winSdkVer,
+        g_winSdkDir, g_winSdkVer,
+        g_winSdkDir, g_winSdkVer,
+        g_winSdkDir, g_winSdkVer);
+
+    wchar_t newLib[16384];
+    _snwprintf_s(newLib, 16384, _TRUNCATE,
+        L"%s\\lib\\x64;%s\\atlmfc\\lib\\x64;%s\\Lib\\%s\\ucrt\\x64;%s\\Lib\\%s\\um\\x64",
+        g_vcToolsDir, g_vcToolsDir,
+        g_winSdkDir, g_winSdkVer,
+        g_winSdkDir, g_winSdkVer);
+
+    SetEnvironmentVariableW(L"PATH", newPath);
+    SetEnvironmentVariableW(L"INCLUDE", newInc);
+    SetEnvironmentVariableW(L"LIB", newLib);
+    SetEnvironmentVariableW(L"LIBPATH", newLib);
+    SetEnvironmentVariableW(L"VCToolsInstallDir", g_vcToolsDir);
+    SetEnvironmentVariableW(L"WindowsSdkDir", g_winSdkDir);
+    SetEnvironmentVariableW(L"WindowsSDKVersion", g_winSdkVer);
+    SetEnvironmentVariableW(L"Platform", L"x64");
+
+    g_envInitialized = 1;
+    return 1;
+}
+
+AVIS_MSVC_API int AVIS_CALL AvisMsvc_GetVarW(const AVIS_WCHAR* wVarName, AVIS_WCHAR* outValBuf, int maxChars) {
+    if (!wVarName || !outValBuf || maxChars <= 0) return 0;
+    outValBuf[0] = 0;
+    DWORD n = GetEnvironmentVariableW(wVarName, outValBuf, (DWORD)maxChars);
+    return (n > 0 && n < (DWORD)maxChars) ? (int)n : 0;
+}
+
+AVIS_MSVC_API int AVIS_CALL AvisMsvc_GetToolPathW(const AVIS_WCHAR* wToolCmd, AVIS_WCHAR* outFullPathBuf, int maxChars) {
+    if (!wToolCmd || !*wToolCmd || !outFullPathBuf || maxChars <= 0) return 0;
+    outFullPathBuf[0] = 0;
+    if (!g_envInitialized) AvisMsvc_InitX64();
+    DWORD n = SearchPathW(NULL, wToolCmd, L".exe", (DWORD)maxChars, outFullPathBuf, NULL);
+    return (n > 0 && n < (DWORD)maxChars) ? (int)n : 0;
+}
+
+AVIS_MSVC_API int AVIS_CALL AvisMsvc_GetSummaryW(AVIS_WCHAR* outSummaryBuf, int maxChars) {
+    if (!outSummaryBuf || maxChars <= 0) return 0;
+    outSummaryBuf[0] = 0;
+    if (!g_envInitialized) AvisMsvc_InitX64();
+
+    wchar_t clPath[MAX_PATH]   = L"NOT FOUND";
+    wchar_t linkPath[MAX_PATH] = L"NOT FOUND";
+    wchar_t rcPath[MAX_PATH]   = L"NOT FOUND";
+
+    AvisMsvc_GetToolPathW(L"cl", clPath, MAX_PATH);
+    AvisMsvc_GetToolPathW(L"link", linkPath, MAX_PATH);
+    AvisMsvc_GetToolPathW(L"rc", rcPath, MAX_PATH);
+
+    _snwprintf_s(outSummaryBuf, (size_t)maxChars, _TRUNCATE,
+        L"VS Install: %s\r\n"
+        L"VC Tools:   %s\r\n"
+        L"WindowsSDK: %s (%s)\r\n"
+        L"cl:         %s\r\n"
+        L"link:       %s\r\n"
+        L"rc:         %s\r\n",
+        g_vsInstallDir[0] ? g_vsInstallDir : L"NOT FOUND",
+        g_vcToolsDir[0] ? g_vcToolsDir : L"NOT FOUND",
+        g_winSdkDir[0] ? g_winSdkDir : L"NOT FOUND",
+        g_winSdkVer[0] ? g_winSdkVer : L"UNKNOWN",
+        clPath, linkPath, rcPath);
+
+    return (int)wcslen(outSummaryBuf);
+}
+
+AVIS_MSVC_API int AVIS_CALL AvisMsvc_ExecToolW(const AVIS_WCHAR* wWorkDir, const AVIS_WCHAR* wCmdLine, AVIS_WCHAR* outLogBuf, int maxChars) {
+    if (!wCmdLine || !*wCmdLine) return 0;
+    if (!g_envInitialized) AvisMsvc_InitX64();
+
+    wchar_t fallbackBuf[4096] = { 0 };
+    wchar_t* targetBuf = (outLogBuf && maxChars > 0) ? outLogBuf : fallbackBuf;
+    int targetCap = (outLogBuf && maxChars > 0) ? maxChars : 4096;
+
+    /* Runs bare commands (cl ..., link ..., rc ..., lib ...) directly via CreateProcessW */
+    DWORD exitCode = 1;
+    RunDirectProcessW(wWorkDir, wCmdLine, targetBuf, targetCap, &exitCode);
+    return (exitCode == 0) ? 1 : 0;
+}
+
+BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
+    (void)lpvReserved;
+    if (fdwReason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(hinstDLL);
+    }
+    return TRUE;
+}
+=== FILE: msvc\avis_msvc.def ===
+LIBRARY avis_msvc
+EXPORTS
+    AvisMsvc_IsReady
+    AvisMsvc_FindVsInstallW
+    AvisMsvc_FindVcVarsW
+    AvisMsvc_InitX64
+    AvisMsvc_GetVarW
+    AvisMsvc_GetToolPathW
+    AvisMsvc_GetSummaryW
+    AvisMsvc_ExecToolW
+=== FILE: msvc\avis_msvc.h ===
+#ifndef AVIS_MSVC_H
+#define AVIS_MSVC_H
+
+#include "..\root\avis_root.h"
+
+#if defined(AVIS_MSVC_EXPORTS)
+  #define AVIS_MSVC_API __declspec(dllexport)
+#else
+  #define AVIS_MSVC_API __declspec(dllimport)
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+

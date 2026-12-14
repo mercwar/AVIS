@@ -1,0 +1,9 @@
+﻿=== CSV | PAGE 05 ===
+copy /y "%ROOT%\avis_csv.def" "%AVIS_EXT%\" >nul
+
+echo.
+echo [DONE] Ready in %AVIS_EXT%\:
+echo        - avis_csv.dll
+echo        - avis_csv.def
+pause
+endlocal

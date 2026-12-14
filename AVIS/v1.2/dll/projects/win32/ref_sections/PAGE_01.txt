@@ -1,0 +1,140 @@
+﻿=== WIN32 | PAGE 01 ===
+=== FILE: win32\avis_hc.c ===
+#define _CRT_SECURE_NO_WARNINGS
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+#define MAX_CONSTS  131072
+#define MAX_TYPES   16384
+#define MAX_STRUCTS 8192
+#define MAX_FIELDS  65536
+#define MAX_FUNCS   32768
+#define MAX_PARAMS  16
+
+typedef struct {
+    char name[96];
+    long long val;
+} ConstEntry;
+
+typedef struct {
+    char alias[96];
+    char target[96];
+} TypeEntry;
+
+typedef struct {
+    char structName[96];
+    char fieldName[96];
+    char fieldType[64];
+} FieldEntry;
+
+typedef struct {
+    char name[96];
+    int firstField;
+    int fieldCount;
+} StructEntry;
+
+typedef struct {
+    char name[96];
+    char retType[64];
+    int paramCount;
+    char paramTypes[MAX_PARAMS][64];
+} FuncEntry;
+
+static ConstEntry*  g_consts  = NULL;
+static int          g_constCount = 0;
+
+static TypeEntry*   g_types   = NULL;
+static int          g_typeCount = 0;
+
+static StructEntry* g_structs = NULL;
+static int          g_structCount = 0;
+
+static FieldEntry*  g_fields  = NULL;
+static int          g_fieldCount = 0;
+
+static FuncEntry*   g_funcs   = NULL;
+static int          g_funcCount = 0;
+
+static char g_vcvarsCmd[MAX_PATH * 2] = {0};
+
+static int CmpConst(const void* a, const void* b)  { return strcmp(((const ConstEntry*)a)->name, ((const ConstEntry*)b)->name); }
+static int CmpType(const void* a, const void* b)   { return strcmp(((const TypeEntry*)a)->alias, ((const TypeEntry*)b)->alias); }
+static int CmpStruct(const void* a, const void* b) { return strcmp(((const StructEntry*)a)->name, ((const StructEntry*)b)->name); }
+static int CmpFunc(const void* a, const void* b)   { return strcmp(((const FuncEntry*)a)->name, ((const FuncEntry*)b)->name); }
+
+static void WriteEscapedCStr(FILE* out, const char* s) {
+    fputc('"', out);
+    if (s) {
+        for (const char* p = s; *p; p++) {
+            unsigned char c = (unsigned char)*p;
+            if (c == '\\') fputs("\\\\", out);
+            else if (c == '"') fputs("\\\"", out);
+            else if (c == '\n' || c == '\r' || c == '\t') fputc(' ', out);
+            else if (c >= 32 && c < 127) fputc(c, out);
+        }
+    }
+    fputc('"', out);
+}
+
+static void InitMsvcToolchain(void) {
+    if (system("where cl.exe >nul 2>&1") == 0) {
+        *g_vcvarsCmd = '\0';
+        return;
+    }
+
+    char progFilesX86[MAX_PATH] = {0};
+    if (!GetEnvironmentVariableA("ProgramFiles(x86)", progFilesX86, sizeof(progFilesX86))) {
+        strcpy(progFilesX86, "C:\\Program Files (x86)");
+    }
+
+    char vswherePath[MAX_PATH];
+    snprintf(vswherePath, sizeof(vswherePath), "%s\\Microsoft Visual Studio\\Installer\\vswhere.exe", progFilesX86);
+    if (GetFileAttributesA(vswherePath) == INVALID_FILE_ATTRIBUTES) return;
+
+    char queryCmd[MAX_PATH * 2];
+    snprintf(queryCmd, sizeof(queryCmd),
+        "\"\"%s\" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath\"",
+        vswherePath);
+
+    FILE* pipe = _popen(queryCmd, "r");
+    if (!pipe) return;
+
+    char vsInstallPath[MAX_PATH] = {0};
+    if (fgets(vsInstallPath, sizeof(vsInstallPath), pipe)) {
+        char* nl = strpbrk(vsInstallPath, "\r\n");
+        if (nl) *nl = '\0';
+    }
+    _pclose(pipe);
+
+    if (*vsInstallPath != '\0') {
+        char vcvarsPath[MAX_PATH];
+        snprintf(vcvarsPath, sizeof(vcvarsPath), "%s\\VC\\Auxiliary\\Build\\vcvars64.bat", vsInstallPath);
+        if (GetFileAttributesA(vcvarsPath) != INVALID_FILE_ATTRIBUTES) {
+            snprintf(g_vcvarsCmd, sizeof(g_vcvarsCmd), "call \"%s\" >nul 2>&1 && ", vcvarsPath);
+        }
+    }
+}
+
+static int RunMsvcCommand(const char* command) {
+    char fullCmd[MAX_PATH * 4];
+    snprintf(fullCmd, sizeof(fullCmd), "cmd.exe /c \"%s%s\"", g_vcvarsCmd, command);
+    return system(fullCmd);
+}
+
+static void Trim(char* s) {
+    for (char* q = s; *q; q++) {
+        if (*q == '\r' || *q == '\n' || *q == '\t') *q = ' ';
+    }
+    char* p = s;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (p != s) memmove(s, p, strlen(p) + 1);
+    size_t l = strlen(s);
+    while (l > 0 && isspace((unsigned char)*(s + l - 1))) *(s + --l) = '\0';
+}
+
+static int IsIdent(const char* s) {
+    if (!s || !*s) return 0;
+    if (!isalpha((unsigned char)*s) && *s != '_') return 0;

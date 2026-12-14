@@ -1,0 +1,140 @@
+﻿=== WIN32 | PAGE 06 ===
+        WriteEscapedCStr(out, fe->name);
+        fprintf(out, ", ");
+        WriteEscapedCStr(out, fe->retType);
+        fprintf(out, ", %d, {", fe->paramCount);
+        for (int p = 0; p < 16; p++) {
+            fprintf(out, "%s", p ? ", " : " ");
+            WriteEscapedCStr(out, p < fe->paramCount ? *(fe->paramTypes + p) : "");
+        }
+        fprintf(out, " } },\n");
+        uFuncs++;
+    }
+    fprintf(out, "};\nstatic const int g_funcCount = %d;\n\n", uFuncs);
+
+    fprintf(out,
+        "static int CmpC(const void* k, const void* e) { return strcmp((const char*)k, ((const AvisConst*)e)->name); }\n"
+        "static int CmpT(const void* k, const void* e) { return strcmp((const char*)k, ((const AvisType*)e)->alias); }\n"
+        "static int CmpS(const void* k, const void* e) { return strcmp((const char*)k, ((const AvisStruct*)e)->name); }\n"
+        "static int CmpF(const void* k, const void* e) { return strcmp((const char*)k, ((const AvisFunc*)e)->name); }\n\n"
+        "int AvisGetConst(const char* name, INT_PTR* outVal) {\n"
+        "    if (!name || !outVal || g_constCount == 0) return 0;\n"
+        "    AvisConst* c = (AvisConst*)bsearch(name, g_consts, g_constCount, sizeof(AvisConst), CmpC);\n"
+        "    if (!c) return 0; *outVal = c->value; return 1;\n"
+        "}\n\n"
+        "const char* AvisGetType(const char* alias) {\n"
+        "    if (!alias || g_typeCount == 0) return NULL;\n"
+        "    AvisType* t = (AvisType*)bsearch(alias, g_types, g_typeCount, sizeof(AvisType), CmpT);\n"
+        "    return t ? t->target : NULL;\n"
+        "}\n\n"
+        "size_t AvisGetStructSize(const char* sname) {\n"
+        "    if (!sname || g_structCount == 0) return 0;\n"
+        "    AvisStruct* s = (AvisStruct*)bsearch(sname, g_structs, g_structCount, sizeof(AvisStruct), CmpS);\n"
+        "    return s ? s->size : 0;\n"
+        "}\n\n"
+        "int AvisGetFieldInfo(const char* sname, const char* fname, const char** outType, size_t* outOffset, size_t* outSize) {\n"
+        "    for (int i = 0; i < g_fieldCount; i++) {\n"
+        "        const AvisField* f = g_fields + i;\n"
+        "        if (strcmp(f->sname, sname) == 0 && strcmp(f->fname, fname) == 0) {\n"
+        "            if (outType) *outType = f->ftype;\n"
+        "            if (outOffset) *outOffset = f->offset;\n"
+        "            if (outSize) *outSize = f->size;\n"
+        "            return 1;\n"
+        "        }\n"
+        "    }\n"
+        "    return 0;\n"
+        "}\n\n"
+        "int AvisGetFunc(const char* name, const char** outRetType, int* outParamCount, const char* const** outParamTypes) {\n"
+        "    if (!name || g_funcCount == 0) return 0;\n"
+        "    AvisFunc* f = (AvisFunc*)bsearch(name, g_funcs, g_funcCount, sizeof(AvisFunc), CmpF);\n"
+        "    if (!f) return 0;\n"
+        "    if (outRetType) *outRetType = f->retType;\n"
+        "    if (outParamCount) *outParamCount = f->paramCount;\n"
+        "    if (outParamTypes) *outParamTypes = f->paramTypes;\n"
+        "    return 1;\n"
+        "}\n"
+    );
+    fclose(out);
+
+    printf("[AVIS Header Compiler] Building %s with %s (%d constants, %d types, %d structs, %d functions)...\n",
+        outDll, defFile, uConsts, uTypes, uStructs, uFuncs);
+    snprintf(cmd, sizeof(cmd),
+        "cl.exe /nologo /LD /O2 /bigobj \"%s\" /Fe:\"%s\" /Fo:\"%s\\%s_meta.obj\" /link /DEF:\"%s\" >\"%s\" 2>&1",
+        genC, outDll, outDir, baseName, defFile, logPath);
+    if (RunMsvcCommand(cmd) != 0) {
+        printf("[ERROR] Failed to compile %s. Compiler log:\n", outDll);
+        FILE* lf = fopen(logPath, "r");
+        if (lf) {
+            char errLine[512];
+            int shown = 0;
+            while (fgets(errLine, sizeof(errLine), lf) && shown < 25) {
+                printf("  %s", errLine);
+                shown++;
+            }
+            fclose(lf);
+        }
+        return 1;
+    }
+
+    DeleteFileA(probeC);
+    DeleteFileA(ppTxt);
+    DeleteFileA(logPath);
+    char objTmp[MAX_PATH], expTmp[MAX_PATH], libTmp[MAX_PATH];
+    snprintf(objTmp, sizeof(objTmp), "%s\\%s_meta.obj", outDir, baseName);
+    snprintf(expTmp, sizeof(expTmp), "%s\\%s_hdr.exp",  outDir, baseName);
+    snprintf(libTmp, sizeof(libTmp), "%s\\%s_hdr.lib",  outDir, baseName);
+    DeleteFileA(objTmp);
+    DeleteFileA(expTmp);
+    DeleteFileA(libTmp);
+
+    printf("[DONE] Ready-to-use DLL + DEF compiled: %s (%s)\n", outDll, defFile);
+    return 0;
+}
+=== FILE: win32\avis_hc.h ===
+#ifndef AVIS_HC_H
+#define AVIS_HC_H
+
+#define _CRT_SECURE_NO_WARNINGS
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+#define MAX_CONSTS  131072
+#define MAX_TYPES   16384
+#define MAX_STRUCTS 8192
+#define MAX_FIELDS  65536
+#define MAX_FUNCS   32768
+#define MAX_PARAMS  16
+
+typedef struct {
+    char name[96];
+    long long val;
+} ConstEntry;
+
+typedef struct {
+    char alias[96];
+    char target[96];
+} TypeEntry;
+
+typedef struct {
+    char structName[96];
+    char fieldName[96];
+    char fieldType[64];
+} FieldEntry;
+
+typedef struct {
+    char name[96];
+    int firstField;
+    int fieldCount;
+} StructEntry;
+
+typedef struct {
+    char name[96];
+    char retType[64];
+    int paramCount;
+    char paramTypes[MAX_PARAMS][64];
+} FuncEntry;
+
+extern ConstEntry*  g_consts;

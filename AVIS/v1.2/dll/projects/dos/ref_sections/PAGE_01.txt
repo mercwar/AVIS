@@ -1,0 +1,140 @@
+﻿=== DOS | PAGE 01 ===
+=== FILE: dos\avis_dos.c ===
+#define AVIS_DOS_EXPORTS
+#define _CRT_SECURE_NO_WARNINGS
+#include <windows.h>
+#include "avis_dos.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
+
+#pragma comment(lib, "avis_sql.lib")
+#pragma comment(lib, "avis_tracker.lib")
+#pragma comment(lib, "avis_fio.lib")
+#pragma comment(lib, "avis_root.lib")
+
+static AVIS_HANDLE g_activeSession = NULL;
+
+static uint64_t HashWide64(const AVIS_WCHAR* s) {
+    uint64_t h = 14695981039346656037ULL;
+    if (!s) return h;
+    for (size_t i = 0; s[i] != 0; ++i) {
+        h ^= (uint64_t)s[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+static void EscapeSqlSingleQuotesW(const AVIS_WCHAR* src, AVIS_WCHAR* dst, size_t maxChars) {
+    if (!dst || maxChars == 0) return;
+    if (!src) { dst[0] = 0; return; }
+    size_t j = 0;
+    for (size_t i = 0; src[i] != 0 && j + 2 < maxChars; ++i) {
+        if (src[i] == L'\'') {
+            dst[j++] = L'\'';
+            dst[j++] = L'\'';
+        } else {
+            dst[j++] = src[i];
+        }
+    }
+    dst[j] = 0;
+}
+
+static int ExtractJsonFieldUtf8(const char* json, const char* key, char* outVal, size_t maxVal) {
+    if (!json || !key || !outVal || maxVal == 0) return 0;
+    outVal[0] = 0;
+
+    char pat[160];
+    snprintf(pat, sizeof(pat), "\"%s\":\"", key);
+    const char* p = strstr(json, pat);
+    if (!p) return 0;
+    p += strlen(pat);
+
+    size_t j = 0;
+    while (*p && *p != '"' && j + 1 < maxVal) {
+        if (*p == '\\' && *(p + 1)) {
+            p++;
+            if (*p == 'n')      outVal[j++] = '\n';
+            else if (*p == 'r') outVal[j++] = '\r';
+            else if (*p == 't') outVal[j++] = '\t';
+            else                outVal[j++] = *p;
+        } else {
+            outVal[j++] = *p;
+        }
+        p++;
+    }
+    outVal[j] = 0;
+    return 1;
+}
+
+AVIS_BOOL AVIS_CALL DllMain(AVIS_HANDLE hinstDLL, AVIS_DWORD fdwReason, void* lpvReserved) {
+    (void)hinstDLL; (void)fdwReason; (void)lpvReserved;
+    return 1;
+}
+
+AVIS_DOS_API int AVIS_CALL AvisDos_BindSession(AVIS_HANDLE hSession) {
+    if (!hSession) return 0;
+    g_activeSession = hSession;
+
+    uint64_t kSess = HashWide64(L"active_session");
+    _FG_SetEx(FG_NS_DOS_BATCH, kSess, &hSession, sizeof(hSession));
+
+    return AvisDos_InitBatchTable(hSession);
+}
+
+AVIS_DOS_API int AVIS_CALL AvisDos_InitBatchTable(AVIS_HANDLE hSession) {
+    AVIS_HANDLE sess = hSession ? hSession : g_activeSession;
+    if (!sess) return 0;
+
+    AVIS_WCHAR err[256] = {0};
+    const AVIS_WCHAR* ddl =
+        L"CREATE TABLE avis_batches ("
+        L"id COUNTER PRIMARY KEY, "
+        L"batch_name TEXT(128), "
+        L"category TEXT(64), "
+        L"script_body LONGTEXT)";
+
+    AvisSess_ExecW(sess, ddl, err, 256);
+
+    char probe[128] = {0};
+    return (AvisSess_QueryJsonUtf8W(sess, L"SELECT TOP 1 id FROM avis_batches", probe, sizeof(probe)) >= 0) ? 1 : 0;
+}
+
+AVIS_DOS_API int AVIS_CALL AvisDos_SaveBatchW(AVIS_HANDLE hSession, const AVIS_WCHAR* wBatchName, const AVIS_WCHAR* wCategory, const AVIS_WCHAR* wScriptBody) {
+    AVIS_HANDLE sess = hSession ? hSession : g_activeSession;
+    if (!sess || !wBatchName || !wBatchName[0] || !wScriptBody) return 0;
+
+    AvisDos_InitBatchTable(sess);
+
+    AVIS_WCHAR escName[256] = {0};
+    AVIS_WCHAR escCat[128]  = {0};
+    AVIS_WCHAR* escBody     = (AVIS_WCHAR*)calloc(32768, sizeof(AVIS_WCHAR));
+    AVIS_WCHAR* sql         = (AVIS_WCHAR*)calloc(34000, sizeof(AVIS_WCHAR));
+    if (!escBody || !sql) {
+        free(escBody);
+        free(sql);
+        return 0;
+    }
+
+    EscapeSqlSingleQuotesW(wBatchName, escName, 256);
+    EscapeSqlSingleQuotesW((wCategory && wCategory[0]) ? wCategory : L"general", escCat, 128);
+    EscapeSqlSingleQuotesW(wScriptBody, escBody, 32768);
+
+    AVIS_WCHAR delSql[512] = {0};
+    AVIS_WCHAR err[256]    = {0};
+    _snwprintf(delSql, 511, L"DELETE FROM avis_batches WHERE batch_name = '%s'", escName);
+    AvisSess_ExecW(sess, delSql, err, 256);
+
+    _snwprintf(
+        sql, 33999,
+        L"INSERT INTO avis_batches (batch_name, category, script_body) VALUES ('%s', '%s', '%s')",
+        escName, escCat, escBody
+    );
+
+    int ok = AvisSess_ExecW(sess, sql, err, 256);
+
+    if (ok) {
+        uint64_t hKey = HashWide64(wBatchName);
+        _FG_SetEx(FG_NS_DOS_BATCH, hKey, (void*)wBatchName, (uint32_t)((wcslen(wBatchName) + 1) * sizeof(AVIS_WCHAR)));
+    }

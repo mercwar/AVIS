@@ -1,0 +1,140 @@
+﻿=== TRACKER | PAGE 02 ===
+
+static FG_ENTRY*** AllocMatrix256(void) {
+    FG_ENTRY*** rows = (FG_ENTRY***)TrackAlloc(256 * sizeof(FG_ENTRY**));
+    if (!rows) return NULL;
+    for (int r = 0; r < 256; r++) {
+        rows[r] = (FG_ENTRY**)TrackAlloc(256 * sizeof(FG_ENTRY*));
+        if (!rows[r]) return NULL;
+    }
+    return rows;
+}
+
+static void FreeMatrix256(FG_ENTRY*** rows) {
+    if (!rows) return;
+    for (int r = 0; r < 256; r++) {
+        if (!rows[r]) continue;
+        for (int c = 0; c < 256; c++) {
+            FG_ENTRY* cur = rows[r][c];
+            while (cur) {
+                FG_ENTRY* nxt = cur->next;
+                if (cur->data) TrackFree(cur->data);
+                TrackFree(cur);
+                cur = nxt;
+            }
+        }
+        TrackFree(rows[r]);
+    }
+    TrackFree(rows);
+}
+
+AVIS_BOOL AVIS_CALL DllMain(AVIS_HANDLE hinstDLL, AVIS_DWORD fdwReason, void* lpvReserved) {
+    (void)hinstDLL;
+    (void)lpvReserved;
+    if (fdwReason == 1) {
+        if (!VerifyAndBindRootExports()) {
+            ShowMissingRootAlert();
+            return 0;
+        }
+        InitTrackerEngine();
+    } else if (fdwReason == 0) {
+        if (g_engineRefs > 0) {
+            g_engineRefs = 1;
+            ShutdownTrackerEngine();
+        }
+    }
+    return 1;
+}
+
+AVIS_TRACK_API int AVIS_CALL AvisTrack_IsRootLinked(void) {
+    return VerifyAndBindRootExports();
+}
+
+AVIS_TRACK_API int AVIS_CALL InitTrackerEngine(void) {
+    if (!VerifyAndBindRootExports()) return 0;
+    if (g_engineRefs > 0) {
+        g_engineRefs++;
+        return 1;
+    }
+
+    for (int ns = 0; ns < FG_NS_COUNT; ns++) {
+        g_matrices[ns] = AllocMatrix256();
+        if (!g_matrices[ns]) return 0;
+    }
+
+    MW_WINS = g_matrices[FG_NS_USER];
+    MW_GDI  = g_matrices[FG_NS_GDI];
+    MW_KERN = g_matrices[FG_NS_KERNEL];
+    MW_MODS = g_matrices[FG_NS_MODULE];
+    MW_REG  = g_matrices[FG_NS_REG];
+    MW_IDS  = g_matrices[FG_NS_ID64];
+
+    g_engineRefs = 1;
+    return 1;
+}
+
+AVIS_TRACK_API void AVIS_CALL ShutdownTrackerEngine(void) {
+    if (g_engineRefs <= 0) return;
+    g_engineRefs--;
+    if (g_engineRefs > 0) return;
+
+    for (int ns = 0; ns < FG_NS_COUNT; ns++) {
+        FreeMatrix256(g_matrices[ns]);
+        g_matrices[ns] = NULL;
+    }
+    MW_WINS = MW_GDI = MW_KERN = MW_MODS = MW_REG = MW_IDS = NULL;
+}
+
+static FG_ENTRY* FindOrCreateEntry(FG_NAMESPACE ns, uint64_t id, size_t allocSize) {
+    if (ns < 0 || ns >= FG_NS_COUNT) return NULL;
+    if (!g_matrices[ns] && !InitTrackerEngine()) return NULL;
+
+    uint32_t r = 0, c = 0;
+    BucketIndex(id, &r, &c);
+
+    FG_ENTRY* cur = g_matrices[ns][r][c];
+    while (cur) {
+        if (cur->key == id) {
+            if (allocSize > 0 && cur->size != allocSize) {
+                if (cur->data) TrackFree(cur->data);
+                cur->data = TrackAlloc(allocSize);
+                cur->size = allocSize;
+            }
+            return cur;
+        }
+        cur = cur->next;
+    }
+
+    if (allocSize == 0) return NULL;
+
+    FG_ENTRY* node = (FG_ENTRY*)TrackAlloc(sizeof(FG_ENTRY));
+    if (!node) return NULL;
+    node->key  = id;
+    node->size = allocSize;
+    node->data = TrackAlloc(allocSize);
+    node->next = g_matrices[ns][r][c];
+    g_matrices[ns][r][c] = node;
+    return node;
+}
+
+AVIS_TRACK_API uint64_t AVIS_CALL _FG_LetEx(FG_NAMESPACE ns, uint64_t id, size_t size) {
+    FG_ENTRY* e = FindOrCreateEntry(ns, id, size > 0 ? size : 8);
+    return e ? e->key : 0;
+}
+
+AVIS_TRACK_API void* AVIS_CALL _FG_GetEx(FG_NAMESPACE ns, uint64_t id) {
+    FG_ENTRY* e = FindOrCreateEntry(ns, id, 0);
+    return e ? e->data : NULL;
+}
+
+AVIS_TRACK_API void AVIS_CALL _FG_SetEx(FG_NAMESPACE ns, uint64_t id, void* src, size_t size) {
+    if (!src || size == 0) return;
+    FG_ENTRY* e = FindOrCreateEntry(ns, id, size);
+    if (e && e->data) CopyMem(e->data, src, size);
+}
+
+AVIS_TRACK_API int AVIS_CALL _FG_DelEx(FG_NAMESPACE ns, uint64_t id) {
+    if (ns < 0 || ns >= FG_NS_COUNT || !g_matrices[ns]) return 0;
+    uint32_t r = 0, c = 0;
+    BucketIndex(id, &r, &c);
+

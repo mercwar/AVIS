@@ -1,0 +1,284 @@
+<?php
+// bin/batch_runner.avis
+
+class AvisBatchRunner {
+    public const MODE_STD = 'avis_mode_std';
+    public const MODE_DOS = 'avis_mode_dos';
+    public const MODE_CMD = 'avis_mode_cmd';
+
+    private object $dos;
+    private string $mode = self::MODE_STD;
+
+    private bool $isRecording    = false;
+    private bool $recordAndExec  = false;
+    private string $recordLabel  = '';
+    private array $recordSteps   = [];
+
+    public function __construct() {
+        $DosClass  = require __DIR__ . DIRECTORY_SEPARATOR . 'console_dos.avis';
+        $this->dos = new $DosClass();
+    }
+
+    public function getMode(): string {
+        return $this->mode;
+    }
+
+    public function isRecording(): bool {
+        return $this->isRecording;
+    }
+
+    public function syncStatus(object $win): void {
+        $label = $this->isRecording
+            ? "{$this->mode} | REC: {$this->recordLabel}"
+            : $this->mode;
+        $win->updateStatusBar($label, $this->dos->getCwd());
+    }
+
+    public function loginUser(string $user, object $win): bool {
+        [$ok, $msg] = $this->dos->login($user);
+        $win->log(($ok ? '[SESSION] ' : '[ERR] ') . $msg . "\r\n");
+        $this->syncStatus($win);
+        return $ok;
+    }
+
+    public function getDbBatchNames(): array {
+        $rows  = $this->dos->listBatches();
+        $names = [];
+        foreach ($rows as $r) {
+            $cat  = $r['category'] ?? 'general';
+            $name = $r['batch_name'] ?? '';
+            if ($name !== '') {
+                $names[$name] = "[{$cat}] {$name}";
+            }
+        }
+        return $names;
+    }
+
+    public function runDbBatch(string $batchName, string $args, object $win): void {
+        [$rc, $out] = $this->dos->runDbBatch($batchName, $args);
+        if ($out !== '') {
+            $win->log($out . (str_ends_with($out, "\n") ? '' : "\r\n"));
+        }
+        $this->syncStatus($win);
+    }
+
+    public function saveDbBatch(string $label, string $rawCommands, object $win): bool {
+        $cat  = 'general';
+        $name = trim($label);
+
+        if (str_contains($name, '/')) {
+            [$cat, $name] = array_map('trim', explode('/', $name, 2));
+        }
+
+        $script = str_replace('\n', "\r\n", trim($rawCommands));
+        $ok     = $this->dos->saveBatch($name, $cat, $script);
+
+        $win->log($ok
+            ? "[DB SAVED] '{$name}' ({$cat})\r\n"
+            : "[ERR] Failed saving '{$name}'.\r\n"
+        );
+        return $ok;
+    }
+
+    public function deleteDbBatch(string $batchName, object $win): bool {
+        $ok = $this->dos->deleteBatch($batchName);
+        $win->log($ok ? "[DB DELETED] '{$batchName}'\r\n" : "[ERR] Failed deleting '{$batchName}'.\r\n");
+        return $ok;
+    }
+
+    public function startRobotRecord(string $label, bool $execLive, object $win): void {
+        $clean = trim($label) ?: ('robot/Task_' . date('His'));
+        $this->mode          = self::MODE_DOS;
+        $this->isRecording   = true;
+        $this->recordAndExec = $execLive;
+        $this->recordLabel   = $clean;
+        $this->recordSteps   = [];
+
+        $win->log("[avis_mode_dos] Recording '{$clean}'. Type commands, then 'end' to save.\r\n");
+        $this->syncStatus($win);
+    }
+
+    public function stopAndSaveRobot(object $win): bool {
+        if (!$this->isRecording) return false;
+        $this->isRecording = false;
+
+        if (empty($this->recordSteps)) {
+            $win->log("[avis_mode_dos] Empty recording discarded.\r\n");
+            $this->syncStatus($win);
+            return false;
+        }
+
+        $ok = $this->saveDbBatch($this->recordLabel, implode("\r\n", $this->recordSteps), $win);
+        $this->recordSteps = [];
+        $this->syncStatus($win);
+        if ($ok) {
+            $win->dispatchAction('reloadBatchIni');
+        }
+        return $ok;
+    }
+
+    public function executeTarget(string $rawTarget, object $win): void {
+        $trimmed = trim($rawTarget);
+        if ($trimmed === '') return;
+
+        $lower = strtolower($trimmed);
+        if ($lower === self::MODE_STD || $lower === self::MODE_DOS || $lower === self::MODE_CMD) {
+            $this->mode = $lower;
+            $win->log("[MODE] Switched to {$this->mode}\r\n");
+            $this->syncStatus($win);
+            return;
+        }
+
+        $dispatchMode = $this->mode;
+        $payload      = $trimmed;
+
+        if (preg_match('/^(std|dos|cmd)\/(.*)$/i', $trimmed, $m)) {
+            $prefix  = strtolower($m[1]);
+            $payload = trim($m[2]);
+            $dispatchMode = match ($prefix) {
+                'std' => self::MODE_STD,
+                'dos' => self::MODE_DOS,
+                'cmd' => self::MODE_CMD,
+            };
+            if ($payload === '') {
+                $this->mode = $dispatchMode;
+                $win->log("[MODE] Switched to {$this->mode}\r\n");
+                $this->syncStatus($win);
+                return;
+            }
+        }
+
+        if ($dispatchMode === self::MODE_CMD) {
+            $this->handleKernelCmd($payload, $win);
+        } elseif ($dispatchMode === self::MODE_DOS) {
+            $this->handleDosBatchCmd($payload, $win);
+        } else {
+            $this->handleStdAvisCmd($payload, $win);
+        }
+
+        $this->syncStatus($win);
+    }
+
+    private function handleKernelCmd(string $cmd, object $win): void {
+        if (strtolower($cmd) === 'cls' || strtolower($cmd) === 'clear') {
+            $win->clearLog();
+            return;
+        }
+        [$rc, $out] = $this->dos->execCmd($cmd);
+        if ($out !== '') {
+            $win->log($out . (str_ends_with($out, "\n") ? '' : "\r\n"));
+        }
+    }
+
+    private function handleDosBatchCmd(string $cmd, object $win): void {
+        $lower = strtolower($cmd);
+
+        if ($this->isRecording) {
+            if ($lower === 'end' || $lower === 'save' || $lower === 'stop') {
+                $this->stopAndSaveRobot($win);
+                return;
+            }
+            if ($lower === 'abort') {
+                $this->isRecording = false;
+                $this->recordSteps = [];
+                $win->log("[ROBOT ABORTED]\r\n");
+                return;
+            }
+            if ($lower === 'undo') {
+                $pop = array_pop($this->recordSteps);
+                $win->log($pop !== null ? "[UNDO] {$pop}\r\n" : "[ROBOT] Buffer empty.\r\n");
+                return;
+            }
+            if ($lower === 'steps') {
+                foreach ($this->recordSteps as $i => $s) {
+                    $win->log("  " . ($i + 1) . ". {$s}\r\n");
+                }
+                return;
+            }
+
+            $this->recordSteps[] = $cmd;
+            $win->log("[REC #" . count($this->recordSteps) . "] {$cmd}\r\n");
+
+            if ($this->recordAndExec) {
+                [$rc, $out] = $this->dos->execCmd($cmd);
+                if ($out !== '') {
+                    $win->log($out . (str_ends_with($out, "\n") ? '' : "\r\n"));
+                }
+            }
+            return;
+        }
+
+        if (stripos($cmd, 'record ') === 0 || $lower === 'record') {
+            $this->startRobotRecord(substr($cmd, 6), false, $win);
+            return;
+        }
+        if (stripos($cmd, 'recordrun ') === 0 || $lower === 'recordrun') {
+            $this->startRobotRecord(substr($cmd, 9), true, $win);
+            return;
+        }
+        if (stripos($cmd, 'show ') === 0) {
+            $name = trim(substr($cmd, 5));
+            $body = $this->dos->getBatchBody($name);
+            $win->log($body !== '' ? "{$body}\r\n" : "[ERR] Batch '{$name}' not found.\r\n");
+            return;
+        }
+        if (stripos($cmd, 'run ') === 0) {
+            preg_match('/^("[^"]+"|\S+)(?:\s+(.*))?$/', trim(substr($cmd, 4)), $m);
+            $this->runDbBatch(trim($m[1] ?? '', "\"'"), trim($m[2] ?? ''), $win);
+            return;
+        }
+
+        $this->runDbBatch($cmd, '', $win);
+    }
+
+    private function handleStdAvisCmd(string $cmd, object $win): void {
+        $lower = strtolower($cmd);
+
+        if ($lower === 'cls' || $lower === 'clear') {
+            $win->clearLog();
+            return;
+        }
+        if (stripos($cmd, 'login ') === 0) {
+            if ($this->loginUser(substr($cmd, 6), $win)) {
+                $win->dispatchAction('reloadBatchIni');
+            }
+            return;
+        }
+        if (stripos($cmd, 'ws ') === 0) {
+            $parts = preg_split('/\s+/', trim(substr($cmd, 3)), 2);
+            [$ok, $msg] = $this->dos->switchWorkspace($parts[0] ?? '', $parts[1] ?? '');
+            $win->log(($ok ? '[WS] ' : '[ERR] ') . $msg . "\r\n");
+            if ($ok) {
+                $win->dispatchAction('reloadBatchIni');
+            }
+            return;
+        }
+        if (stripos($cmd, 'sql ') === 0) {
+            [$ok, $msg, $rows] = $this->dos->execSql(substr($cmd, 4));
+            $win->log(($ok ? '[SQL] ' : '[ERR] ') . $msg . "\r\n");
+            foreach ($rows as $i => $r) {
+                $win->log("  [{$i}] " . json_encode($r, JSON_UNESCAPED_SLASHES) . "\r\n");
+            }
+            return;
+        }
+        if (stripos($cmd, 'record ') === 0 || stripos($cmd, 'recordrun ') === 0) {
+            $this->handleDosBatchCmd($cmd, $win);
+            return;
+        }
+        if (str_starts_with($cmd, '>')) {
+            $code = trim(substr($cmd, 1));
+            if ($code !== '') {
+                if (!str_ends_with($code, ';')) $code = "return ({$code});";
+                try {
+                    $res = eval($code);
+                    if ($res !== null) $win->log("=> " . var_export($res, true) . "\r\n");
+                } catch (Throwable $e) {
+                    $win->log("[EVAL ERR] {$e->getMessage()}\r\n");
+                }
+            }
+            return;
+        }
+
+        $win->log("[avis_mode_std] Unknown AVIS command '{$cmd}'. Use 'cmd/<command>' for kernel or 'dos/<command>' for batch.\r\n");
+    }
+}

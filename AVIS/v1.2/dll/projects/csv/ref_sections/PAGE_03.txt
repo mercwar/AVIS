@@ -1,0 +1,140 @@
+﻿=== CSV | PAGE 03 ===
+    if (doc->rows) {
+        for (int r = 0; r < doc->rowCount; r++) {
+            AvisCsvRow* row = &doc->rows[r];
+            if (row->cells) {
+                for (int c = 0; c < row->colCount; c++) {
+                    if (row->cells[c]) HeapFree(heap, 0, row->cells[c]);
+                }
+                HeapFree(heap, 0, row->cells);
+            }
+        }
+        HeapFree(heap, 0, doc->rows);
+    }
+    HeapFree(heap, 0, doc);
+}
+
+// --- Dimensions, Header & Cell Access ---
+
+AVIS_CSV_API int AVIS_CALL AvisCsv_GetRowCount(AVIS_CSV_HANDLE hCsv) {
+    AvisCsvDoc* doc = (AvisCsvDoc*)(uintptr_t)hCsv;
+    return doc ? doc->rowCount : 0;
+}
+
+AVIS_CSV_API int AVIS_CALL AvisCsv_GetColCount(AVIS_CSV_HANDLE hCsv, int rowIndex) {
+    AvisCsvDoc* doc = (AvisCsvDoc*)(uintptr_t)hCsv;
+    if (!doc || rowIndex < 0 || rowIndex >= doc->rowCount) return 0;
+    return doc->rows[rowIndex].colCount;
+}
+
+AVIS_CSV_API int AVIS_CALL AvisCsv_FindColByNameW(AVIS_CSV_HANDLE hCsv, const AVIS_WCHAR* wColName) {
+    AvisCsvDoc* doc = (AvisCsvDoc*)(uintptr_t)hCsv;
+    if (!doc || !doc->hasHeader || doc->rowCount <= 0 || !wColName || !wColName[0]) return -1;
+
+    AvisCsvRow* hdr = &doc->rows[0];
+    for (int c = 0; c < hdr->colCount; c++) {
+        if (EqualsNoCaseW(hdr->cells[c], wColName)) return c;
+    }
+    return -1;
+}
+
+AVIS_CSV_API int AVIS_CALL AvisCsv_GetCellW(AVIS_CSV_HANDLE hCsv, int rowIndex, int colIndex, AVIS_WCHAR* outBuf, int maxChars) {
+    if (!outBuf || maxChars <= 0) return 0;
+    outBuf[0] = 0;
+
+    AvisCsvDoc* doc = (AvisCsvDoc*)(uintptr_t)hCsv;
+    if (!doc || rowIndex < 0 || rowIndex >= doc->rowCount) return 0;
+
+    AvisCsvRow* row = &doc->rows[rowIndex];
+    if (colIndex < 0 || colIndex >= row->colCount || !row->cells[colIndex]) return 0;
+
+    CopyWideSafe(outBuf, row->cells[colIndex], (size_t)maxChars);
+    return (int)WideLen(outBuf);
+}
+
+AVIS_CSV_API int AVIS_CALL AvisCsv_GetCellByNameW(AVIS_CSV_HANDLE hCsv, int rowIndex, const AVIS_WCHAR* wColName, AVIS_WCHAR* outBuf, int maxChars) {
+    int col = AvisCsv_FindColByNameW(hCsv, wColName);
+    if (col < 0) {
+        if (outBuf && maxChars > 0) outBuf[0] = 0;
+        return 0;
+    }
+    return AvisCsv_GetCellW(hCsv, rowIndex, col, outBuf, maxChars);
+}
+
+AVIS_CSV_API int AVIS_CALL AvisCsv_SetCellW(AVIS_CSV_HANDLE hCsv, int rowIndex, int colIndex, const AVIS_WCHAR* wValue) {
+    AvisCsvDoc* doc = (AvisCsvDoc*)(uintptr_t)hCsv;
+    if (!doc || rowIndex < 0 || colIndex < 0) return 0;
+
+    if (!EnsureRowCapacity(doc, rowIndex + 1)) return 0;
+    while (doc->rowCount <= rowIndex) doc->rowCount++;
+
+    AvisCsvRow* row = &doc->rows[rowIndex];
+    if (!EnsureColCapacity(row, colIndex + 1)) return 0;
+    while (row->colCount <= colIndex) {
+        row->cells[row->colCount++] = DupWide(L"", 0);
+    }
+
+    AVIS_HANDLE heap = GetProcessHeap();
+    if (row->cells[colIndex]) HeapFree(heap, 0, row->cells[colIndex]);
+    const AVIS_WCHAR* safeVal = wValue ? wValue : L"";
+    row->cells[colIndex] = DupWide(safeVal, WideLen(safeVal));
+    return (row->cells[colIndex] != NULL) ? 1 : 0;
+}
+
+// --- Pipe-Separated Row Builders ("Col1|Col2|Col3") ---
+
+AVIS_CSV_API int AVIS_CALL AvisCsv_AddRowW(AVIS_CSV_HANDLE hCsv, const AVIS_WCHAR* wPipeSeparatedFields) {
+    AvisCsvDoc* doc = (AvisCsvDoc*)(uintptr_t)hCsv;
+    if (!doc || !wPipeSeparatedFields) return -1;
+
+    if (!EnsureRowCapacity(doc, doc->rowCount + 1)) return -1;
+    int rowIdx = doc->rowCount++;
+    AvisCsvRow* row = &doc->rows[rowIdx];
+
+    const AVIS_WCHAR* start = wPipeSeparatedFields;
+    const AVIS_WCHAR* p = start;
+    while (1) {
+        if (*p == L'|' || *p == 0) {
+            AppendCellToRow(row, start, (size_t)(p - start));
+            if (*p == 0) break;
+            start = p + 1;
+        }
+        p++;
+    }
+    return rowIdx;
+}
+
+AVIS_CSV_API int AVIS_CALL AvisCsv_AppendRowToFileW(const AVIS_WCHAR* wFilePath, const AVIS_WCHAR* wPipeSeparatedFields) {
+    if (!wFilePath || !wPipeSeparatedFields) return 0;
+
+    AVIS_WCHAR fullPath[260] = { 0 };
+    AvisRoot_MakePathW(NULL, wFilePath, fullPath, 260);
+
+    AVIS_FILE_HANDLE hFile = AvisFio_OpenWriteW(fullPath, 1); // Append mode
+    if (!hFile) return 0;
+
+    const AVIS_WCHAR* start = wPipeSeparatedFields;
+    const AVIS_WCHAR* p = start;
+    int colIdx = 0;
+
+    while (1) {
+        if (*p == L'|' || *p == 0) {
+            if (colIdx > 0) AvisFio_WriteBytes(hFile, ",", 1);
+            size_t len = (size_t)(p - start);
+            AVIS_WCHAR* cell = DupWide(start, len);
+            if (cell) {
+                WriteEscapedCell(hFile, cell);
+                HeapFree(GetProcessHeap(), 0, cell);
+            }
+            colIdx++;
+            if (*p == 0) break;
+            start = p + 1;
+        }
+        p++;
+    }
+    AvisFio_WriteBytes(hFile, "\r\n", 2);
+    AvisFio_Close(hFile);
+    return 1;
+}
+=== FILE: csv\avis_csv.def ===
+LIBRARY avis_csv

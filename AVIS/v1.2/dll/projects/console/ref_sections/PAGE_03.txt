@@ -1,0 +1,140 @@
+﻿=== CONSOLE | PAGE 03 ===
+
+    AVIS_HANDLE hWnd = CreateWindowExW(
+        bp.dwExStyle, bp.className, bp.windowName, bp.dwStyle,
+        bp.x, bp.y, bp.width, bp.height,
+        NULL, NULL, GetModuleHandleW(NULL), NULL
+    );
+    if (!hWnd) return 0;
+
+    ShowWindow(hWnd, 5);
+    UpdateWindow(hWnd);
+
+    AVIS_RUNTIME_INSTANCE instRec;
+    ZeroBytes(&instRec, sizeof(instRec));
+    instRec.slot = slot;
+    instRec.hWindowInstance = hWnd;
+    _FG_Set(instHandle, &instRec, sizeof(instRec));
+
+    return 1;
+}
+
+static int InternalLoadW(const AVIS_WCHAR* path, const AVIS_WCHAR* name, const AVIS_WCHAR* ext) {
+    if (!name || name[0] == 0) return 0;
+
+    AVIS_WCHAR cleanExt[16]    = { 0 };
+    AVIS_WCHAR fname[64]       = { 0 };
+    AVIS_WCHAR dllDirBuf[260]  = { 0 };
+    AVIS_WCHAR jsonDirBuf[260] = { 0 };
+    const AVIS_WCHAR* dllPathArg  = NULL;
+    const AVIS_WCHAR* jsonPathArg = NULL;
+
+    NormalizeExtensionW(ext, cleanExt, 16);
+    SplitExtensionW(name, fname, 64);
+
+    if (path && path[0] != 0) {
+        BuildSubfolderPathW(path, L"dll", dllDirBuf, 260);
+        BuildSubfolderPathW(path, L"json", jsonDirBuf, 260);
+        dllPathArg  = dllDirBuf;
+        jsonPathArg = jsonDirBuf;
+    }
+
+    if (EqualsNoCaseW(cleanExt, L"dll"))  return LoadCompiledDllW(dllPathArg, fname);
+    if (EqualsNoCaseW(cleanExt, L"json")) return SpawnJsonWindowW(jsonPathArg, fname);
+
+    if (EqualsNoCaseW(cleanExt, L"both")) {
+        if (!LoadCompiledDllW(dllPathArg, fname)) return 0;
+
+        int elapsedMs = 0;
+        int isReady = 0;
+        uint8_t msgBuf[64];
+
+        while (elapsedMs < 3000) {
+            if (AvisCon_FindTrackedModuleSlotW(fname) >= 0) {
+                isReady = 1;
+                break;
+            }
+            Sleep(100);
+            elapsedMs += 100;
+
+            ZeroBytes(msgBuf, sizeof(msgBuf));
+            while (PeekMessageW(msgBuf, NULL, 0, 0, 1)) {
+                TranslateMessage(msgBuf);
+                DispatchMessageW(msgBuf);
+            }
+        }
+
+        if (!isReady) return 0;
+        return SpawnJsonWindowW(jsonPathArg, fname);
+    }
+
+    return 0;
+}
+
+static int InternalUnloadW(const AVIS_WCHAR* name, const AVIS_WCHAR* ext) {
+    AVIS_WCHAR cleanExt[16] = { 0 };
+    NormalizeExtensionW(ext, cleanExt, 16);
+
+    if (!name || name[0] == 0) {
+        AvisCon_UnloadAllTrackedAssets();
+        return 1;
+    }
+
+    if (EqualsNoCaseW(cleanExt, L"json")) {
+        int slot = FindWindowSlotByNameW(name);
+        if (slot < 0) return 0;
+
+        FG_Handle bpHandle   = (FG_Handle)(HANDLE_BLUEPRINT_BASE + (uint64_t)slot);
+        FG_Handle instHandle = (FG_Handle)(HANDLE_INSTANCE_BASE + (uint64_t)slot);
+
+        AVIS_RUNTIME_INSTANCE* instance = (AVIS_RUNTIME_INSTANCE*)_FG_Get(instHandle);
+        if (instance && instance->hWindowInstance && IsWindow(instance->hWindowInstance)) {
+            DestroyWindow(instance->hWindowInstance);
+            instance->hWindowInstance = NULL;
+        }
+        _FG_DelEx(FG_NS_USER, instHandle);
+        _FG_DelEx(FG_NS_USER, bpHandle);
+        return 1;
+    }
+
+    UnloadTrackedModuleW(name);
+    return 1;
+}
+
+// --- Public Exports ---
+
+AVIS_BOOL AVIS_CALL DllMain(AVIS_HANDLE hinstDLL, AVIS_DWORD fdwReason, void* lpvReserved) {
+    (void)hinstDLL; (void)lpvReserved;
+    if (fdwReason == 1) DC_InitHostInterface();
+    return 1;
+}
+
+AVIS_CON_API void AVIS_CALL DC_InitHostInterface(void) {
+    g_MainThreadId = GetCurrentThreadId();
+}
+
+AVIS_CON_API AVIS_DWORD AVIS_CALL DC_GetMainThreadId(void) {
+    return g_MainThreadId;
+}
+
+AVIS_CON_API AVIS_HANDLE AVIS_CALL AvisCon_GetSlotHwnd(int slot) {
+    if (slot < 0 || slot >= AVIS_MAX_MODULES) return NULL;
+    AVIS_RUNTIME_INSTANCE* inst = (AVIS_RUNTIME_INSTANCE*)_FG_Get((FG_Handle)(HANDLE_INSTANCE_BASE + (uint64_t)slot));
+    return inst ? inst->hWindowInstance : NULL;
+}
+
+AVIS_CON_API int AVIS_CALL AvisCon_ExecuteW(const AVIS_WCHAR* wMode, const AVIS_WCHAR* wPath, const AVIS_WCHAR* wName, const AVIS_WCHAR* wExt) {
+    if (!wMode || wMode[0] == 0) return 0;
+
+    if (EqualsNoCaseW(wMode, L"load"))   return InternalLoadW(wPath, wName, wExt);
+    if (EqualsNoCaseW(wMode, L"unload")) return InternalUnloadW(wName, wExt);
+    if (EqualsNoCaseW(wMode, L"reload")) {
+        InternalUnloadW(wName, wExt);
+        return InternalLoadW(wPath, wName, wExt);
+    }
+    if (EqualsNoCaseW(wMode, L"dos") || EqualsNoCaseW(wMode, L"cmd")) {
+        return AvisDos_ExecCmdW(wName, NULL, 0);
+    }
+    if (EqualsNoCaseW(wMode, L"bat") || EqualsNoCaseW(wMode, L"batch")) {
+        return AvisDos_ExecBatchFileW(wName, wPath, NULL, 0);
+    }

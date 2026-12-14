@@ -1,0 +1,140 @@
+﻿=== WIN32 | PAGE 265 ===
+    { "iswprint", "int", 1, { "wint_t", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "iswpunct", "int", 1, { "wint_t", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "iswspace", "int", 1, { "wint_t", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "iswupper", "int", 1, { "wint_t", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "iswxdigit", "int", 1, { "wint_t", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "isxdigit", "int", 1, { "int", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "labs", "long", 1, { "long", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "ldiv", "ldiv_t", 2, { "long", "long", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "listen", "int", 2, { "SOCKET", "int", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "llabs", "long long", 1, { "long long", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "lldiv", "lldiv_t", 2, { "long long", "long long", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "long", "typedef", 1, { "* SERVER_ROUTINE)(", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "mblen", "int", 2, { "char const*", "size_t", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "mbstowcs_s", "errno_t", 5, { "size_t*", "wchar_t*", "size_t", "char const*", "size_t", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "mbtowc", "int", 3, { "wchar_t*", "char const*", "size_t", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "mciDriverNotify", "BOOL", 3, { "HANDLE", "MCIDEVICEID", "UINT", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "mciDriverYield", "UINT", 1, { "MCIDEVICEID", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "mciFreeCommandResource", "BOOL", 1, { "UINT", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "mciGetDriverData", "DWORD_PTR", 1, { "MCIDEVICEID", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "mciLoadCommandResource", "UINT", 3, { "HANDLE", "LPCWSTR", "UINT", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "mciSetDriverData", "BOOL", 2, { "MCIDEVICEID", "DWORD_PTR", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "memcmp", "int", 3, { "void const*", "void const*", "size_t", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "memcpy", "void*", 3, { "void*", "void const*", "size_t", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "memmove", "void", 3, { "_Destination", "_Source", "_SourceSize", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "memset", "void*", 3, { "void*", "int", "size_t", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "mmDrvInstall", "UINT", 4, { "HDRVR", "LPCWSTR", "DRIVERMSGPROC", "UINT", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "ntohl", "u_long", 1, { "u_long", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "ntohs", "u_short", 1, { "u_short", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "onexit", "_onexit_t", 1, { "_onexit_t", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "perror", "void", 1, { "char const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "qsort", "void", 4, { "void*", "size_t", "size_t", "_CoreCrtNonSecureSearchSortCompareFunction", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "qsort_s", "void", 5, { "void*", "rsize_t", "rsize_t", "_CoreCrtSecureSearchSortCompareFunction", "void*", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "rand", "int", 0, { "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "recv", "int", 4, { "SOCKET", "char *", "int", "int", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "recvfrom", "int", 6, { "SOCKET", "char *", "int", "int", "sockaddr *", "int *", "", "", "", "", "", "", "", "", "", "" } },
+    { "return", "void", 1, { "STORAGE_HW_CRYPTO_CAPABILITY *)((char *)CryptoDescriptor +", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "select", "int", 5, { "int", "fd_set *", "fd_set *", "fd_set *", "timeval *", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "send", "int", 4, { "SOCKET", "char *", "int", "int", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "sendto", "int", 6, { "SOCKET", "char *", "int", "int", "sockaddr *", "int", "", "", "", "", "", "", "", "", "", "" } },
+    { "setsockopt", "int", 5, { "SOCKET", "int", "int", "char *", "int", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "shutdown", "int", 2, { "SOCKET", "int", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "sizeof", "return Bytes /", 1, { "DEVICE_DSM_RANGE", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "sndOpenSound", "LONG", 4, { "LPCWSTR", "LPCWSTR", "INT32", "PHANDLE", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "socket", "SOCKET", 3, { "int", "int", "int", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "srand", "void", 1, { "unsigned int", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strcat_s", "errno_t", 3, { "char*", "rsize_t", "char const*", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strchr", "char *", 2, { "char const*", "int", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strcmp", "int", 2, { "char const*", "char const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strcoll", "int", 2, { "char const*", "char const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strcspn", "size_t", 2, { "char const*", "char const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strerror_s", "errno_t", 3, { "char*", "size_t", "int", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strlen", "size_t", 1, { "char const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strncat_s", "errno_t", 4, { "char*", "rsize_t", "char const*", "rsize_t", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strncmp", "int", 3, { "char const*", "char const*", "size_t", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strncpy_s", "errno_t", 4, { "char*", "rsize_t", "char const*", "rsize_t", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strnlen", "size_t", 2, { "char const*", "size_t", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strpbrk", "char *", 2, { "char const*", "char const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strrchr", "char *", 2, { "char const*", "int", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strspn", "size_t", 2, { "char const*", "char const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strstr", "char *", 2, { "char const*", "char const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strtod", "double", 2, { "char const*", "char**", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strtof", "float", 2, { "char const*", "char**", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strtok_s", "char*", 3, { "char*", "char const*", "char**", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strtol", "long", 3, { "char const*", "char**", "int", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strtold", "long double", 2, { "char const*", "char**", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strtoll", "long long", 3, { "char const*", "char**", "int", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strtoul", "unsigned long", 3, { "char const*", "char**", "int", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strtoull", "unsigned long long", 3, { "char const*", "char**", "int", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "strxfrm", "size_t", 3, { "char*", "char const*", "size_t", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "system", "int", 1, { "char const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "tolower", "int", 1, { "int", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "toupper", "int", 1, { "int", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "towlower", "wint_t", 1, { "wint_t", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "towupper", "wint_t", 1, { "wint_t", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "uaw_CharUpperW", "LPUWSTR", 1, { "LPUWSTR", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "uaw_lstrcmpW", "int", 2, { "PCUWSTR", "PCUWSTR", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "uaw_lstrcmpiW", "int", 2, { "PCUWSTR", "PCUWSTR", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "uaw_lstrlenW", "int", 1, { "LPCUWSTR", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "uaw_wcschr", "PUWSTR", 2, { "PCUWSTR", "WCHAR", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "uaw_wcscpy", "PUWSTR", 2, { "PUWSTR", "PCUWSTR", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "uaw_wcsicmp", "int", 2, { "PCUWSTR", "PCUWSTR", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "uaw_wcslen", "size_t", 1, { "PCUWSTR", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "uaw_wcsrchr", "PUWSTR", 2, { "PCUWSTR", "WCHAR", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "void", "typedef", 4, { "__stdcall* TIMERPROC)(HWND", "UINT", "UINT_PTR", "DWORD", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wWinMain", "int", 4, { "HINSTANCE", "HINSTANCE", "LPWSTR", "int", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcschr", "wchar_t *", 2, { "wchar_t const*", "wchar_t", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcscmp", "int", 2, { "wchar_t const*", "wchar_t const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcscoll", "int", 2, { "wchar_t const*", "wchar_t const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcscpy_s", "errno_t", 3, { "wchar_t*", "rsize_t", "wchar_t const*", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcscspn", "size_t", 2, { "wchar_t const*", "wchar_t const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcslen", "size_t", 1, { "wchar_t const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcsncat_s", "errno_t", 4, { "wchar_t*", "rsize_t", "wchar_t const*", "rsize_t", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcsncmp", "int", 3, { "wchar_t const*", "wchar_t const*", "size_t", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcsncpy_s", "errno_t", 4, { "wchar_t*", "rsize_t", "wchar_t const*", "rsize_t", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcsnlen", "size_t", 2, { "wchar_t const*", "size_t", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcspbrk", "wchar_t *", 2, { "wchar_t const*", "wchar_t const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcsrchr", "wchar_t *", 2, { "wchar_t const*", "wchar_t", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcsspn", "size_t", 2, { "wchar_t const*", "wchar_t const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcsstr", "wchar_t *", 2, { "wchar_t const*", "wchar_t const*", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcstod", "double", 2, { "wchar_t const*", "wchar_t**", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcstof", "float", 2, { "wchar_t const*", "wchar_t**", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcstok_s", "wchar_t*", 3, { "wchar_t*", "wchar_t const*", "wchar_t**", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcstol", "long", 3, { "wchar_t const*", "wchar_t**", "int", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcstold", "long double", 2, { "wchar_t const*", "wchar_t**", "", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcstoll", "long long", 3, { "wchar_t const*", "wchar_t**", "int", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcstombs_s", "errno_t", 5, { "size_t*", "char*", "size_t", "wchar_t const*", "size_t", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcstoul", "unsigned long", 3, { "wchar_t const*", "wchar_t**", "int", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcstoull", "unsigned long long", 3, { "wchar_t const*", "wchar_t**", "int", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wcsxfrm", "size_t", 3, { "wchar_t*", "wchar_t const*", "size_t", "", "", "", "", "", "", "", "", "", "", "", "", "" } },
+    { "wctomb_s", "errno_t", 4, { "int*", "char*", "rsize_t", "wchar_t", "", "", "", "", "", "", "", "", "", "", "", "" } },
+};
+static const int g_funcCount = 1748;
+
+static int CmpC(const void* k, const void* e) { return strcmp((const char*)k, ((const AvisConst*)e)->name); }
+static int CmpT(const void* k, const void* e) { return strcmp((const char*)k, ((const AvisType*)e)->alias); }
+static int CmpS(const void* k, const void* e) { return strcmp((const char*)k, ((const AvisStruct*)e)->name); }
+static int CmpF(const void* k, const void* e) { return strcmp((const char*)k, ((const AvisFunc*)e)->name); }
+
+int AvisGetConst(const char* name, INT_PTR* outVal) {
+    if (!name || !outVal || g_constCount == 0) return 0;
+    AvisConst* c = (AvisConst*)bsearch(name, g_consts, g_constCount, sizeof(AvisConst), CmpC);
+    if (!c) return 0; *outVal = c->value; return 1;
+}
+
+const char* AvisGetType(const char* alias) {
+    if (!alias || g_typeCount == 0) return NULL;
+    AvisType* t = (AvisType*)bsearch(alias, g_types, g_typeCount, sizeof(AvisType), CmpT);
+    return t ? t->target : NULL;
+}
+
+size_t AvisGetStructSize(const char* sname) {
+    if (!sname || g_structCount == 0) return 0;
+    AvisStruct* s = (AvisStruct*)bsearch(sname, g_structs, g_structCount, sizeof(AvisStruct), CmpS);
+    return s ? s->size : 0;
+}
+
+int AvisGetFieldInfo(const char* sname, const char* fname, const char** outType, size_t* outOffset, size_t* outSize) {
+    for (int i = 0; i < g_fieldCount; i++) {
+        const AvisField* f = g_fields + i;

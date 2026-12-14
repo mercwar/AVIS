@@ -1,0 +1,140 @@
+﻿=== BOX | PAGE 02 ===
+            return 0;
+        }
+        case WM_COMMAND: {
+            int cid = LOWORD(wParam);
+            if (!st) break;
+            if (cid == IDC_BOX_COPY) {
+                CopyTextToClipboardW(hwnd, st->fullReport);
+                SetWindowTextW(GetDlgItem(hwnd, IDC_BOX_COPY), L"Copied!");
+                return 0;
+            }
+            if (cid == IDC_BOX_OPEN) {
+                if (st->filePath[0] != L'\0') {
+                    ShellExecuteW(hwnd, L"open", st->filePath, NULL, NULL, SW_SHOWNORMAL);
+                }
+                return 0;
+            }
+            if (cid == IDC_BOX_CONTINUE) {
+                st->result = 1;
+                st->done = 1;
+                DestroyWindow(hwnd);
+                return 0;
+            }
+            if (cid == IDC_BOX_ABORT) {
+                st->result = 0;
+                st->done = 1;
+                DestroyWindow(hwnd);
+                return 0;
+            }
+            break;
+        }
+        case WM_CLOSE: {
+            if (st) {
+                st->result = 0;
+                st->done = 1;
+            }
+            DestroyWindow(hwnd);
+            return 0;
+        }
+        case WM_DESTROY: {
+            if (st) {
+                if (st->hUiFont)   DeleteObject(st->hUiFont);
+                if (st->hMonoFont) DeleteObject(st->hMonoFont);
+                if (st->hBgBrush)  DeleteObject(st->hBgBrush);
+                if (st->hEditBrush) DeleteObject(st->hEditBrush);
+                st->done = 1;
+            }
+            return 0;
+        }
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+AVIS_BOX_API int AVIS_CALL AvisBox_IsReady(void) {
+    return 1;
+}
+
+AVIS_BOX_API int AVIS_CALL AvisBox_ShowReportW(
+    const AVIS_WCHAR* wTitle,
+    const AVIS_WCHAR* wFilePath,
+    int lineNum,
+    const AVIS_WCHAR* wMessage,
+    const AVIS_WCHAR* wStackTrace
+) {
+    BOX_STATE* st = (BOX_STATE*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(BOX_STATE));
+    if (!st) return 0;
+
+    const wchar_t* title = (wTitle && wTitle[0]) ? wTitle : L"AVIS Runtime / PHP Error Report";
+    const wchar_t* file  = (wFilePath && wFilePath[0]) ? wFilePath : L"[no active file]";
+    const wchar_t* msg   = (wMessage && wMessage[0]) ? wMessage : L"(no error message)";
+    const wchar_t* trace = (wStackTrace && wStackTrace[0]) ? wStackTrace : L"(no stack trace)";
+
+    if (wFilePath && wFilePath[0]) {
+        wcsncpy_s(st->filePath, MAX_PATH, wFilePath, _TRUNCATE);
+    }
+
+    _snwprintf_s(
+        st->fullReport, _countof(st->fullReport), _TRUNCATE,
+        L"====================================================================\r\n"
+        L"  %s\r\n"
+        L"====================================================================\r\n"
+        L"File : %s\r\n"
+        L"Line : %d\r\n"
+        L"--------------------------------------------------------------------\r\n"
+        L"Message:\r\n%s\r\n"
+        L"--------------------------------------------------------------------\r\n"
+        L"Stack / Context:\r\n%s\r\n",
+        title, file, lineNum, msg, trace
+    );
+
+    HINSTANCE hInst = GetModuleHandleW(NULL);
+    const wchar_t* clsName = L"AvisErrorReportBoxClass";
+
+    WNDCLASSEXW wc = {0};
+    wc.cbSize        = sizeof(wc);
+    wc.style         = CS_HREDRAW | CS_VREDRAW;
+    wc.lpfnWndProc   = AvisBoxWndProc;
+    wc.hInstance     = hInst;
+    wc.hCursor       = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
+    wc.hbrBackground = CreateSolidBrush(RGB(28, 28, 32));
+    wc.lpszClassName = clsName;
+    RegisterClassExW(&wc);
+
+    int sw = GetSystemMetrics(SM_CXSCREEN);
+    int sh = GetSystemMetrics(SM_CYSCREEN);
+    int ww = 800, wh = 500;
+    int wx = (sw - ww) / 2;
+    int wy = (sh - wh) / 2;
+
+    HWND hwnd = CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_APPWINDOW,
+        clsName, title,
+        WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        wx, wy, ww, wh,
+        NULL, NULL, hInst, st
+    );
+
+    if (!hwnd) {
+        HeapFree(GetProcessHeap(), 0, st);
+        return 0;
+    }
+
+    ShowWindow(hwnd, SW_SHOW);
+    UpdateWindow(hwnd);
+    MessageBeep(MB_ICONHAND);
+
+    MSG m;
+    while (!st->done && GetMessageW(&m, NULL, 0, 0) > 0) {
+        if (!IsDialogMessageW(hwnd, &m)) {
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+    }
+
+    int res = st->result;
+    HeapFree(GetProcessHeap(), 0, st);
+    return res;
+}
+
+AVIS_BOX_API int AVIS_CALL AvisBox_ShowReportA(

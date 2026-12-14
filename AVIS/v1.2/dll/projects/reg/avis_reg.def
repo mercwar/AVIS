@@ -1,0 +1,11 @@
+LIBRARY avis_reg
+EXPORTS
+    AvisReg_WriteStrW
+    AvisReg_WriteDwordW
+    AvisReg_ReadStrW
+    AvisReg_DeleteKeyW
+    AvisReg_RegisterFileAssocW
+    AvisReg_RegisterUriProtocolW
+    AvisReg_RegisterStartupAppW
+    AvisReg_SetEnvW
+    AvisReg_GetEnvW

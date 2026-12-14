@@ -1,0 +1,345 @@
+<?php
+// bin/avis_console_win.avis
+
+class AvisConsoleWindow {
+    private string $winIni;
+    private FFI $root;
+    private FFI $ini;
+    private mixed $win;
+
+    private mixed $hInst;
+    private mixed $hMain = null;
+    private mixed $hBgBrush = null;
+    private mixed $hFont = null;
+
+    private array $handles = [];
+    private array $events  = [];
+    private array $procs   = [];
+
+    private mixed $onActionCallback = null;
+    private string $logText = '';
+    private int $lastW = 0;
+    private int $lastH = 0;
+
+    public function __construct(string $winIni, string $extDir) {
+        $this->winIni = $winIni;
+
+        $this->root = FFI::cdef("
+            int AvisRoot_Utf8ToWide(const char* utf8, uint16_t* outWide, int maxChars);
+            int AvisRoot_WideToUtf8(const uint16_t* wide, char* outUtf8, int maxBytes);
+        ", $extDir . '\\avis_root.dll');
+
+        $this->ini = FFI::cdef("
+            int     AvisIni_ReadStrW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey, const uint16_t* wDefault, uint16_t* outBuf, int maxChars);
+            int32_t AvisIni_ReadIntW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey, int32_t defaultVal);
+            int     AvisIni_ListSectionKeysW(const uint16_t* wFilePath, const uint16_t* wSection, uint16_t* outBuf, int maxChars);
+        ", $extDir . '\\avis_ini.dll');
+
+        // Use the pre-built Win32 header bridge from ext\avis_win32_hdr.php
+        $this->win = $GLOBALS['win32'] ?? $GLOBALS['winhdr'] ?? $GLOBALS['ffi_win32'] ?? null;
+
+        $this->hInst    = $this->callWin('GetModuleHandleW', [null]);
+        $this->hBgBrush = $this->callWin('CreateSolidBrush', [0x001E1E1E]);
+
+        $wFace = $this->toWide('Consolas');
+        $this->hFont = $this->callWin('CreateFontW', [
+            -15, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0x31,
+            FFI::addr($wFace[0])
+        ]);
+
+        $this->buildFromIni();
+        $this->reloadBindings();
+    }
+
+    private function callWin(string $fn, array $args): mixed {
+        if ($this->win !== null) {
+            return $this->win->$fn(...$args);
+        }
+        return $fn(...$args);
+    }
+
+    private function newWinStruct(string $type): FFI\CData {
+        return $this->win !== null ? $this->win->new($type) : FFI::new($type);
+    }
+
+    private function castWin(string $type, mixed $val): FFI\CData {
+        return $this->win !== null ? $this->win->cast($type, $val) : FFI::cast($type, $val);
+    }
+
+    public function onAction(callable $fn): void {
+        $this->onActionCallback = $fn;
+    }
+
+    public function dispatchAction(string $action): void {
+        if ($this->onActionCallback !== null) {
+            ($this->onActionCallback)($action);
+        }
+    }
+
+    public function buildFromIni(): void {
+        $title   = $this->iniReadStr($this->winIni, 'window', 'title', 'AVIS Console Studio');
+        $clsName = $this->iniReadStr($this->winIni, 'window', 'class', 'AvisConsoleStudioWnd');
+        $style   = $this->iniReadInt($this->winIni, 'window', 'style', 0x00CF0000);
+        $exStyle = $this->iniReadInt($this->winIni, 'window', 'exStyle', 0);
+        $x       = $this->iniReadInt($this->winIni, 'window', 'x', 60);
+        $y       = $this->iniReadInt($this->winIni, 'window', 'y', 40);
+        $w       = $this->iniReadInt($this->winIni, 'window', 'width', 1320);
+        $h       = $this->iniReadInt($this->winIni, 'window', 'height', 820);
+        $max     = $this->iniReadInt($this->winIni, 'window', 'maximized', 1);
+
+        $hUser32 = $this->callWin('GetModuleHandleA', ["user32.dll"]);
+        $defProc = $this->callWin('GetProcAddress', [$hUser32, "DefWindowProcW"]);
+
+        $wCls    = $this->toWide($clsName);
+        $wClsPtr = $this->castWin('const uint16_t*', FFI::addr($wCls[0]));
+
+        $wc = $this->newWinStruct('WNDCLASSEXW');
+        $wc->cbSize        = FFI::sizeof($wc);
+        $wc->style         = 0x0003;
+        $wc->lpfnWndProc   = $defProc;
+        $wc->hInstance     = $this->hInst;
+        $wc->hCursor       = $this->callWin('LoadCursorW', [null, 32512]);
+        $wc->hbrBackground = $this->hBgBrush;
+        $wc->lpszClassName = $wClsPtr;
+
+        $this->callWin('RegisterClassExW', [FFI::addr($wc)]);
+
+        $wTitle = $this->toWide($title);
+        $this->hMain = $this->callWin('CreateWindowExW', [
+            $exStyle,
+            $wClsPtr,
+            FFI::addr($wTitle[0]),
+            $style | 0x02000000,
+            $x, $y, $w, $h,
+            null, 0, $this->hInst, null
+        ]);
+        if ($this->hMain === null) return;
+
+        $csv  = $this->iniReadStr($this->winIni, 'controls', 'list', '');
+        $keys = array_values(array_filter(array_map('trim', explode(',', $csv)), static fn(string $s): bool => $s !== ''));
+
+        $fontPtr = $this->hFont !== null
+            ? $this->castWin('uintptr_t', $this->hFont)->cdata
+            : 0;
+
+        foreach ($keys as $ctrlKey) {
+            $sec  = "control.{$ctrlKey}";
+            $cId  = $this->iniReadInt($this->winIni, $sec, 'id', 0);
+            $cCls = $this->iniReadStr($this->winIni, $sec, 'class', 'EDIT');
+            $cTxt = $this->iniReadStr($this->winIni, $sec, 'text', '');
+            $cSty = $this->iniReadInt($this->winIni, $sec, 'style', 0x50000000);
+            $cx   = $this->iniReadInt($this->winIni, $sec, 'x', 0);
+            $cy   = $this->iniReadInt($this->winIni, $sec, 'y', 0);
+            $cw   = $this->iniReadInt($this->winIni, $sec, 'w', 100);
+            $ch   = $this->iniReadInt($this->winIni, $sec, 'h', 28);
+
+            $wCtrlCls = $this->toWide($cCls);
+            $wCtrlTxt = $this->toWide($cTxt);
+
+            $hwndCtrl = $this->callWin('CreateWindowExW', [
+                0,
+                FFI::addr($wCtrlCls[0]),
+                FFI::addr($wCtrlTxt[0]),
+                $cSty,
+                $cx, $cy, $cw, $ch,
+                $this->hMain,
+                $cId,
+                $this->hInst,
+                null
+            ]);
+
+            if ($hwndCtrl !== null) {
+                $this->handles[$ctrlKey] = $hwndCtrl;
+                if ($fontPtr !== 0) {
+                    $this->callWin('SendMessageW', [$hwndCtrl, 0x0030, $fontPtr, 1]);
+                }
+            }
+        }
+
+        $this->callWin('ShowWindow', [$this->hMain, $max ? 3 : 5]);
+        $this->callWin('UpdateWindow', [$this->hMain]);
+        $this->layoutAll();
+
+        if (isset($this->handles['inputBox'])) {
+            $this->callWin('SetFocus', [$this->handles['inputBox']]);
+        }
+    }
+
+    public function reloadBindings(): void {
+        $this->events = [];
+        foreach ($this->iniListKeys($this->winIni, 'events') as $evtKey) {
+            $val = $this->iniReadStr($this->winIni, 'events', $evtKey, '');
+            if ($val !== '') $this->events[$evtKey] = $val;
+        }
+
+        $this->procs = [];
+        foreach ($this->iniListKeys($this->winIni, 'procs') as $procKey) {
+            $val = $this->iniReadStr($this->winIni, 'procs', $procKey, '');
+            if ($val !== '') $this->procs[$procKey] = $val;
+        }
+    }
+
+    public function updateStatusBar(string $mode, string $cwd): void {
+        $this->setText(" [{$mode}]  CD: {$cwd}", 'cdLabel');
+    }
+
+    public function log(string $text): void {
+        $hOut = $this->handles['outputLog'] ?? null;
+        if ($text === '' || $hOut === null) return;
+
+        $norm = str_replace("\n", "\r\n", str_replace("\r\n", "\n", $text));
+        $this->logText .= $norm;
+        if (strlen($this->logText) > 65000) {
+            $this->logText = substr($this->logText, -50000);
+        }
+
+        $wText = $this->toWide($this->logText);
+        $this->callWin('SetWindowTextW', [$hOut, FFI::addr($wText[0])]);
+        $len = $this->callWin('GetWindowTextLengthW', [$hOut]);
+        $this->callWin('SendMessageW', [$hOut, 0x00B1, $len, $len]);
+        $this->callWin('SendMessageW', [$hOut, 0x00B7, 0, 0]);
+    }
+
+    public function clearLog(): void {
+        $this->logText = '';
+        if (isset($this->handles['outputLog'])) {
+            $wEmpty = $this->toWide('');
+            $this->callWin('SetWindowTextW', [$this->handles['outputLog'], FFI::addr($wEmpty[0])]);
+        }
+    }
+
+    public function listClear(string $ctrlKey = 'scriptList'): void {
+        if (isset($this->handles[$ctrlKey])) {
+            $this->callWin('SendMessageW', [$this->handles[$ctrlKey], 0x0184, 0, 0]);
+        }
+    }
+
+    public function listAdd(string $label, string $ctrlKey = 'scriptList'): void {
+        if (isset($this->handles[$ctrlKey])) {
+            $wLbl = $this->toWide($label);
+            $ptr  = $this->castWin('intptr_t', FFI::addr($wLbl[0]))->cdata;
+            $this->callWin('SendMessageW', [$this->handles[$ctrlKey], 0x0180, 0, $ptr]);
+        }
+    }
+
+    public function listGetSel(string $ctrlKey = 'scriptList'): int {
+        if (!isset($this->handles[$ctrlKey])) return -1;
+        return (int)$this->callWin('SendMessageW', [$this->handles[$ctrlKey], 0x0188, 0, 0]);
+    }
+
+    public function readText(string $ctrlKey = 'inputBox'): string {
+        $hCtrl = $this->handles[$ctrlKey] ?? null;
+        if ($hCtrl === null) return '';
+        $len = $this->callWin('GetWindowTextLengthW', [$hCtrl]);
+        if ($len <= 0) return '';
+
+        $wBuf = $this->newWide($len + 2);
+        $this->callWin('GetWindowTextW', [$hCtrl, FFI::addr($wBuf[0]), $len + 1]);
+        return $this->fromWide($wBuf);
+    }
+
+    public function setText(string $text, string $ctrlKey = 'inputBox'): void {
+        if (isset($this->handles[$ctrlKey])) {
+            $wTxt = $this->toWide($text);
+            $this->callWin('SetWindowTextW', [$this->handles[$ctrlKey], FFI::addr($wTxt[0])]);
+        }
+    }
+
+    public function layoutAll(): void {
+        if ($this->hMain === null) return;
+        $rc = $this->newWinStruct('RECT');
+        if (!$this->callWin('GetClientRect', [$this->hMain, FFI::addr($rc)])) return;
+
+        $w = max(640, (int)$rc->right);
+$h = max(360, (int)$rc->bottom);
+if ($w === $this->lastW && $h === $this->lastH) return;
+$this->lastW = $w;
+$this->lastH = $h;
+$margin = 12;
+$gap    = 6;
+$topY   = 52;
+$leftW  = 300;
+$rightX = $leftW + ($margin * 2);
+$rightW = $w - $rightX - $margin;
+$inH    = 38;
+$lblH   = 28;
+$inY    = $h - $margin - $inH;
+$lblY   = $inY - $gap - $lblH;
+$logH   = max(80, $lblY - $gap - $topY);
+$listH  = max(80, $h - $topY - $margin);
+if (isset($this->handles['scriptList'])) {
+$this->callWin('MoveWindow', [$this->handles['scriptList'], $margin, $topY, $leftW, $listH, 1]);
+}
+if (isset($this->handles['outputLog'])) {
+$this->callWin('MoveWindow', [$this->handles['outputLog'], $rightX, $topY, $rightW, $logH, 1]);
+}
+if (isset($this->handles['cdLabel'])) {
+$this->callWin('MoveWindow', [$this->handles['cdLabel'], $rightX, $lblY, $rightW, $lblH, 1]);
+}
+if (isset($this->handles['inputBox'])) {
+$this->callWin('MoveWindow', [$this->handles['inputBox'], $rightX, $inY, $rightW, $inH, 1]);
+}
+}
+public function runLoop(): void {
+if ($this->hMain === null) return;
+$msg = $this->newWinStruct('MSG');
+while ($this->callWin('GetMessageW', [FFI::addr($msg), null, 0, 0]) > 0) {
+if (!$this->callWin('IsWindow', [$this->hMain])) break;
+if (($this->procs['onResize'] ?? '') === 'layoutAll') {
+$this->layoutAll();
+}
+if ($msg->message === 0x0100 && ((int)$msg->wParam & 0xFFFF) === 0x0D) {
+$hIn = $this->handles['inputBox'] ?? null;
+if ($hIn !== null && $this->callWin('GetFocus', []) == $hIn) {
+$procAction = $this->procs['onEnter'] ?? 'saveOrRunInput';
+if ($this->onActionCallback !== null) {
+($this->onActionCallback)($procAction);
+}
+continue;
+}
+}
+if ($msg->message === 0x0111) {
+$ctrlId = (int)$msg->wParam & 0xFFFF;
+$code   = ((int)$msg->wParam >> 16) & 0xFFFF;
+$evtKey = "{$ctrlId}:{$code}";
+if (isset($this->events[$evtKey]) && $this->events[$evtKey] !== '') {
+if ($this->onActionCallback !== null) {
+($this->onActionCallback)($this->events[$evtKey]);
+}
+}
+}
+$this->callWin('TranslateMessage', [FFI::addr($msg)]);
+$this->callWin('DispatchMessageW', [FFI::addr($msg)]);
+}
+}
+public function iniReadStr(string $file, string $sec, string $key, string $def = ''): string {
+$out = $this->newWide(2048);
+$len = $this->ini->AvisIni_ReadStrW($this->toWide($file), $this->toWide($sec), $this->toWide($key), $this->toWide($def), $out, 2048);
+return $len > 0 ? $this->fromWide($out) : $def;
+}
+public function iniReadInt(string $file, string $sec, string $key, int $def = 0): int {
+return (int)$this->ini->AvisIni_ReadIntW($this->toWide($file), $this->toWide($sec), $this->toWide($key), $def);
+}
+public function iniListKeys(string $file, string $sec): array {
+$out = $this->newWide(8192);
+$len = $this->ini->AvisIni_ListSectionKeysW($this->toWide($file), $this->toWide($sec), $out, 8192);
+if ($len <= 0) return [];
+$raw = $this->fromWide($out);
+return array_values(array_filter(array_map('trim', explode("\n", $raw)), static fn(string $s): bool => $s !== ''));
+}
+public function toWide(string $utf8): FFI\CData {
+$max = strlen($utf8) + 4;
+$buf = $this->newWide($max);
+$this->root->AvisRoot_Utf8ToWide($utf8, $buf, $max);
+return $buf;
+}
+public function fromWide(FFI\CData $wideBuf): string {
+$out = $this->root->new('char[16384]');
+$len = (int)$this->root->AvisRoot_WideToUtf8($wideBuf, $out, 16384);
+return $len > 0 ? FFI::string($out, $len) : '';
+}
+public function newWide(int $chars): FFI\CData {
+return $this->root->new('uint16_t[' . max(1, $chars) . ']');
+}
+}
+return AvisConsoleWindow::class;

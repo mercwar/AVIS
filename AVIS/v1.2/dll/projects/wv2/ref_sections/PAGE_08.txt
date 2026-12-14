@@ -1,0 +1,140 @@
+﻿=== WV2 | PAGE 08 ===
+if not exist "%WV2_INC%\WebView2.h" set "WV2_INC=C:\Mercwar-AI\dc2win\dc2win_bk\Dark-Com-2\packages\Microsoft.Web.WebView2\build\native\include"
+if not exist "%WV2_LIB%" set "WV2_LIB=C:\Mercwar-AI\dc2win\dc2win_bk\Dark-Com-2\packages\Microsoft.Web.WebView2\build\native\x64\WebView2Loader.dll.lib"
+if not exist "%WV2_DLL%" set "WV2_DLL=C:\Mercwar-AI\dc2win\dc2win_bk\Dark-Com-2\packages\Microsoft.Web.WebView2\build\native\x64\WebView2Loader.dll"
+
+mkdir "%REDIST%" "%AVIS_EXT%" 2>nul
+
+echo [1/3] Compiling avis_wv2.rc...
+rc.exe /nologo /fo "%ROOT%\avis_wv2.res" "%ROOT%\avis_wv2.rc"
+if errorlevel 1 exit /b 1
+
+echo [2/3] Compiling 5 C files into avis_wv2.dll...
+cl.exe /nologo /O2 /W3 /LD /DCINTERFACE ^
+    /I"%ROOT%" ^
+    /I"%PROJ_BASE%\root" ^
+    /I"%PROJ_BASE%\tracker" ^
+    /I"%PROJ_BASE%\fio" ^
+    /I"%PROJ_BASE%\json" ^
+    /I"%WV2_INC%" ^
+    "%ROOT%\wv2_core.c" ^
+    "%ROOT%\wv2_com.c" ^
+    "%ROOT%\wv2_lifecycle.c" ^
+    "%ROOT%\wv2_nav.c" ^
+    "%ROOT%\wv2_headless.c" ^
+    "%ROOT%\avis_wv2.res" ^
+    "%ROOT%\avis_wv2.def" ^
+    "%WV2_LIB%" ^
+    user32.lib ole32.lib shell32.lib crypt32.lib ^
+    /Fe:"%REDIST%\avis_wv2.dll" /Fo:"%ROOT%\\"
+if errorlevel 1 (
+    echo [ERROR] Failed to compile avis_wv2.dll
+    pause
+    exit /b 1
+)
+
+del /q "%ROOT%\*.obj" "%ROOT%\*.res" "%REDIST%\avis_wv2.exp" "%REDIST%\avis_wv2.lib" >nul 2>&1
+
+echo [3/3] Deploying avis_wv2.dll + avis_wv2.def + WebView2Loader.dll to %AVIS_EXT%\...
+taskkill /f /im rundll32.exe >nul 2>&1
+taskkill /f /im avis.exe >nul 2>&1
+copy /y "%REDIST%\avis_wv2.dll" "%AVIS_EXT%\" || (echo [ERROR] avis_wv2.dll is locked! & pause & exit /b 1)
+copy /y "%ROOT%\avis_wv2.def" "%AVIS_EXT%\" >nul
+if exist "%WV2_DLL%" copy /y "%WV2_DLL%" "%AVIS_EXT%\" >nul
+
+echo.
+echo [DONE] Ready in %AVIS_EXT%\:
+echo        - avis_wv2.dll
+echo        - avis_wv2.def
+echo        - WebView2Loader.dll
+pause
+endlocal
+=== FILE: wv2\headless.c ===
+// ============================================================================
+// DarkComHeadless.c - Win64 Autonomous Headless WebView2 Engine (Self-Contained Fix)
+// ============================================================================
+#define BUILDING_DARKCOM_DLL
+#include "headless.h"
+
+#define COBJMACROS
+#include <windows.h>
+#include <stdbool.h>
+#include <ole2.h>
+#include <webview2.h>
+#include <winhttp.h>
+#include <wininet.h>
+#include <wincrypt.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#pragma comment(lib, "winhttp.lib")
+#pragma comment(lib, "crypt32.lib")
+
+typedef struct {
+    char* responseBuffer;
+    DWORD responseBufferSize;
+    DWORD actualBytesWritten;
+    volatile LONG isComplete;
+    volatile LONG isNavComplete;
+    volatile LONG isEnvComplete;
+    volatile LONG isControllerComplete;
+    ICoreWebView2Environment* webViewEnv;
+    ICoreWebView2Controller* webViewCtrl;
+    ICoreWebView2* webView;
+    HWND hwndParent;
+    EventRegistrationToken msgToken;
+} HeadlessEngineCtx;
+
+static HeadlessEngineCtx g_Eng = {0};
+
+typedef struct { ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandlerVtbl* lpVtbl; LONG refCount; } EnvCompletedHandler;
+typedef struct { ICoreWebView2CreateCoreWebView2ControllerCompletedHandlerVtbl* lpVtbl; LONG refCount; } CtrlCompletedHandler;
+typedef struct { ICoreWebView2WebMessageReceivedEventHandlerVtbl* lpVtbl; LONG refCount; } MsgReceivedHandler;
+typedef struct { ICoreWebView2NavigationCompletedEventHandlerVtbl* lpVtbl; LONG refCount; } NavCompletedHandler;
+typedef struct { ICoreWebView2ExecuteScriptCompletedHandlerVtbl* lpVtbl; LONG refCount; } ExecCompletedHandler;
+
+// Explicit STDMETHODCALLTYPE (__stdcall) wrappers for Win64 compatibility
+static HRESULT STDMETHODCALLTYPE Generic_QueryInterface(void* This, REFIID riid, void** ppvObject) {
+    if (!ppvObject) return E_POINTER;
+    *ppvObject = This;
+    return S_OK;
+}
+
+static ULONG STDMETHODCALLTYPE Generic_AddRef(void* This) {
+    return InterlockedIncrement(&((EnvCompletedHandler*)This)->refCount);
+}
+
+static ULONG STDMETHODCALLTYPE Generic_Release(void* This) {
+    LONG val = InterlockedDecrement(&((EnvCompletedHandler*)This)->refCount);
+    if (val == 0) free(This);
+    return val;
+}
+
+static HRESULT STDMETHODCALLTYPE Env_Completed(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler* This, HRESULT result, ICoreWebView2Environment* env) {
+    if (SUCCEEDED(result) && env) {
+        g_Eng.webViewEnv = env;
+        ICoreWebView2Environment_AddRef(env);
+    }
+    InterlockedExchange(&g_Eng.isEnvComplete, 1);
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE Ctrl_Completed(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler* This, HRESULT result, ICoreWebView2Controller* ctrl) {
+    if (SUCCEEDED(result) && ctrl) {
+        g_Eng.webViewCtrl = ctrl;
+        ICoreWebView2Controller_AddRef(ctrl);
+        ICoreWebView2Controller_get_CoreWebView2(ctrl, &g_Eng.webView);
+    }
+    InterlockedExchange(&g_Eng.isControllerComplete, 1);
+    return S_OK;
+}
+
+static DWORD SafeBase64Decode(const wchar_t* wSrc, char* dst, DWORD dstLen) {
+    DWORD wLen = (DWORD)wcslen(wSrc);
+    if (wLen == 0) return 0;
+
+    char* b64 = (char*)malloc(wLen + 1);
+    if (!b64) return 0;
+    WideCharToMultiByte(CP_ACP, 0, wSrc, -1, b64, wLen + 1, NULL, NULL);
+

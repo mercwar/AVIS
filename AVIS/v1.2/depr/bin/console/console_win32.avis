@@ -1,0 +1,221 @@
+<?php
+// bin/console_win32.avis
+
+return new class {
+    private FFI $k32;
+    private FFI $u32;
+    private FFI $gdi;
+
+    private mixed $hInst;
+    private mixed $hMain = null;
+    private mixed $hOutEdit = null;
+    private mixed $hInEdit = null;
+    private mixed $hBgBrush = null;
+    private mixed $hFont = null;
+    private mixed $onSubmit = null;
+
+    private string $buffer = '';
+    private int $lastW = 0;
+    private int $lastH = 0;
+
+    public function __construct() {
+        $this->k32 = FFI::cdef("
+            void* GetModuleHandleA(const char* lpModuleName);
+            void* GetProcAddress(void* hModule, const char* lpProcName);
+        ", "kernel32.dll");
+
+        $this->gdi = FFI::cdef("
+            void* CreateSolidBrush(uint32_t color);
+            void* CreateFontA(int cHeight, int cWidth, int cEscapement, int cOrientation, int cWeight, uint32_t bItalic, uint32_t bUnderline, uint32_t bStrikeOut, uint32_t iCharSet, uint32_t iOutPrecision, uint32_t iClipPrecision, uint32_t iQuality, uint32_t iPitchAndFamily, const char* pszFaceName);
+        ", "gdi32.dll");
+
+        $this->u32 = FFI::cdef("
+            typedef struct {
+                uint32_t cbSize; uint32_t style; void* lpfnWndProc;
+                int cbClsExtra; int cbWndExtra; void* hInstance;
+                void* hIcon; void* hCursor; void* hbrBackground;
+                const char* lpszMenuName; const char* lpszClassName; void* hIconSm;
+            } WNDCLASSEXA;
+            typedef struct { int32_t left; int32_t top; int32_t right; int32_t bottom; } RECT;
+            typedef struct { void* hwnd; uint32_t message; uint64_t wParam; int64_t lParam; uint32_t time; int32_t pt_x; int32_t pt_y; } MSG;
+
+            uint16_t RegisterClassExA(const WNDCLASSEXA* lpwcx);
+            void*    CreateWindowExA(uint32_t dwExStyle, const char* lpClassName, const char* lpWindowName, uint32_t dwStyle, int X, int Y, int nWidth, int nHeight, void* hWndParent, void* hMenu, void* hInstance, void* lpParam);
+            int      ShowWindow(void* hWnd, int nCmdShow);
+            int      UpdateWindow(void* hWnd);
+            int      IsWindow(void* hWnd);
+            void*    SetFocus(void* hWnd);
+            void*    GetFocus(void);
+            int      GetClientRect(void* hWnd, RECT* lpRect);
+            int      MoveWindow(void* hWnd, int X, int Y, int nWidth, int nHeight, int bRepaint);
+            int      SetWindowTextA(void* hWnd, const char* lpString);
+            int      GetWindowTextLengthA(void* hWnd);
+            int      GetWindowTextA(void* hWnd, char* lpString, int nMaxCount);
+            int64_t  SendMessageA(void* hWnd, uint32_t Msg, uint64_t wParam, int64_t lParam);
+            void*    LoadCursorA(void* hInstance, uintptr_t lpCursorName);
+            int      GetMessageA(MSG* lpMsg, void* hWnd, uint32_t wMsgFilterMin, uint32_t wMsgFilterMax);
+            int      TranslateMessage(const MSG* lpMsg);
+            int64_t  DispatchMessageA(const MSG* lpMsg);
+        ", "user32.dll");
+
+        $this->hInst    = $this->k32->GetModuleHandleA(null);
+        $this->hBgBrush = $this->gdi->CreateSolidBrush(0x001E1E1E);
+        $this->hFont    = $this->gdi->CreateFontA(-15, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 49, "Consolas");
+
+        $this->createWindow();
+    }
+
+    private function createWindow(): void {
+        $hUser32 = $this->k32->GetModuleHandleA("user32.dll");
+        $defProc = $this->k32->GetProcAddress($hUser32, "DefWindowProcA");
+
+        $clsName = $this->k32->new("char[20]");
+        FFI::memcpy($clsName, "AvisSafeConsoleWnd\0", 19);
+
+        $wc = $this->u32->new('WNDCLASSEXA');
+        $wc->cbSize        = FFI::sizeof($wc);
+        $wc->style         = 0x0003;
+        $wc->lpfnWndProc   = $defProc;
+        $wc->hInstance     = $this->hInst;
+        $wc->hCursor       = $this->u32->LoadCursorA(null, 32512);
+        $wc->hbrBackground = $this->hBgBrush;
+        $wc->lpszClassName = $this->u32->cast('const char*', FFI::addr($clsName[0]));
+        $this->u32->RegisterClassExA(FFI::addr($wc));
+
+        $this->hMain = $this->u32->CreateWindowExA(
+            0, "AvisSafeConsoleWnd", "AVIS Interactive Developer Console",
+            0x00CF0000, 120, 120, 980, 620, null, null, $this->hInst, null
+        );
+        if ($this->hMain === null) {
+            return;
+        }
+
+        // Read-only multiline output log
+        $this->hOutEdit = $this->u32->CreateWindowExA(
+            0, "EDIT", "",
+            0x50200844, 6, 6, 952, 540, $this->hMain, null, $this->hInst, null
+        );
+
+        // Single-line command input
+        $this->hInEdit = $this->u32->CreateWindowExA(
+            0, "EDIT", "",
+            0x50800080, 6, 550, 952, 30, $this->hMain, null, $this->hInst, null
+        );
+
+        if ($this->hFont !== null && $this->hOutEdit !== null && $this->hInEdit !== null) {
+            $fontPtr = $this->u32->cast('int64_t', $this->hFont)->cdata;
+            $this->u32->SendMessageA($this->hOutEdit, 0x0030, $fontPtr, 1); // WM_SETFONT
+            $this->u32->SendMessageA($this->hInEdit,  0x0030, $fontPtr, 1);
+        }
+
+        $this->layoutIfNeeded();
+        $this->u32->ShowWindow($this->hMain, 5);
+        $this->u32->UpdateWindow($this->hMain);
+        if ($this->hInEdit !== null) {
+            $this->u32->SetFocus($this->hInEdit);
+        }
+    }
+
+    private function layoutIfNeeded(): void {
+        if ($this->hMain === null || $this->hOutEdit === null || $this->hInEdit === null) return;
+        $rc = $this->u32->new('RECT');
+        if (!$this->u32->GetClientRect($this->hMain, FFI::addr($rc))) return;
+
+        $w = max(200, (int)$rc->right);
+        $h = max(120, (int)$rc->bottom);
+        if ($w === $this->lastW && $h === $this->lastH) return;
+
+        $this->lastW = $w;
+        $this->lastH = $h;
+        $inH = 30;
+        $this->u32->MoveWindow($this->hOutEdit, 6, 6, $w - 12, $h - $inH - 14, 1);
+        $this->u32->MoveWindow($this->hInEdit,  6, $h - $inH - 4, $w - 12, $inH, 1);
+    }
+
+    public function setTitle(string $title): void {
+        if ($this->hMain !== null) {
+            $this->u32->SetWindowTextA($this->hMain, $title);
+        }
+    }
+
+    public function getSize(): array {
+        return ['cols' => 100, 'rows' => 30];
+    }
+
+    public function style(string $text, string $code): string {
+        return $text;
+    }
+
+    public function clear(): void {
+        $this->buffer = '';
+        if ($this->hOutEdit !== null) {
+            $this->u32->SetWindowTextA($this->hOutEdit, "");
+        }
+    }
+
+    public function write(string $text): void {
+        if ($text === '') return;
+        $norm = str_replace("\r\n", "\n", $text);
+        $norm = str_replace("\n", "\r\n", $norm);
+        $this->buffer .= $norm;
+
+        if (strlen($this->buffer) > 65000) {
+            $this->buffer = substr($this->buffer, -50000);
+        }
+
+        if ($this->hOutEdit !== null) {
+            $this->u32->SetWindowTextA($this->hOutEdit, $this->buffer);
+            $len = $this->u32->GetWindowTextLengthA($this->hOutEdit);
+            $this->u32->SendMessageA($this->hOutEdit, 0x00B1, $len, $len); // EM_SETSEL
+            $this->u32->SendMessageA($this->hOutEdit, 0x00B7, 0, 0);       // EM_SCROLLCARET
+        }
+    }
+
+    public function onCommand(callable $handler): void {
+        $this->onSubmit = $handler;
+    }
+
+    public function close(): void {
+        if ($this->hMain !== null) {
+            $this->u32->SendMessageA($this->hMain, 0x0010, 0, 0); // WM_CLOSE
+        }
+    }
+
+    public function runLoop(): void {
+        if ($this->hMain === null) return;
+        $msg = $this->u32->new('MSG');
+        while ($this->u32->GetMessageA(FFI::addr($msg), null, 0, 0) > 0) {
+            if (!$this->u32->IsWindow($this->hMain)) {
+                break;
+            }
+
+            $this->layoutIfNeeded();
+
+            // Intercept Enter key (WM_KEYDOWN = 0x0100, VK_RETURN = 0x0D)
+            if ($msg->message === 0x0100 && (int)$msg->wParam === 0x0D) {
+                $focused = $this->u32->GetFocus();
+                if ($focused !== null && $this->hInEdit !== null &&
+                    $this->u32->cast('intptr_t', $focused)->cdata === $this->u32->cast('intptr_t', $this->hInEdit)->cdata) {
+                    $cmd = $this->getInputText();
+                    $this->u32->SetWindowTextA($this->hInEdit, "");
+                    if ($this->onSubmit !== null) {
+                        ($this->onSubmit)($cmd);
+                    }
+                    continue;
+                }
+            }
+
+            $this->u32->TranslateMessage(FFI::addr($msg));
+            $this->u32->DispatchMessageA(FFI::addr($msg));
+        }
+    }
+
+    private function getInputText(): string {
+        if ($this->hInEdit === null) return '';
+        $len = $this->u32->GetWindowTextLengthA($this->hInEdit);
+        if ($len <= 0) return '';
+        $buf = $this->k32->new('char[' . ($len + 2) . ']');
+        $this->u32->GetWindowTextA($this->hInEdit, $buf, $len + 1);
+        return FFI::string($buf, $len);
+    }
+};

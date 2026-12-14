@@ -1,0 +1,8 @@
+20:48:21 1. Starting dll.avis verification
+20:48:21 2. Loading AvisDllLoader from: C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\template\avis\..\..\dll\php\AvisDllLoader.php
+20:48:21 3. Resolved extDir: C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1\ext
+20:48:21 4. Calling avis_php('avis_php')...
+20:48:21 5. avis_php.dll loaded via FFI
+20:48:21 6. AvisPhp_IsReady() returned: 1
+20:48:21 7. CData round-trip: 'AVIS_PHP_FFI_OK' (15 bytes)
+20:48:26 8. Done

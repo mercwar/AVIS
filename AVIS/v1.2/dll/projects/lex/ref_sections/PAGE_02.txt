@@ -1,0 +1,140 @@
+﻿=== LEX | PAGE 02 ===
+    SendMessageA(hwnd, SCI_STYLESETFORE, 1, 0x009BFA54); /* Keywords / Commands (Neon Mint) */
+    SendMessageA(hwnd, SCI_STYLESETBOLD, 1, 1);
+    SendMessageA(hwnd, SCI_STYLESETFORE, 2, 0x00FFAA38); /* @avis / @end Directives (Electric Cyan) */
+    SendMessageA(hwnd, SCI_STYLESETBOLD, 2, 1);
+    SendMessageA(hwnd, SCI_STYLESETFORE, 3, 0x006CE0FF); /* Strings & Paths (Warm Amber) */
+    SendMessageA(hwnd, SCI_STYLESETFORE, 4, 0x00F898C0); /* Numbers & Hex (Soft Violet) */
+    SendMessageA(hwnd, SCI_STYLESETFORE, 5, 0x008A9A68); /* Comments (Muted Sage) */
+    SendMessageA(hwnd, SCI_STYLESETFORE, 6, 0x0078D8FF); /* Prompts / Operators */
+
+    /* Line Number Margin */
+    SendMessageA(hwnd, SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);
+    SendMessageA(hwnd, SCI_SETMARGINWIDTHN, 0, showLineNumbers ? 44 : 0);
+    SendMessageA(hwnd, SCI_STYLESETFORE, STYLE_LINENUMBER, 0x008899AA);
+    SendMessageA(hwnd, SCI_STYLESETBACK, STYLE_LINENUMBER, 0x0016100C);
+
+    /* Hide unused folding margin unless configured */
+    SendMessageA(hwnd, SCI_SETMARGINWIDTHN, 1, 0);
+    SendMessageA(hwnd, SCI_SETMARGINWIDTHN, 2, 0);
+
+    return 1;
+}
+
+AVIS_RICH_API AVIS_HANDLE AVIS_CALL AvisRich_CreateW(
+    AVIS_HANDLE parentHwnd, int controlId, int x, int y, int width, int height, const AVIS_WCHAR* wLexerName)
+{
+    if (!EnsureRichEngines()) return NULL;
+
+    HWND hSci = CreateWindowExW(
+        0,
+        L"Scintilla",
+        L"",
+        WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_TABSTOP,
+        x, y,
+        (width > 0) ? width : 800,
+        (height > 0) ? height : 500,
+        (HWND)parentHwnd,
+        (HMENU)(INT_PTR)controlId,
+        g_hScintilla,
+        NULL
+    );
+
+    if (!hSci) return NULL;
+
+    AvisRich_SetLexerW((AVIS_HANDLE)hSci, (wLexerName && *wLexerName) ? wLexerName : L"avis");
+    AvisRich_ApplyDarkTheme((AVIS_HANDLE)hSci, 11, 1);
+
+    return (AVIS_HANDLE)hSci;
+}
+
+AVIS_RICH_API int AVIS_CALL AvisRich_SetTextW(AVIS_HANDLE hSci, const AVIS_WCHAR* wText) {
+    if (!hSci || !IsWindow((HWND)hSci)) return 0;
+    const wchar_t* src = wText ? wText : L"";
+    int utf8Len = WideCharToMultiByte(CP_UTF8, 0, src, -1, NULL, 0, NULL, NULL);
+    if (utf8Len <= 0) return 0;
+
+    char* utf8 = (char*)calloc((size_t)utf8Len, 1);
+    if (!utf8) return 0;
+    WideCharToMultiByte(CP_UTF8, 0, src, -1, utf8, utf8Len, NULL, NULL);
+
+    SendMessageA((HWND)hSci, SCI_SETTEXT, 0, (LPARAM)utf8);
+    free(utf8);
+    return 1;
+}
+
+AVIS_RICH_API int AVIS_CALL AvisRich_AppendTextW(AVIS_HANDLE hSci, const AVIS_WCHAR* wText) {
+    if (!hSci || !IsWindow((HWND)hSci) || !wText || !*wText) return 0;
+    int utf8Len = WideCharToMultiByte(CP_UTF8, 0, wText, -1, NULL, 0, NULL, NULL);
+    if (utf8Len <= 1) return 0;
+
+    char* utf8 = (char*)calloc((size_t)utf8Len, 1);
+    if (!utf8) return 0;
+    WideCharToMultiByte(CP_UTF8, 0, wText, -1, utf8, utf8Len, NULL, NULL);
+
+    HWND hwnd = (HWND)hSci;
+    SendMessageA(hwnd, SCI_APPENDTEXT, (WPARAM)(utf8Len - 1), (LPARAM)utf8);
+    int endPos = (int)SendMessageA(hwnd, SCI_GETTEXTLENGTH, 0, 0);
+    SendMessageA(hwnd, SCI_GOTOPOS, (WPARAM)endPos, 0);
+    SendMessageA(hwnd, SCI_SCROLLCARET, 0, 0);
+
+    free(utf8);
+    return 1;
+}
+
+AVIS_RICH_API int AVIS_CALL AvisRich_GetTextW(AVIS_HANDLE hSci, AVIS_WCHAR* outBuf, int maxChars) {
+    if (!outBuf || maxChars <= 0) return 0;
+    outBuf[0] = 0;
+    if (!hSci || !IsWindow((HWND)hSci)) return 0;
+
+    HWND hwnd = (HWND)hSci;
+    int totalBytes = (int)SendMessageA(hwnd, SCI_GETTEXTLENGTH, 0, 0);
+    if (totalBytes <= 0) return 0;
+
+    char* utf8 = (char*)calloc((size_t)totalBytes + 2, 1);
+    if (!utf8) return 0;
+    SendMessageA(hwnd, SCI_GETTEXT, (WPARAM)(totalBytes + 1), (LPARAM)utf8);
+
+    int wChars = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, outBuf, maxChars);
+    free(utf8);
+    return (wChars > 0) ? (wChars - 1) : 0;
+}
+
+AVIS_RICH_API int AVIS_CALL AvisRich_Clear(AVIS_HANDLE hSci) {
+    if (!hSci || !IsWindow((HWND)hSci)) return 0;
+    SendMessageA((HWND)hSci, SCI_CLEARALL, 0, 0);
+    return 1;
+}
+
+AVIS_RICH_API int AVIS_CALL AvisRich_SetReadOnly(AVIS_HANDLE hSci, int readOnly) {
+    if (!hSci || !IsWindow((HWND)hSci)) return 0;
+    SendMessageA((HWND)hSci, SCI_SETREADONLY, readOnly ? 1 : 0, 0);
+    return 1;
+}
+
+AVIS_RICH_API int AVIS_CALL AvisRich_Resize(AVIS_HANDLE hSci, int x, int y, int width, int height) {
+    if (!hSci || !IsWindow((HWND)hSci)) return 0;
+    return MoveWindow((HWND)hSci, x, y, width, height, TRUE) ? 1 : 0;
+}
+
+BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
+    (void)lpvReserved;
+    if (fdwReason == DLL_PROCESS_ATTACH) {
+        g_hSelfDll = hinstDLL;
+        DisableThreadLibraryCalls(hinstDLL);
+    }
+    return TRUE;
+}
+=== FILE: lex\avis_rich.def ===
+LIBRARY avis_rich
+EXPORTS
+    AvisRich_IsReady        @1
+    AvisRich_CreateW        @2
+    AvisRich_SetLexerW      @3
+    AvisRich_ApplyDarkTheme @4
+    AvisRich_SetTextW       @5
+    AvisRich_AppendTextW    @6
+    AvisRich_GetTextW       @7
+    AvisRich_Clear          @8
+    AvisRich_SetReadOnly    @9
+    AvisRich_Resize         @10

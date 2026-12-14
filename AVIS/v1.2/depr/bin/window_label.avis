@@ -1,0 +1,129 @@
+<?php
+
+$k32 = FFI::cdef("
+    void* GetModuleHandleW(const uint16_t* lpModuleName);
+", "kernel32.dll");
+
+$u32 = FFI::cdef("
+    typedef void* HWND;
+    typedef void* HINSTANCE;
+    typedef void* HICON;
+    typedef void* HCURSOR;
+    typedef void* HBRUSH;
+    typedef void* HMENU;
+    typedef int64_t (__stdcall *WNDPROC)(HWND, uint32_t, uint64_t, int64_t);
+
+    typedef struct {
+        uint32_t cbSize;
+        uint32_t style;
+        WNDPROC  lpfnWndProc;
+        int32_t  cbClsExtra;
+        int32_t  cbWndExtra;
+        HINSTANCE hInstance;
+        HICON    hIcon;
+        HCURSOR  hCursor;
+        HBRUSH   hbrBackground;
+        const uint16_t* lpszMenuName;
+        const uint16_t* lpszClassName;
+        HICON    hIconSm;
+    } WNDCLASSEXW;
+
+    typedef struct {
+        int64_t x;
+        int64_t y;
+    } POINT;
+
+    typedef struct {
+        HWND     hwnd;
+        uint32_t message;
+        uint64_t wParam;
+        int64_t  lParam;
+        uint32_t time;
+        POINT    pt;
+    } MSG;
+
+    HCURSOR LoadCursorW(HINSTANCE hInstance, uintptr_t lpCursorName);
+    uint16_t RegisterClassExW(const WNDCLASSEXW* lpwcx);
+    HWND CreateWindowExW(
+        uint32_t dwExStyle,
+        const uint16_t* lpClassName,
+        const uint16_t* lpWindowName,
+        uint32_t dwStyle,
+        int32_t X, int32_t Y, int32_t nWidth, int32_t nHeight,
+        HWND hWndParent, HMENU hMenu, HINSTANCE hInstance, void* lpParam
+    );
+    int32_t ShowWindow(HWND hWnd, int32_t nCmdShow);
+    int32_t UpdateWindow(HWND hWnd);
+    int32_t GetMessageW(MSG* lpMsg, HWND hWnd, uint32_t wMsgFilterMin, uint32_t wMsgFilterMax);
+    int32_t TranslateMessage(const MSG* lpMsg);
+    int64_t DispatchMessageW(const MSG* lpMsg);
+    int64_t DefWindowProcW(HWND hWnd, uint32_t Msg, uint64_t wParam, int64_t lParam);
+    void PostQuitMessage(int32_t nExitCode);
+", "user32.dll");
+
+function toWide(FFI $u32, string $str): FFI\CData {
+    $chars = unpack('C*', $str);
+    $utf16 = '';
+    foreach ($chars as $byte) {
+        $utf16 .= pack('v', $byte);
+    }
+    $utf16 .= "\x00\x00";
+    $len = strlen($utf16);
+    $buf = $u32->new("uint16_t[" . ($len / 2) . "]");
+    FFI::memcpy($buf, $utf16, $len);
+    return $buf;
+}
+
+$hInst     = $k32->GetModuleHandleW(null);
+$className = toWide($u32, "AvisPhpWindowClass");
+$winTitle  = toWide($u32, "AVIS PHP Window");
+
+$wndProc = function ($hwnd, $uMsg, $wParam, $lParam) use ($u32) {
+    if ($uMsg === 0x0002) { // WM_DESTROY
+        $u32->PostQuitMessage(0);
+        return 0;
+    }
+    return $u32->DefWindowProcW($hwnd, $uMsg, $wParam, $lParam);
+};
+
+$wc = $u32->new("WNDCLASSEXW");
+$wc->cbSize        = FFI::sizeof($wc);
+$wc->style         = 0x0003; // CS_HREDRAW | CS_VREDRAW
+$wc->lpfnWndProc   = $wndProc;
+$wc->hInstance     = $hInst;
+$wc->hCursor       = $u32->LoadCursorW(null, 32512); // IDC_ARROW
+$wc->hbrBackground = $u32->cast("HBRUSH", 6);        // COLOR_WINDOW + 1
+$wc->lpszClassName = $u32->cast("const uint16_t*", FFI::addr($className));
+
+$u32->RegisterClassExW(FFI::addr($wc));
+
+// WS_OVERLAPPEDWINDOW = 0x00CF0000, CW_USEDEFAULT = -2147483648
+$hwnd = $u32->CreateWindowExW(
+    0,
+    $u32->cast("const uint16_t*", FFI::addr($className)),
+    $u32->cast("const uint16_t*", FFI::addr($winTitle)),
+    0x00CF0000,
+    -2147483648, -2147483648, 420, 220,
+    null, null, $hInst, null
+);
+
+// STATIC label: WS_CHILD (0x40000000) | WS_VISIBLE (0x10000000) = 0x50000000
+$labelClass = toWide($u32, "STATIC");
+$labelText  = toWide($u32, "Hello from AVIS PHP!");
+$u32->CreateWindowExW(
+    0,
+    $u32->cast("const uint16_t*", FFI::addr($labelClass)),
+    $u32->cast("const uint16_t*", FFI::addr($labelText)),
+    0x50000000,
+    24, 24, 300, 28,
+    $hwnd, $u32->cast("HMENU", 101), $hInst, null
+);
+
+$u32->ShowWindow($hwnd, 5); // SW_SHOW
+$u32->UpdateWindow($hwnd);
+
+$msg = $u32->new("MSG");
+while ($u32->GetMessageW(FFI::addr($msg), null, 0, 0) > 0) {
+    $u32->TranslateMessage(FFI::addr($msg));
+    $u32->DispatchMessageW(FFI::addr($msg));
+}

@@ -1,0 +1,140 @@
+﻿=== PHP | PAGE 03 ===
+    CopyWideSafe(g_phpState.activeScriptPath, wScriptPath, 260);
+    AvisPhp_StreamClear();
+
+    char scriptUtf8[260]  = { 0 };
+    char sessionUtf8[260] = { 0 };
+    AvisPhp_WideToUtf8(wScriptPath, scriptUtf8, 260);
+    if (g_phpState.sessionFilePath[0]) {
+        AvisPhp_WideToUtf8(g_phpState.sessionFilePath, sessionUtf8, 260);
+    }
+
+    g_phpState.isRequestActive = 1;
+    int ok = AvisPhp_SapiExecFile(scriptUtf8, sessionUtf8[0] ? sessionUtf8 : NULL);
+    g_phpState.isRequestActive = 0;
+    g_phpState.requestCount++;
+    g_phpState.lastExitStatus = ok ? 0 : 1;
+
+    AvisPhp_SyncSessionToTracker();
+    return ok;
+}
+
+AVIS_PHP_API int AVIS_CALL AvisPhp_EvalW(const AVIS_WCHAR* wPhpCode) {
+    if (!wPhpCode || !wPhpCode[0] || !AvisPhp_BindHostDependencies()) return 0;
+
+    if (!g_phpState.isInitialized) {
+        if (!AvisPhp_InitAppW(NULL, NULL)) return 0;
+    }
+
+    AvisPhp_StreamClear();
+
+    AVIS_FN0 fnGetHeap = (AVIS_FN0)AvisPhp_Win32Proc("GetProcessHeap");
+    AVIS_FN3 fnAlloc   = (AVIS_FN3)AvisPhp_Win32Proc("HeapAlloc");
+    AVIS_FN3 fnFree    = (AVIS_FN3)AvisPhp_Win32Proc("HeapFree");
+    if (!fnGetHeap || !fnAlloc || !fnFree) return 0;
+
+    size_t wLen = 0;
+    while (wPhpCode[wLen]) wLen++;
+    int maxUtf8 = (int)((wLen + 1) * 4);
+
+    AVIS_INT_PTR heap = fnGetHeap();
+    char* codeUtf8 = (char*)fnAlloc(heap, 0x08, maxUtf8);
+    if (!codeUtf8) return 0;
+
+    AvisPhp_WideToUtf8(wPhpCode, codeUtf8, maxUtf8);
+
+    char sessionUtf8[260] = { 0 };
+    if (g_phpState.sessionFilePath[0]) {
+        AvisPhp_WideToUtf8(g_phpState.sessionFilePath, sessionUtf8, 260);
+    }
+
+    g_phpState.isRequestActive = 1;
+    int ok = AvisPhp_SapiEvalCode(codeUtf8, sessionUtf8[0] ? sessionUtf8 : NULL);
+    g_phpState.isRequestActive = 0;
+    g_phpState.requestCount++;
+    g_phpState.lastExitStatus = ok ? 0 : 1;
+
+    fnFree(heap, 0, (AVIS_INT_PTR)codeUtf8);
+    AvisPhp_SyncSessionToTracker();
+    return ok;
+}
+
+// Special Command Dispatcher Reachable Directly from .avis Scripts
+AVIS_PHP_API int AVIS_CALL AvisPhp_CommandW(const AVIS_WCHAR* wCmd, const AVIS_WCHAR* wArg1, const AVIS_WCHAR* wArg2) {
+    if (!wCmd || !wCmd[0]) return 0;
+
+    if (EqualsNoCaseW(wCmd, L"init")) {
+        return AvisPhp_InitAppW(wArg1, wArg2);
+    }
+    if (EqualsNoCaseW(wCmd, L"ini")) {
+        return AvisPhp_SetIniFileW(wArg1);
+    }
+    if (EqualsNoCaseW(wCmd, L"session")) {
+        return AvisPhp_SetSessionFileW(wArg1);
+    }
+    if (EqualsNoCaseW(wCmd, L"run")) {
+        return AvisPhp_RunFileW(wArg1);
+    }
+    if (EqualsNoCaseW(wCmd, L"eval")) {
+        return AvisPhp_EvalW(wArg1);
+    }
+    if (EqualsNoCaseW(wCmd, L"save")) {
+        return AvisPhp_StreamFlushToFileW(wArg1);
+    }
+    if (EqualsNoCaseW(wCmd, L"migrate_title")) {
+        // Migrate PHP output stream straight to another program/window loaded by AVIS
+        AVIS_FN2 fnFindWin = (AVIS_FN2)AvisPhp_Win32Proc("FindWindowW");
+        AVIS_FN4 fnFindEx  = (AVIS_FN4)AvisPhp_Win32Proc("FindWindowExW");
+        if (!fnFindWin || !wArg1) return 0;
+        AVIS_INT_PTR hMain = fnFindWin(0, (AVIS_INT_PTR)wArg1);
+        if (!hMain) return 0;
+        AVIS_INT_PTR hTarget = (wArg2 && wArg2[0] && fnFindEx)
+            ? fnFindEx(hMain, 0, (AVIS_INT_PTR)wArg2, 0)
+            : hMain;
+        return AvisPhp_StreamPushToHwnd((AVIS_HANDLE)hTarget);
+    }
+    if (EqualsNoCaseW(wCmd, L"shutdown")) {
+        AvisPhp_ShutdownApp();
+        return 1;
+    }
+    return 0;
+}
+=== FILE: php\avis_php_sapi.c ===
+// Enable Thread-Safe (ZTS) globals matching php8ts.lib
+#define ZTS 1
+#define PHP_WIN32 1
+#define ZEND_WIN32 1
+#define WIN32_LEAN_AND_MEAN
+
+#include <intsafe.h>
+
+#pragma warning(push, 0)
+#include <main/php.h>
+#include <main/SAPI.h>
+#include <main/php_main.h>
+#include <main/php_variables.h>
+#include <zend_API.h>
+#include <zend_exceptions.h>
+#pragma warning(pop)
+
+// Forward bridge declarations to avoid typedef collisions with windows.h
+extern void         AvisPhp_StreamAppendUtf8(const char* str, size_t len);
+extern void         AvisPhp_StreamClear(void);
+extern int          AvisPhp_SetCData(const void* pData, unsigned int byteSize);
+extern unsigned int AvisPhp_GetCData(void* outBuf, unsigned int maxBytes);
+extern int          AvisPhp_CallConsoleExecute(const char* mode, const char* path, const char* name, const char* extension);
+
+
+static int g_sapiStarted = 0;
+static char g_sessionPathUtf8[260] = { 0 };
+
+// --- PHP Functions Exposed Directly to Your Game PHP Scripts ---
+
+// PHP: avis_stream_write(string $data)
+PHP_FUNCTION(avis_stream_write) {
+    char* str = NULL;
+    size_t str_len = 0;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "s", &str, &str_len) == FAILURE) {
+        RETURN_THROWS();
+    }
+    AvisPhp_StreamAppendUtf8(str, str_len);

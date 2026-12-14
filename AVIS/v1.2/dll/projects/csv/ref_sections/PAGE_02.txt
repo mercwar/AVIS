@@ -1,0 +1,140 @@
+﻿=== CSV | PAGE 02 ===
+    if (!doc) {
+        HeapFree(heap, 0, wText);
+        return 0;
+    }
+
+    // Skip UTF-8 BOM if present
+    size_t idx = (wText[0] == 0xFEFF) ? 1 : 0;
+    AVIS_WCHAR cellBuf[8192];
+    size_t ci = 0;
+    int inQuotes = 0;
+
+    if (!EnsureRowCapacity(doc, 1)) {
+        HeapFree(heap, 0, wText);
+        AvisCsv_Close(hCsv);
+        return 0;
+    }
+    AvisCsvRow* curRow = &doc->rows[doc->rowCount++];
+
+    while (wText[idx]) {
+        AVIS_WCHAR ch = wText[idx];
+        if (inQuotes) {
+            if (ch == L'"') {
+                if (wText[idx + 1] == L'"') {
+                    if (ci < 8191) cellBuf[ci++] = L'"';
+                    idx += 2;
+                    continue;
+                } else {
+                    inQuotes = 0;
+                    idx++;
+                    continue;
+                }
+            }
+            if (ci < 8191) cellBuf[ci++] = ch;
+            idx++;
+        } else {
+            if (ch == L'"') {
+                inQuotes = 1;
+                idx++;
+            } else if (ch == L',') {
+                cellBuf[ci] = 0;
+                AppendCellToRow(curRow, cellBuf, ci);
+                ci = 0;
+                idx++;
+            } else if (ch == L'\r' || ch == L'\n') {
+                cellBuf[ci] = 0;
+                AppendCellToRow(curRow, cellBuf, ci);
+                ci = 0;
+                if (ch == L'\r' && wText[idx + 1] == L'\n') idx += 2;
+                else idx++;
+
+                if (wText[idx]) {
+                    if (!EnsureRowCapacity(doc, doc->rowCount + 1)) break;
+                    curRow = &doc->rows[doc->rowCount++];
+                }
+            } else {
+                if (ci < 8191) cellBuf[ci++] = ch;
+                idx++;
+            }
+        }
+    }
+
+    if (ci > 0 || curRow->colCount > 0) {
+        cellBuf[ci] = 0;
+        AppendCellToRow(curRow, cellBuf, ci);
+    } else if (doc->rowCount > 0 && curRow->colCount == 0) {
+        doc->rowCount--;
+    }
+
+    HeapFree(heap, 0, wText);
+    return hCsv;
+}
+
+static void WriteEscapedCell(AVIS_FILE_HANDLE hFile, const AVIS_WCHAR* wVal) {
+    if (!wVal || !wVal[0]) return;
+
+    int needsQuotes = 0;
+    size_t len = WideLen(wVal);
+    for (size_t i = 0; i < len; i++) {
+        if (wVal[i] == L',' || wVal[i] == L'"' || wVal[i] == L'\r' || wVal[i] == L'\n') {
+            needsQuotes = 1;
+            break;
+        }
+    }
+
+    AVIS_HANDLE heap = GetProcessHeap();
+    AVIS_WCHAR* escaped = (AVIS_WCHAR*)HeapAlloc(heap, 0x08, (len * 2 + 4) * sizeof(AVIS_WCHAR));
+    if (!escaped) return;
+
+    size_t ei = 0;
+    if (needsQuotes) escaped[ei++] = L'"';
+    for (size_t i = 0; i < len; i++) {
+        if (wVal[i] == L'"') escaped[ei++] = L'"';
+        escaped[ei++] = wVal[i];
+    }
+    if (needsQuotes) escaped[ei++] = L'"';
+    escaped[ei] = 0;
+
+    int utf8Cap = (int)((ei + 1) * 4);
+    char* utf8 = (char*)HeapAlloc(heap, 0x08, (size_t)utf8Cap);
+    if (utf8) {
+        int bytes = AvisRoot_WideToUtf8(escaped, utf8, utf8Cap);
+        if (bytes > 1) {
+            AvisFio_WriteBytes(hFile, utf8, (uint32_t)(bytes - 1));
+        }
+        HeapFree(heap, 0, utf8);
+    }
+    HeapFree(heap, 0, escaped);
+}
+
+AVIS_CSV_API int AVIS_CALL AvisCsv_SaveFileW(AVIS_CSV_HANDLE hCsv, const AVIS_WCHAR* wOutFilePath) {
+    AvisCsvDoc* doc = (AvisCsvDoc*)(uintptr_t)hCsv;
+    if (!doc || !wOutFilePath || !wOutFilePath[0]) return 0;
+
+    AVIS_WCHAR fullPath[260] = { 0 };
+    AvisRoot_MakePathW(NULL, wOutFilePath, fullPath, 260);
+
+    AVIS_FILE_HANDLE hFile = AvisFio_OpenWriteW(fullPath, 0);
+    if (!hFile) return 0;
+
+    for (int r = 0; r < doc->rowCount; r++) {
+        AvisCsvRow* row = &doc->rows[r];
+        for (int c = 0; c < row->colCount; c++) {
+            if (c > 0) AvisFio_WriteBytes(hFile, ",", 1);
+            WriteEscapedCell(hFile, row->cells[c]);
+        }
+        AvisFio_WriteBytes(hFile, "\r\n", 2);
+    }
+
+    AvisFio_Close(hFile);
+    return 1;
+}
+
+AVIS_CSV_API void AVIS_CALL AvisCsv_Close(AVIS_CSV_HANDLE hCsv) {
+    AvisCsvDoc* doc = (AvisCsvDoc*)(uintptr_t)hCsv;
+    if (!doc) return;
+
+    _FG_DelEx(FG_NS_ID64, hCsv);
+
+    AVIS_HANDLE heap = GetProcessHeap();

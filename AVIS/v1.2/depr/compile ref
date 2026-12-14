@@ -1,0 +1,103 @@
+@echo off
+setlocal EnableDelayedExpansion
+
+set "ROOT=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1"
+set "OUT_DIR=%ROOT%\ref_sections"
+
+if not exist "%ROOT%" (
+    echo [ERROR] Root directory not found: %ROOT%
+    pause
+    exit /b 1
+)
+
+if exist "%OUT_DIR%" rmdir /s /q "%OUT_DIR%"
+mkdir "%OUT_DIR%"
+
+echo [1/4] Assembling SECTION_01_HEADERS_AND_EXPORTS.txt...
+(
+    echo === AVIS v1.1 REFERENCE SOURCE PACK: SECTION 1 - HEADERS ^& EXPORTS ===
+    echo Root: %ROOT%
+    echo Instructions: Use these exact definitions and exports for the technical specification.
+    echo.
+    for %%F in ("%ROOT%\*.def" "%ROOT%\*.h") do (
+        if exist "%%~fF" (
+            echo ------------------------------------------------------------------------
+            echo FILE: %%~nxF
+            echo ------------------------------------------------------------------------
+            type "%%~fF"
+            echo.
+            echo.
+        )
+    )
+) > "%OUT_DIR%\SECTION_01_HEADERS_AND_EXPORTS.txt"
+
+echo [2/4] Assembling SECTION_02_CORE_ENTRY_AND_PHP_EXT.txt...
+(
+    echo === AVIS v1.1 REFERENCE SOURCE PACK: SECTION 2 - ENTRYPOINT ^& PHP BRIDGE ===
+    echo.
+    for %%F in (avis_main.c avis_php_ext.c) do (
+        if exist "%ROOT%\%%F" (
+            echo ------------------------------------------------------------------------
+            echo FILE: %%F
+            echo ------------------------------------------------------------------------
+            type "%ROOT%\%%F"
+            echo.
+            echo.
+        ) else (
+            echo [MISSING] %ROOT%\%%F
+            echo.
+        )
+    )
+) > "%OUT_DIR%\SECTION_02_CORE_ENTRY_AND_PHP_EXT.txt"
+
+echo [3/4] Assembling SECTION_03_STATE_CACHE_AND_CLI.txt...
+(
+    echo === AVIS v1.1 REFERENCE SOURCE PACK: SECTION 3 - STATE, CACHE ^& CLI ===
+    echo.
+    for %%F in (avis_state.c avis_cache.c avis_cli.c) do (
+        if exist "%ROOT%\%%F" (
+            echo ------------------------------------------------------------------------
+            echo FILE: %%F
+            echo ------------------------------------------------------------------------
+            type "%ROOT%\%%F"
+            echo.
+            echo.
+        ) else (
+            echo [MISSING] %ROOT%\%%F
+            echo.
+        )
+    )
+) > "%OUT_DIR%\SECTION_03_STATE_CACHE_AND_CLI.txt"
+
+echo [4/4] Assembling SECTION_04_SCRIPTS_AND_EXT_MANIFEST.txt...
+(
+    echo === AVIS v1.1 REFERENCE SOURCE PACK: SECTION 4 - SCRIPTS ^& EXT DIRECTORY ===
+    echo.
+    echo --- EXT DIRECTORY LISTING ---
+    if exist "%ROOT%\ext" (
+        dir /b "%ROOT%\ext"
+    ) else (
+        echo [No ext directory found]
+    )
+    echo.
+    for %%F in ("%ROOT%\*.avis") do (
+        if exist "%%~fF" (
+            echo ------------------------------------------------------------------------
+            echo FILE: %%~nxF
+            echo ------------------------------------------------------------------------
+            type "%%~fF"
+            echo.
+            echo.
+        )
+    )
+) > "%OUT_DIR%\SECTION_04_SCRIPTS_AND_EXT_MANIFEST.txt"
+
+echo.
+echo [DONE] Reference sections generated in:
+echo        %OUT_DIR%
+echo.
+dir /b "%OUT_DIR%"
+echo.
+explorer "%OUT_DIR%"
+pause
+endlocal

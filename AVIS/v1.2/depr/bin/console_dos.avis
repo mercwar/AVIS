@@ -1,0 +1,290 @@
+<?php
+// bin/console_dos.avis
+
+class AvisConsoleDos {
+    private mixed $hSession = null;
+    private int $hDos = 0;
+    private int $defaultTimeoutMs = 15000;
+    private string $cwd = __DIR__;
+
+    public function __construct() {
+        $avisRoot = realpath(__DIR__ . '\\..\\..\\..')
+            ?: realpath(__DIR__ . '\\..\\..')
+            ?: 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS';
+
+        AvisSess_InitPathsW($this->toWide($avisRoot, 260));
+        AvisRoot_SetWorkDirW($this->toWide($this->cwd, 520));
+        $this->ensureHandle();
+    }
+
+    public function __destruct() {
+        if ($this->hDos !== 0) {
+            AvisDos_Close($this->hDos);
+            $this->hDos = 0;
+        }
+    }
+
+    public function getCwd(): string {
+        $out = FFI::new('uint16_t[520]');
+        $len = (int)AvisRoot_GetWorkDirW($out, 520);
+        return $len > 0 ? $this->fromWide($out, 1040) : $this->cwd;
+    }
+
+    private function ensureHandle(): bool {
+        if ($this->hDos === 0) {
+            $this->hDos = (int)AvisDos_OpenHeadlessW($this->toWide($this->getCwd(), 520));
+        }
+        return $this->hDos !== 0;
+    }
+
+    public function chdir(string $path): array {
+        $clean = trim($path, "\"'");
+        if (str_starts_with(strtolower($clean), '/d ')) {
+            $clean = trim(substr($clean, 3), "\"'");
+        }
+
+        $wTarget = FFI::new('uint16_t[520]');
+        if (preg_match('/^[A-Za-z]:[\\\\\\/]/', $clean)) {
+            AvisRoot_Utf8ToWide($clean, $wTarget, 520);
+        } else {
+            AvisRoot_MakePathW(
+                $this->toWide($this->getCwd(), 520),
+                $this->toWide($clean, 260),
+                $wTarget,
+                520
+            );
+        }
+
+        if ((int)AvisRoot_DirExistsW($wTarget) === 0) {
+            return [1, "The system cannot find the path specified: {$clean}\r\n"];
+        }
+
+        if ((int)AvisRoot_SetWorkDirW($wTarget) === 0) {
+            return [1, "Failed changing directory to: {$clean}\r\n"];
+        }
+
+        $this->cwd = $this->getCwd();
+        if ($this->hDos !== 0) {
+            AvisDos_Close($this->hDos);
+            $this->hDos = 0;
+        }
+        $this->ensureHandle();
+        return [0, ''];
+    }
+
+    public function setEnv(string $name, string $value): bool {
+        if (!$this->ensureHandle()) return false;
+        return (int)AvisDos_SetEnvW(
+            $this->hDos,
+            $this->toWide($name, 256),
+            $this->toWide($value, strlen($value) + 8)
+        ) !== 0;
+    }
+
+    public function login(string $userIniName): array {
+        $name = trim($userIniName, "\"'");
+        if ($name === '') {
+            return [false, 'Usage: login <username>'];
+        }
+
+        if ($this->hSession !== null) {
+            AvisSess_Logout($this->hSession);
+            $this->hSession = null;
+        }
+
+        $this->hSession = AvisSess_LoginUserW($this->toWide($name, 260));
+        if ($this->hSession === null) {
+            return [false, "Failed starting session for '{$name}'."];
+        }
+
+        $this->setEnv('AVIS_USER', $name);
+        $ready = $this->initBatchTable();
+        return [
+            true,
+            $ready
+                ? "Logged in as '{$name}' (workspace DB connected)."
+                : "Logged in as '{$name}' (create .mdb in mdb\\workspaces\\mdb\\ to connect DB)."
+        ];
+    }
+
+    public function switchWorkspace(string $workspace, string $mdbFile): array {
+        if ($this->hSession === null) {
+            return [false, 'Not logged in. Run: login <user>'];
+        }
+        $ok = (int)AvisSess_SwitchWorkspaceW(
+            $this->hSession,
+            $this->toWide($workspace, 64),
+            $this->toWide($mdbFile, 128)
+        ) !== 0;
+
+        if ($ok) {
+            $this->setEnv('AVIS_WORKSPACE', $workspace);
+            $this->initBatchTable();
+            return [true, "Switched workspace to '{$workspace}' ({$mdbFile})."];
+        }
+        return [false, 'Failed switching workspace.'];
+    }
+
+    private function initBatchTable(): bool {
+        if ($this->hSession === null) return false;
+        $err = FFI::new('uint16_t[256]');
+        $ddl = "CREATE TABLE avis_batches (id COUNTER PRIMARY KEY, batch_name TEXT(128), category TEXT(64), script_body LONGTEXT)";
+        AvisSess_ExecW($this->hSession, $this->toWide($ddl, strlen($ddl) + 8), $err, 256);
+
+        $probe = FFI::new('char[128]');
+        return (int)AvisSess_QueryJsonUtf8W(
+            $this->hSession,
+            $this->toWide("SELECT TOP 1 id FROM avis_batches", 64),
+            FFI::addr($probe[0]),
+            128
+        ) >= 0;
+    }
+
+    public function saveBatch(string $name, string $category, string $scriptBody): bool {
+        if ($this->hSession === null || !$this->initBatchTable()) return false;
+
+        $escName = str_replace("'", "''", $name);
+        $escCat  = str_replace("'", "''", $category !== '' ? $category : 'general');
+        $escBody = str_replace("'", "''", $scriptBody);
+
+        $err = FFI::new('uint16_t[256]');
+        $del = "DELETE FROM avis_batches WHERE batch_name = '{$escName}'";
+        AvisSess_ExecW($this->hSession, $this->toWide($del, strlen($del) + 8), $err, 256);
+
+        $ins = "INSERT INTO avis_batches (batch_name, category, script_body) VALUES ('{$escName}', '{$escCat}', '{$escBody}')";
+        return (int)AvisSess_ExecW($this->hSession, $this->toWide($ins, strlen($ins) + 8), $err, 256) !== 0;
+    }
+
+    public function deleteBatch(string $name): bool {
+        if ($this->hSession === null) return false;
+        $escName = str_replace("'", "''", $name);
+        $err     = FFI::new('uint16_t[256]');
+        $del     = "DELETE FROM avis_batches WHERE batch_name = '{$escName}'";
+        return (int)AvisSess_ExecW($this->hSession, $this->toWide($del, strlen($del) + 8), $err, 256) !== 0;
+    }
+
+    public function listBatches(): array {
+        if ($this->hSession === null || !$this->initBatchTable()) return [];
+        $jsonBuf = FFI::new('char[65536]');
+        $q       = "SELECT id, batch_name, category FROM avis_batches ORDER BY category, batch_name";
+        $count   = (int)AvisSess_QueryJsonUtf8W(
+            $this->hSession,
+            $this->toWide($q, strlen($q) + 8),
+            FFI::addr($jsonBuf[0]),
+            65536
+        );
+        if ($count <= 0) return [];
+        return json_decode(FFI::string($jsonBuf), true) ?: [];
+    }
+
+    public function getBatchBody(string $name): string {
+        if ($this->hSession === null) return '';
+        $escName = str_replace("'", "''", $name);
+        $jsonBuf = FFI::new('char[65536]');
+        $q       = "SELECT TOP 1 script_body FROM avis_batches WHERE batch_name = '{$escName}'";
+        $count   = (int)AvisSess_QueryJsonUtf8W(
+            $this->hSession,
+            $this->toWide($q, strlen($q) + 8),
+            FFI::addr($jsonBuf[0]),
+            65536
+        );
+        if ($count <= 0) return '';
+        $rows = json_decode(FFI::string($jsonBuf), true) ?: [];
+        return (string)($rows[0]['script_body'] ?? '');
+    }
+
+    public function runDbBatch(string $name, string $args = ''): array {
+        if (!$this->ensureHandle()) {
+            return [-1, "[ERR] Headless DOS handle is not open.\r\n"];
+        }
+        $body = $this->getBatchBody($name);
+        if ($body === '') {
+            return [-1, "[ERR] Batch '{$name}' not found in workspace DB.\r\n"];
+        }
+
+        if ($args !== '') {
+            $body = str_replace('%*', $args, $body);
+        }
+
+        $outBuf = FFI::new('uint16_t[32768]');
+        AvisDos_RunBatchW(
+            $this->hDos,
+            $this->toWide($body, strlen($body) + 8),
+            $outBuf,
+            32768,
+            $this->defaultTimeoutMs
+        );
+        $rc  = (int)AvisDos_GetLastExitCode($this->hDos);
+        $out = $this->fromWide($outBuf, 65536);
+        return [$rc, $out];
+    }
+
+    public function execCmd(string $dosCmd): array {
+        $trimmed = trim($dosCmd);
+        if (preg_match('/^cd(?:\s+(.*))?$/i', $trimmed, $m)) {
+            $arg = trim($m[1] ?? '');
+            return $arg === '' ? [0, ''] : $this->chdir($arg);
+        }
+
+        if (!$this->ensureHandle()) {
+            return [-1, "[ERR] Headless DOS handle is not open.\r\n"];
+        }
+
+        $outBuf = FFI::new('uint16_t[32768]');
+        AvisDos_ExecW(
+            $this->hDos,
+            $this->toWide($trimmed, strlen($trimmed) + 8),
+            $outBuf,
+            32768,
+            $this->defaultTimeoutMs
+        );
+        $rc  = (int)AvisDos_GetLastExitCode($this->hDos);
+        $out = $this->fromWide($outBuf, 65536);
+        return [$rc, $out];
+    }
+
+    public function execSql(string $sqlText): array {
+        if ($this->hSession === null) {
+            return [false, 'Not logged in. Run: login <user>', []];
+        }
+        $trimmed  = trim($sqlText);
+        $isSelect = (bool)preg_match('/^(SELECT|SHOW|TRANSFORM)\b/i', $trimmed);
+
+        if ($isSelect) {
+            $jsonBuf = FFI::new('char[65536]');
+            $count   = (int)AvisSess_QueryJsonUtf8W(
+                $this->hSession,
+                $this->toWide($trimmed, strlen($trimmed) + 8),
+                FFI::addr($jsonBuf[0]),
+                65536
+            );
+            if ($count < 0) return [false, 'ODBC SELECT failed.', []];
+            $rows = json_decode(FFI::string($jsonBuf), true) ?: [];
+            return [true, "{$count} row(s) returned.", $rows];
+        }
+
+        $errBuf = FFI::new('uint16_t[512]');
+        $ok     = (int)AvisSess_ExecW(
+            $this->hSession,
+            $this->toWide($trimmed, strlen($trimmed) + 8),
+            $errBuf,
+            512
+        ) !== 0;
+
+        return $ok
+            ? [true, 'Executed OK.', []]
+            : [false, 'ODBC Error: ' . $this->fromWide($errBuf, 1536), []];
+    }
+
+    private function toWide(string $utf8, int $maxChars): FFI\CData {
+        $buf = FFI::new("uint16_t[{$maxChars}]");
+        AvisRoot_Utf8ToWide($utf8, $buf, $maxChars);
+return $buf;
+}
+private function fromWide(FFI\CData $wideBuf, int $maxBytes): string {
+$utf8  = FFI::new("char[{$maxBytes}]");
+$bytes = (int)AvisRoot_WideToUtf8($wideBuf, $utf8, $maxBytes);
+return $bytes > 0 ? FFI::string($utf8, $bytes) : '';
+}
+}
+return AvisConsoleDos::class;

@@ -1,0 +1,53 @@
+<?php
+require_once 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\dll\\php\\AvisJsonPort.php';
+
+$ported = AvisJsonPort::receiveFromPort($AVIS_CONTROL_NODE ?? null);
+$winCfg = $ported['node'] ?? array();
+
+$title     = (string)($winCfg['title']     ?? 'AVIS Window');
+$className = (string)($winCfg['className'] ?? 'AVIS_CWIN_HOST');
+$winX      = (int)($winCfg['x']            ?? 100);
+$winY      = (int)($winCfg['y']            ?? 100);
+$winW      = (int)($winCfg['width']        ?? 640);
+$winH      = (int)($winCfg['height']       ?? 420);
+
+$avis = avis_dll('avis', '..\\..\\');
+$u32  = \FFI::cdef("
+    typedef struct WNDCLASSEXA {
+        uint32_t    cbSize;
+        uint32_t    style;
+        uintptr_t   lpfnWndProc;
+        int         cbClsExtra;
+        int         cbWndExtra;
+        void*       hInstance;
+        void*       hIcon;
+        void*       hCursor;
+        void*       hbrBackground;
+        const char* lpszMenuName;
+        const char* lpszClassName;
+        void*       hIconSm;
+    } WNDCLASSEXA;
+
+    uint16_t RegisterClassExA(const WNDCLASSEXA* lpwcx);
+    void*    CreateWindowExA(uint32_t dwExStyle, const char* lpClassName, const char* lpWindowName,
+                             uint32_t dwStyle, int X, int Y, int nWidth, int nHeight,
+                             void* hWndParent, void* hMenu, void* hInstance, void* lpParam);
+", "user32.dll");
+
+$k32   = \FFI::cdef("void* GetModuleHandleA(const char* lpModuleName);", "kernel32.dll");
+$hInst = $k32->GetModuleHandleA(null);
+
+$wc = $u32->new('WNDCLASSEXA');
+$wc->cbSize        = \FFI::sizeof($wc);
+$wc->style         = 0x0003; // CS_HREDRAW | CS_VREDRAW
+$wc->lpfnWndProc   = $avis->Avis_GetNativeWndProc();
+$wc->hInstance     = $hInst;
+$wc->hbrBackground = \FFI::cast('void*', 6); // COLOR_WINDOW + 1
+$wc->lpszClassName = $className;
+$u32->RegisterClassExA(\FFI::addr($wc));
+
+// WS_OVERLAPPEDWINDOW (0x00CF0000)
+$hwnd = $u32->CreateWindowExA(0, $className, $title, 0x00CF0000, $winX, $winY, $winW, $winH, null, null, $hInst, null);
+$avis->Avis_FilterWndProc($hwnd);
+
+return $hwnd;

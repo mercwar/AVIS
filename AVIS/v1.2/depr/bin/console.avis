@@ -1,0 +1,28 @@
+<?php
+// bin/console.avis
+
+$ds     = DIRECTORY_SEPARATOR;
+$extDir = realpath(__DIR__ . $ds . '..' . $ds . 'ext')
+    ?: 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\ext';
+
+if (is_file($extDir . $ds . 'avis_win32_hdr.php')) {
+    require_once $extDir . $ds . 'avis_win32_hdr.php';
+}
+
+$winIni = __DIR__ . $ds . 'avis_console_win.ini';
+
+$RunnerClass = require __DIR__ . $ds . 'batch_runner.avis';
+$WinClass    = require __DIR__ . $ds . 'avis_console_win.avis';
+$ActClass    = require __DIR__ . $ds . 'batch_actions.avis';
+
+$win     = new $WinClass($winIni, $extDir);
+$runner  = new $RunnerClass($extDir);
+$runner->loginUser('mercwar', $win);
+$runner->syncStatus($win);
+$actions = new $ActClass($win, $runner);
+
+$win->log("AVIS Console Studio Ready.\r\n");
+$win->log("• Modes: 'std/' (AVIS), 'dos/' (Batch Robot), 'cmd/' (Kernel).\r\n");
+$win->log("• Type 'recordrun <cat/Name>' to record steps, 'end' to save to DB.\r\n\r\n");
+
+$win->runLoop();

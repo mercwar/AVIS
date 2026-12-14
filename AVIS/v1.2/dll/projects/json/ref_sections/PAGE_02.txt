@@ -1,0 +1,140 @@
+﻿=== JSON | PAGE 02 ===
+AVIS_JSON_API AVIS_JSON_HANDLE AVIS_CALL AvisJson_ParseStringW(const AVIS_WCHAR* wJsonText) {
+    if (!wJsonText || !VerifyAndBindDependencies()) return 0;
+
+    AVIS_FN0 fnGetHeap   = (AVIS_FN0)pfnRootWin32("GetProcessHeap");
+    AVIS_FN3 fnHeapAlloc = (AVIS_FN3)pfnRootWin32("HeapAlloc");
+    AVIS_FN3 fnHeapFree  = (AVIS_FN3)pfnRootWin32("HeapFree");
+    if (!fnGetHeap || !fnHeapAlloc || !fnHeapFree) return 0;
+
+    size_t wLen = 0;
+    while (wJsonText[wLen]) wLen++;
+    int maxUtf8 = (int)((wLen + 1) * 4);
+
+    AVIS_INT_PTR heap = fnGetHeap();
+    char* utf8 = (char*)fnHeapAlloc(heap, 0x08, maxUtf8);
+    if (!utf8) return 0;
+
+    pfnWideToUtf8(wJsonText, utf8, maxUtf8);
+    cJSON* root = cJSON_Parse(utf8);
+    fnHeapFree(heap, 0, (AVIS_INT_PTR)utf8);
+
+    if (!root) return 0;
+
+    uint64_t hJson = (uint64_t)(uintptr_t)root;
+    if (pfnTrackSetEx) {
+        pfnTrackSetEx(FG_NS_ID64, hJson, &hJson, sizeof(uint64_t));
+    }
+    return hJson;
+}
+
+AVIS_JSON_API int AVIS_CALL AvisJson_SaveFileW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wFilePath, int formatted) {
+    if (!hJson || !wFilePath || !VerifyAndBindDependencies()) return 0;
+
+    cJSON* root = (cJSON*)(uintptr_t)hJson;
+    char* rendered = formatted ? cJSON_Print(root) : cJSON_PrintUnformatted(root);
+    if (!rendered) return 0;
+
+    uint32_t len = 0;
+    while (rendered[len]) len++;
+
+    int ok = pfnFioWriteAll(wFilePath, rendered, len);
+    cJSON_free(rendered);
+    return ok;
+}
+
+AVIS_JSON_API void AVIS_CALL AvisJson_Free(AVIS_JSON_HANDLE hJson) {
+    if (!hJson) return;
+    if (pfnTrackDelEx) {
+        pfnTrackDelEx(FG_NS_ID64, hJson);
+    }
+    cJSON_Delete((cJSON*)(uintptr_t)hJson);
+}
+
+AVIS_JSON_API int AVIS_CALL AvisJson_GetStringW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wKey, AVIS_WCHAR* outBuf, int maxChars) {
+    if (!hJson || !wKey || !outBuf || maxChars <= 0 || !VerifyAndBindDependencies()) return 0;
+    outBuf[0] = 0;
+
+    char keyUtf8[260] = { 0 };
+    pfnWideToUtf8(wKey, keyUtf8, 260);
+
+    cJSON* obj = (cJSON*)(uintptr_t)hJson;
+    cJSON* item = cJSON_GetObjectItemCaseSensitive(obj, keyUtf8);
+    if (!item || !cJSON_IsString(item) || !item->valuestring) return 0;
+
+    return pfnUtf8ToWide(item->valuestring, outBuf, maxChars);
+}
+
+AVIS_JSON_API int AVIS_CALL AvisJson_SetStringW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wKey, const AVIS_WCHAR* wValue) {
+    if (!hJson || !wKey || !wValue || !VerifyAndBindDependencies()) return 0;
+
+    char keyUtf8[260] = { 0 };
+    char valUtf8[4096] = { 0 };
+    pfnWideToUtf8(wKey, keyUtf8, 260);
+    pfnWideToUtf8(wValue, valUtf8, 4096);
+
+    cJSON* obj = (cJSON*)(uintptr_t)hJson;
+    cJSON* existing = cJSON_GetObjectItemCaseSensitive(obj, keyUtf8);
+    if (existing) {
+        cJSON_ReplaceItemInObjectCaseSensitive(obj, keyUtf8, cJSON_CreateString(valUtf8));
+    } else {
+        cJSON_AddStringToObject(obj, keyUtf8, valUtf8);
+    }
+    return 1;
+}
+
+AVIS_JSON_API AVIS_INT_PTR AVIS_CALL AvisJson_GetIntW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wKey, AVIS_INT_PTR defaultVal) {
+    if (!hJson || !wKey || !VerifyAndBindDependencies()) return defaultVal;
+
+    char keyUtf8[260] = { 0 };
+    pfnWideToUtf8(wKey, keyUtf8, 260);
+
+    cJSON* obj = (cJSON*)(uintptr_t)hJson;
+    cJSON* item = cJSON_GetObjectItemCaseSensitive(obj, keyUtf8);
+    if (!item || !cJSON_IsNumber(item)) return defaultVal;
+
+    return (AVIS_INT_PTR)item->valueint;
+}
+
+AVIS_JSON_API int AVIS_CALL AvisJson_SetIntW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wKey, AVIS_INT_PTR val) {
+    if (!hJson || !wKey || !VerifyAndBindDependencies()) return 0;
+
+    char keyUtf8[260] = { 0 };
+    pfnWideToUtf8(wKey, keyUtf8, 260);
+
+    cJSON* obj = (cJSON*)(uintptr_t)hJson;
+    cJSON* existing = cJSON_GetObjectItemCaseSensitive(obj, keyUtf8);
+    if (existing) {
+        cJSON_ReplaceItemInObjectCaseSensitive(obj, keyUtf8, cJSON_CreateNumber((double)val));
+    } else {
+        cJSON_AddNumberToObject(obj, keyUtf8, (double)val);
+    }
+    return 1;
+}
+
+AVIS_JSON_API int AVIS_CALL AvisJson_ArrayCount(AVIS_JSON_HANDLE hArray) {
+    if (!hArray) return 0;
+    cJSON* arr = (cJSON*)(uintptr_t)hArray;
+    if (!cJSON_IsArray(arr)) return 0;
+    return cJSON_GetArraySize(arr);
+}
+
+AVIS_JSON_API AVIS_JSON_HANDLE AVIS_CALL AvisJson_GetArrayItem(AVIS_JSON_HANDLE hArray, int index) {
+    if (!hArray || index < 0) return 0;
+    cJSON* arr = (cJSON*)(uintptr_t)hArray;
+    if (!cJSON_IsArray(arr)) return 0;
+    cJSON* item = cJSON_GetArrayItem(arr, index);
+    return (AVIS_JSON_HANDLE)(uintptr_t)item;
+}
+
+AVIS_JSON_API AVIS_JSON_HANDLE AVIS_CALL AvisJson_GetObjectItemW(AVIS_JSON_HANDLE hObj, const AVIS_WCHAR* wKey) {
+    if (!hObj || !wKey || !VerifyAndBindDependencies()) return 0;
+    char keyUtf8[260] = { 0 };
+    pfnWideToUtf8(wKey, keyUtf8, 260);
+    cJSON* item = cJSON_GetObjectItemCaseSensitive((cJSON*)(uintptr_t)hObj, keyUtf8);
+    return (AVIS_JSON_HANDLE)(uintptr_t)item;
+}
+
+AVIS_JSON_API int AVIS_CALL AvisJson_PushKeyToHwndW(AVIS_JSON_HANDLE hJson, const AVIS_WCHAR* wKey, AVIS_HANDLE targetHwnd) {
+    if (!hJson || !wKey || !targetHwnd || !VerifyAndBindDependencies()) return 0;
+    AVIS_WCHAR tmp[4096] = { 0 };

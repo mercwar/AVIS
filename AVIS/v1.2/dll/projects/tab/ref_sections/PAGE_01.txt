@@ -1,0 +1,140 @@
+﻿=== TAB | PAGE 01 ===
+=== FILE: tab\avis_tab.c ===
+#ifndef AVIS_TAB_EXPORTS
+#define AVIS_TAB_EXPORTS
+#endif
+
+#define UNICODE
+#define _UNICODE
+#define WIN32_LEAN_AND_MEAN
+
+#include <windows.h>
+#include <wchar.h>
+#include <stdlib.h>
+#include "avis_tab.h"
+
+#define MAX_AVIS_TABS  64
+#define TAB_ITEM_WIDTH 172
+
+typedef struct _AVIS_TAB_ENTRY {
+    wchar_t title[128];
+    wchar_t filePath[MAX_PATH];
+    HWND    hEditor;
+} AVIS_TAB_ENTRY;
+
+typedef struct _AVIS_TAB_STRIP {
+    AVIS_TAB_ENTRY items[MAX_AVIS_TABS];
+    int            count;
+    int            curSel;
+    int            hoverCloseIdx;
+    int            darkTheme;
+    HFONT          hFont;
+} AVIS_TAB_STRIP;
+
+static int g_tabClassReg = 0;
+
+static void SyncEditorsVisibility(AVIS_TAB_STRIP* st) {
+    if (!st) return;
+    for (int i = 0; i < st->count; i++) {
+        HWND hEd = st->items[i].hEditor;
+        if (hEd && IsWindow(hEd)) {
+            ShowWindow(hEd, (i == st->curSel) ? SW_SHOW : SW_HIDE);
+            if (i == st->curSel) {
+                SetFocus(hEd);
+            }
+        }
+    }
+}
+
+static void NotifyParentTabChanged(HWND hwnd) {
+    HWND hPar = GetParent(hwnd);
+    if (hPar) {
+        SendMessageW(hPar, WM_COMMAND, MAKEWPARAM((WORD)GetDlgCtrlID(hwnd), 0), (LPARAM)hwnd);
+    }
+}
+
+static void ShowTabContextMenu(HWND hwnd, AVIS_TAB_STRIP* st, int tabIdx, int screenX, int screenY) {
+    if (!st || tabIdx < 0 || tabIdx >= st->count) return;
+    AvisTab_SetCurSel((AVIS_HANDLE)hwnd, tabIdx);
+    NotifyParentTabChanged(hwnd);
+
+    HMENU hPopup = CreatePopupMenu();
+    if (!hPopup) return;
+
+    AppendMenuW(hPopup, MF_STRING, AVIS_TAB_CMD_CLOSE,        L"Close Tab");
+    AppendMenuW(hPopup, MF_STRING, AVIS_TAB_CMD_CLOSE_OTHERS, L"Close All But This");
+    AppendMenuW(hPopup, MF_STRING, AVIS_TAB_CMD_CLOSE_ALL,    L"Close All Tabs");
+    AppendMenuW(hPopup, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(hPopup, MF_STRING, AVIS_TAB_CMD_COPY_PATH,    L"Copy Full File Path");
+
+    SetForegroundWindow(hwnd);
+    int chosen = TrackPopupMenu(hPopup, TPM_RETURNCMD | TPM_RIGHTBUTTON, screenX, screenY, 0, hwnd, NULL);
+    DestroyMenu(hPopup);
+
+    if (chosen == AVIS_TAB_CMD_CLOSE) {
+        AvisTab_RemoveTab((AVIS_HANDLE)hwnd, tabIdx);
+        NotifyParentTabChanged(hwnd);
+    } else if (chosen == AVIS_TAB_CMD_CLOSE_OTHERS) {
+        AvisTab_CloseOthers((AVIS_HANDLE)hwnd, tabIdx);
+        NotifyParentTabChanged(hwnd);
+    } else if (chosen == AVIS_TAB_CMD_CLOSE_ALL) {
+        AvisTab_ClearAll((AVIS_HANDLE)hwnd);
+        NotifyParentTabChanged(hwnd);
+    } else if (chosen > 0) {
+        HWND hPar = GetParent(hwnd);
+        if (hPar) {
+            SendMessageW(hPar, WM_COMMAND, MAKEWPARAM((WORD)chosen, 0), (LPARAM)hwnd);
+        }
+    }
+}
+
+static LRESULT CALLBACK AvisTabStripProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    AVIS_TAB_STRIP* st = (AVIS_TAB_STRIP*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+
+    switch (msg) {
+        case WM_NCCREATE: {
+            AVIS_TAB_STRIP* alloc = (AVIS_TAB_STRIP*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(AVIS_TAB_STRIP));
+            if (!alloc) return FALSE;
+            alloc->curSel = -1;
+            alloc->hoverCloseIdx = -1;
+            alloc->darkTheme = 1;
+            alloc->hFont = CreateFontW(15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                       DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                       CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)alloc);
+            break;
+        }
+
+        case WM_ERASEBKGND:
+            return 1;
+
+        case WM_MOUSEMOVE: {
+            if (!st || st->count <= 0) return 0;
+            int mx = (int)(short)LOWORD(lParam);
+            int idx = (mx - 2) / (TAB_ITEM_WIDTH + 2);
+            int nextHover = -1;
+            if (idx >= 0 && idx < st->count) {
+                int tabLeft = 2 + idx * (TAB_ITEM_WIDTH + 2);
+                int closeLeft = tabLeft + TAB_ITEM_WIDTH - 22;
+                if (mx >= closeLeft && mx <= tabLeft + TAB_ITEM_WIDTH) {
+                    nextHover = idx;
+                }
+            }
+            if (nextHover != st->hoverCloseIdx) {
+                st->hoverCloseIdx = nextHover;
+                InvalidateRect(hwnd, NULL, FALSE);
+            }
+            return 0;
+        }
+
+        case WM_LBUTTONDOWN: {
+            if (!st || st->count <= 0) return 0;
+            int mx = (int)(short)LOWORD(lParam);
+            int idx = (mx - 2) / (TAB_ITEM_WIDTH + 2);
+            if (idx >= 0 && idx < st->count) {
+                int tabLeft = 2 + idx * (TAB_ITEM_WIDTH + 2);
+                int closeLeft = tabLeft + TAB_ITEM_WIDTH - 22;
+                if (mx >= closeLeft) {
+                    AvisTab_RemoveTab((AVIS_HANDLE)hwnd, idx);
+                } else {
+                    AvisTab_SetCurSel((AVIS_HANDLE)hwnd, idx);

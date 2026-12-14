@@ -1,0 +1,140 @@
+﻿=== PHP | PAGE 05 ===
+    avis_sapi_module.php_ini_ignore_cwd = 1;
+
+    if (php_module_startup(&avis_sapi_module, NULL) == FAILURE) {
+        sapi_shutdown();
+        return 0;
+    }
+
+    if (zend_register_functions(NULL, avis_php_functions, NULL, MODULE_PERSISTENT) == FAILURE) {
+        php_module_shutdown();
+        sapi_shutdown();
+        return 0;
+    }
+
+    g_sapiStarted = 1;
+    return 1;
+}
+
+void AvisPhp_SapiShutdown(void) {
+    if (!g_sapiStarted) return;
+    php_module_shutdown();
+    sapi_shutdown();
+    if (avis_sapi_module.php_ini_path_override) {
+        free(avis_sapi_module.php_ini_path_override);
+        avis_sapi_module.php_ini_path_override = NULL;
+    }
+    g_sapiStarted = 0;
+}
+
+int AvisPhp_SapiExecFile(const char* scriptUtf8, const char* sessionUtf8) {
+    if (!g_sapiStarted || !scriptUtf8) return 0;
+
+    if (sessionUtf8) {
+        strncpy_s(g_sessionPathUtf8, sizeof(g_sessionPathUtf8), sessionUtf8, _TRUNCATE);
+    } else {
+        g_sessionPathUtf8[0] = '\0';
+    }
+
+    SG(request_info).path_translated = (char*)scriptUtf8;
+    SG(request_info).request_method  = "CLI";
+    SG(options) |= SAPI_OPTION_NO_CHDIR;
+
+    if (php_request_startup() == FAILURE) {
+        return 0;
+    }
+
+    // If a session file switch was set, expose $AVIS_SESSION_FILE in global scope before running script
+    if (g_sessionPathUtf8[0] != '\0') {
+        zval zSess;
+        ZVAL_STRING(&zSess, g_sessionPathUtf8);
+        zend_hash_str_update(&EG(symbol_table), "AVIS_SESSION_FILE", sizeof("AVIS_SESSION_FILE") - 1, &zSess);
+    }
+
+    zend_file_handle file_handle;
+    zend_stream_init_filename(&file_handle, scriptUtf8);
+
+    int ok = php_execute_script(&file_handle);
+    zend_destroy_file_handle(&file_handle);
+
+    php_request_shutdown(NULL);
+    return ok ? 1 : 0;
+}
+
+int AvisPhp_SapiEvalCode(const char* codeUtf8, const char* sessionUtf8) {
+    if (!g_sapiStarted || !codeUtf8) return 0;
+
+    if (sessionUtf8) {
+        strncpy_s(g_sessionPathUtf8, sizeof(g_sessionPathUtf8), sessionUtf8, _TRUNCATE);
+    } else {
+        g_sessionPathUtf8[0] = '\0';
+    }
+
+    SG(options) |= SAPI_OPTION_NO_CHDIR;
+    if (php_request_startup() == FAILURE) {
+        return 0;
+    }
+
+    if (g_sessionPathUtf8[0] != '\0') {
+        zval zSess;
+        ZVAL_STRING(&zSess, g_sessionPathUtf8);
+        zend_hash_str_update(&EG(symbol_table), "AVIS_SESSION_FILE", sizeof("AVIS_SESSION_FILE") - 1, &zSess);
+    }
+
+    zend_result res = zend_eval_string((char*)codeUtf8, NULL, "AVIS_Inline_Eval");
+    php_request_shutdown(NULL);
+    return (res == SUCCESS) ? 1 : 0;
+}
+=== FILE: php\avis_php_stream.c ===
+#include "avis_php.h"
+
+static char     g_streamBuf[AVIS_PHP_STREAM_CAP];
+static uint32_t g_streamLen = 0;
+
+static uint8_t  g_cdataBuf[AVIS_PHP_STREAM_CAP];
+static uint32_t g_cdataLen = 0;
+
+typedef void     (AVIS_CALL *PFN_TrackSetEx)(FG_NAMESPACE ns, uint64_t id, void* src, size_t size);
+typedef int      (AVIS_CALL *PFN_FioWriteAllUtf8W)(const AVIS_WCHAR* wFilePath, const char* utf8Data, uint32_t byteLen);
+typedef char*    (AVIS_CALL *PFN_FioReadAllUtf8W)(const AVIS_WCHAR* wFilePath, uint32_t* outBytes);
+typedef void     (AVIS_CALL *PFN_FioFreeBuffer)(void* ptr);
+
+__declspec(dllimport) AVIS_HANDLE AVIS_CALL GetModuleHandleW(const AVIS_WCHAR* lpModuleName);
+__declspec(dllimport) void*       AVIS_CALL GetProcAddress(AVIS_HANDLE hModule, const char* lpProcName);
+
+void AvisPhp_StreamAppendUtf8(const char* str, size_t len) {
+    if (!str || len == 0) return;
+    uint32_t space = (AVIS_PHP_STREAM_CAP - 1) - g_streamLen;
+    if (space == 0) return;
+    uint32_t toCopy = ((uint32_t)len < space) ? (uint32_t)len : space;
+    for (uint32_t i = 0; i < toCopy; i++) {
+        g_streamBuf[g_streamLen + i] = str[i];
+    }
+    g_streamLen += toCopy;
+    g_streamBuf[g_streamLen] = '\0';
+
+    AVIS_PHP_INSTANCE* st = AvisPhp_GetState();
+    if (st) st->streamWritePos = g_streamLen;
+}
+
+const char* AvisPhp_StreamGetRawUtf8(uint32_t* outLen) {
+    if (outLen) *outLen = g_streamLen;
+    return g_streamBuf;
+}
+
+void AvisPhp_SyncSessionToTracker(void) {
+    AVIS_HANDLE hTrack = GetModuleHandleW(L"avis_tracker.dll");
+    if (!hTrack) hTrack = GetModuleHandleW(L"ext\\avis_tracker.dll");
+    if (!hTrack) return;
+
+    PFN_TrackSetEx fnSetEx = (PFN_TrackSetEx)GetProcAddress(hTrack, "_FG_SetEx");
+    if (fnSetEx) {
+        AVIS_PHP_INSTANCE* st = AvisPhp_GetState();
+        fnSetEx(FG_NS_ID64, AVIS_PHP_INSTANCE_KEY, st, sizeof(AVIS_PHP_INSTANCE));
+    }
+}
+
+AVIS_PHP_API void AVIS_CALL AvisPhp_StreamClear(void) {
+    g_streamLen = 0;
+    g_streamBuf[0] = '\0';
+    AVIS_PHP_INSTANCE* st = AvisPhp_GetState();

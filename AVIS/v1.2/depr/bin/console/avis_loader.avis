@@ -1,0 +1,27 @@
+<?php
+// bin/avis_loader.avis
+
+return static function (string $extDir): array {
+    $root = FFI::cdef("
+        int AvisRoot_Utf8ToWide(const char* utf8, uint16_t* outWide, int maxChars);
+        int AvisRoot_WideToUtf8(const uint16_t* wide, char* outUtf8, int maxBytes);
+    ", $extDir . '\\avis_root.dll');
+
+    $fio = FFI::cdef("
+        char* AvisFio_ReadAllUtf8W(const uint16_t* wFilePath, uint32_t* outBytes);
+        void  AvisFio_FreeBuffer(void* ptr);
+        int   AvisFio_WriteAllUtf8W(const uint16_t* wFilePath, const char* utf8Data, uint32_t byteLen);
+        int   AvisFio_FileExistsW(const uint16_t* wFilePath);
+        int   AvisFio_DeleteFileW(const uint16_t* wFilePath);
+    ", $extDir . '\\avis_fio.dll');
+
+    $ini = FFI::cdef("
+        int     AvisIni_ReadStrW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey, const uint16_t* wDefault, uint16_t* outBuf, int maxChars);
+        int32_t AvisIni_ReadIntW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey, int32_t defaultVal);
+        int     AvisIni_WriteStrW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey, const uint16_t* wValue);
+        int     AvisIni_DeleteKeyW(const uint16_t* wFilePath, const uint16_t* wSection, const uint16_t* wKey);
+        int     AvisIni_ListSectionKeysW(const uint16_t* wFilePath, const uint16_t* wSection, uint16_t* outBuf, int maxChars);
+    ", $extDir . '\\avis_ini.dll');
+
+    return ['root' => $root, 'fio' => $fio, 'ini' => $ini];
+};

@@ -1,0 +1,140 @@
+﻿=== CHM | PAGE 04 ===
+    int usedFio = 0;
+    uint8_t* hhpRaw = ReadFileBytes(wHhpPath, &hhpLen, &usedFio);
+    if (!hhpRaw) return 0;
+
+    wchar_t baseDir[MAX_PATH];
+    wcscpy_s(baseDir, MAX_PATH, wHhpPath);
+    wchar_t* slash = wcsrchr(baseDir, L'\\');
+    if (!slash) slash = wcsrchr(baseDir, L'/');
+    if (slash) *(slash + 1) = 0;
+    else baseDir[0] = 0;
+
+    char compiledFile[MAX_PATH] = { 0 };
+    char contentsFile[MAX_PATH] = { 0 };
+    char indexFile[MAX_PATH]    = { 0 };
+    char defaultTopic[MAX_PATH] = { 0 };
+    char title[260]             = { 0 };
+    uint32_t lcid = 0x0409;
+
+    /* Pass 1: Read [OPTIONS] */
+    char* copy1 = _strdup((const char*)hhpRaw);
+    int section = 0; /* 1 = OPTIONS, 2 = FILES */
+    char* ctxTok = NULL;
+    char* line = strtok_s(copy1, "\n", &ctxTok);
+    while (line) {
+        TrimLine(line);
+        if (line[0] == '[' ) {
+            if (_stricmp(line, "[OPTIONS]") == 0) section = 1;
+            else if (_stricmp(line, "[FILES]") == 0) section = 2;
+            else section = 0;
+        } else if (section == 1 && line[0] != 0 && line[0] != ';') {
+            char* eq = strchr(line, '=');
+            if (eq) {
+                *eq = 0;
+                char* key = line;
+                char* val = eq + 1;
+                TrimLine(key);
+                TrimLine(val);
+                if (_stricmp(key, "Compiled file") == 0) strcpy_s(compiledFile, MAX_PATH, val);
+                else if (_stricmp(key, "Contents file") == 0) strcpy_s(contentsFile, MAX_PATH, val);
+                else if (_stricmp(key, "Index file") == 0) strcpy_s(indexFile, MAX_PATH, val);
+                else if (_stricmp(key, "Default topic") == 0) strcpy_s(defaultTopic, MAX_PATH, val);
+                else if (_stricmp(key, "Title") == 0) strcpy_s(title, sizeof(title), val);
+                else if (_stricmp(key, "Language") == 0) lcid = (uint32_t)strtoul(val, NULL, 0);
+            }
+        }
+        line = strtok_s(NULL, "\n", &ctxTok);
+    }
+    free(copy1);
+
+    wchar_t wFinalOut[MAX_PATH];
+    if (wOutChmPath && wOutChmPath[0]) {
+        wcscpy_s(wFinalOut, MAX_PATH, wOutChmPath);
+    } else if (compiledFile[0]) {
+        wchar_t wComp[MAX_PATH];
+        AnsiToWide(compiledFile, wComp, MAX_PATH);
+        if (wcschr(wComp, L':') || wComp[0] == L'\\') wcscpy_s(wFinalOut, MAX_PATH, wComp);
+        else swprintf_s(wFinalOut, MAX_PATH, L"%s%s", baseDir, wComp);
+    } else {
+        FreeFileBytes(hhpRaw, usedFio);
+        return 0;
+    }
+
+    wchar_t wTitle[260], wDef[MAX_PATH], wHhc[MAX_PATH], wHhk[MAX_PATH];
+    AnsiToWide(title, wTitle, 260);
+    AnsiToWide(defaultTopic, wDef, MAX_PATH);
+    AnsiToWide(contentsFile, wHhc, MAX_PATH);
+    AnsiToWide(indexFile, wHhk, MAX_PATH);
+
+    AVIS_CHM_HANDLE hChm = AvisChm_CreateW(wFinalOut, wTitle, wDef, wHhc, wHhk);
+    if (!hChm) {
+        FreeFileBytes(hhpRaw, usedFio);
+        return 0;
+    }
+    ((ChmContext*)(uintptr_t)hChm)->lcid = lcid;
+
+    /* Add .hhc and .hhk raw streams if specified */
+    if (wHhc[0]) {
+        wchar_t wHhcPath[MAX_PATH];
+        swprintf_s(wHhcPath, MAX_PATH, L"%s%s", baseDir, wHhc);
+        uint32_t bLen = 0; int fUsed = 0;
+        uint8_t* bData = ReadFileBytes(wHhcPath, &bLen, &fUsed);
+        if (bData) {
+            AvisChm_AddStreamW(hChm, wHhc, bData, bLen);
+            FreeFileBytes(bData, fUsed);
+        }
+    }
+    if (wHhk[0]) {
+        wchar_t wHhkPath[MAX_PATH];
+        swprintf_s(wHhkPath, MAX_PATH, L"%s%s", baseDir, wHhk);
+        uint32_t bLen = 0; int fUsed = 0;
+        uint8_t* bData = ReadFileBytes(wHhkPath, &bLen, &fUsed);
+        if (bData) {
+            AvisChm_AddStreamW(hChm, wHhk, bData, bLen);
+            FreeFileBytes(bData, fUsed);
+        }
+    }
+
+    /* Pass 2: Add all files listed under [FILES] */
+    char* copy2 = _strdup((const char*)hhpRaw);
+    section = 0;
+    ctxTok = NULL;
+    line = strtok_s(copy2, "\n", &ctxTok);
+    while (line) {
+        TrimLine(line);
+        if (line[0] == '[') {
+            section = (_stricmp(line, "[FILES]") == 0) ? 2 : 0;
+        } else if (section == 2 && line[0] != 0 && line[0] != ';') {
+            wchar_t wRel[MAX_PATH], wFull[MAX_PATH];
+            AnsiToWide(line, wRel, MAX_PATH);
+            swprintf_s(wFull, MAX_PATH, L"%s%s", baseDir, wRel);
+            AvisChm_AddFileW(hChm, wRel, wFull, NULL);
+        }
+        line = strtok_s(NULL, "\n", &ctxTok);
+    }
+    free(copy2);
+    FreeFileBytes(hhpRaw, usedFio);
+
+    return AvisChm_Commit(hChm);
+}
+=== FILE: chm\avis_chm.def ===
+LIBRARY avis_chm
+EXPORTS
+    AvisChm_IsReady
+    AvisChm_CompileHhpW
+    AvisChm_CreateW
+    AvisChm_AddTopicW
+    AvisChm_AddStreamW
+    AvisChm_AddFileW
+    AvisChm_Commit
+=== FILE: chm\avis_chm.h ===
+#ifndef AVIS_CHM_H
+#define AVIS_CHM_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+

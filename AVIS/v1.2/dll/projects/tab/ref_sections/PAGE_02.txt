@@ -1,0 +1,140 @@
+﻿=== TAB | PAGE 02 ===
+                }
+                NotifyParentTabChanged(hwnd);
+            }
+            return 0;
+        }
+
+        case WM_MBUTTONDOWN: {
+            if (!st || st->count <= 0) return 0;
+            int mx = (int)(short)LOWORD(lParam);
+            int idx = (mx - 2) / (TAB_ITEM_WIDTH + 2);
+            if (idx >= 0 && idx < st->count) {
+                AvisTab_RemoveTab((AVIS_HANDLE)hwnd, idx);
+                NotifyParentTabChanged(hwnd);
+            }
+            return 0;
+        }
+
+        case WM_RBUTTONDOWN: {
+            if (!st || st->count <= 0) return 0;
+            int mx = (int)(short)LOWORD(lParam);
+            int idx = (mx - 2) / (TAB_ITEM_WIDTH + 2);
+            if (idx >= 0 && idx < st->count) {
+                POINT pt = { mx, (int)(short)HIWORD(lParam) };
+                ClientToScreen(hwnd, &pt);
+                ShowTabContextMenu(hwnd, st, idx, pt.x, pt.y);
+            }
+            return 0;
+        }
+
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC hdc = BeginPaint(hwnd, &ps);
+
+            RECT rc;
+            GetClientRect(hwnd, &rc);
+            int w = rc.right - rc.left;
+            int h = rc.bottom - rc.top;
+            if (h < 24) h = 30;
+
+            HBRUSH brStrip = CreateSolidBrush(RGB(37, 37, 38));
+            FillRect(hdc, &rc, brStrip);
+            DeleteObject(brStrip);
+
+            RECT rcBot = { 0, h - 2, w, h };
+            HBRUSH brAccent = CreateSolidBrush(RGB(0, 122, 204));
+            FillRect(hdc, &rcBot, brAccent);
+
+            if (st && st->count > 0) {
+                HFONT hOld = st->hFont ? (HFONT)SelectObject(hdc, st->hFont) : NULL;
+                SetBkMode(hdc, TRANSPARENT);
+
+                for (int i = 0; i < st->count; i++) {
+                    int x0 = 2 + i * (TAB_ITEM_WIDTH + 2);
+                    RECT rcTab = { x0, 2, x0 + TAB_ITEM_WIDTH, h - 2 };
+                    BOOL active = (i == st->curSel);
+
+                    HBRUSH brTab = CreateSolidBrush(active ? RGB(30, 30, 30) : RGB(48, 48, 52));
+                    FillRect(hdc, &rcTab, brTab);
+                    DeleteObject(brTab);
+
+                    if (active) {
+                        RECT rcTop = { rcTab.left, rcTab.top, rcTab.right, rcTab.top + 3 };
+                        FillRect(hdc, &rcTop, brAccent);
+                    }
+
+                    RECT rcText = { rcTab.left + 8, rcTab.top, rcTab.right - 22, rcTab.bottom };
+                    SetTextColor(hdc, active ? RGB(255, 255, 255) : RGB(190, 190, 195));
+                    DrawTextW(hdc, st->items[i].title, -1, &rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+
+                    RECT rcClose = { rcTab.right - 20, rcTab.top + 4, rcTab.right - 4, rcTab.bottom - 4 };
+                    if (i == st->hoverCloseIdx) {
+                        HBRUSH brHot = CreateSolidBrush(RGB(196, 43, 28));
+                        FillRect(hdc, &rcClose, brHot);
+                        DeleteObject(brHot);
+                        SetTextColor(hdc, RGB(255, 255, 255));
+                    } else {
+                        SetTextColor(hdc, active ? RGB(220, 220, 220) : RGB(145, 145, 150));
+                    }
+                    DrawTextW(hdc, L"x", -1, &rcClose, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+                }
+
+                if (hOld) SelectObject(hdc, hOld);
+            }
+
+            DeleteObject(brAccent);
+            EndPaint(hwnd, &ps);
+            return 0;
+        }
+
+        case WM_NCDESTROY: {
+            if (st) {
+                if (st->hFont) DeleteObject(st->hFont);
+                HeapFree(GetProcessHeap(), 0, st);
+                SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            }
+            break;
+        }
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+AVIS_TAB_API AVIS_HANDLE AVIS_CALL AvisTab_CreateW(AVIS_HANDLE hParent, int ctrlId, int x, int y, int w, int h, int darkTheme) {
+    HINSTANCE hInst = GetModuleHandleW(NULL);
+    if (!g_tabClassReg) {
+        WNDCLASSEXW wc;
+        SecureZeroMemory(&wc, sizeof(wc));
+        wc.cbSize        = sizeof(wc);
+        wc.style         = CS_HREDRAW | CS_VREDRAW;
+        wc.lpfnWndProc   = AvisTabStripProc;
+        wc.hInstance     = hInst;
+        wc.hCursor       = LoadCursorW(NULL, IDC_ARROW);
+        wc.lpszClassName = L"AvisDarkTabStripClass";
+        RegisterClassExW(&wc);
+        g_tabClassReg = 1;
+    }
+
+    HWND hTab = CreateWindowExW(0, L"AvisDarkTabStripClass", L"",
+                                WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS,
+                                x, y, w, h,
+                                (HWND)hParent, (HMENU)(INT_PTR)ctrlId, hInst, NULL);
+    if (hTab) {
+        AVIS_TAB_STRIP* st = (AVIS_TAB_STRIP*)GetWindowLongPtrW(hTab, GWLP_USERDATA);
+        if (st) st->darkTheme = darkTheme ? 1 : 0;
+    }
+    return (AVIS_HANDLE)hTab;
+}
+
+AVIS_TAB_API int AVIS_CALL AvisTab_AddTabW(AVIS_HANDLE hTab, const AVIS_WCHAR* wTitle, const AVIS_WCHAR* wFilePath, AVIS_HANDLE hEditor) {
+    HWND hw = (HWND)hTab;
+    if (!hw || !IsWindow(hw)) return -1;
+    AVIS_TAB_STRIP* st = (AVIS_TAB_STRIP*)GetWindowLongPtrW(hw, GWLP_USERDATA);
+    if (!st || st->count >= MAX_AVIS_TABS) return -1;
+
+    const wchar_t* resolvedTitle = wTitle;
+    if (!resolvedTitle || !*resolvedTitle) {
+        if (wFilePath && *wFilePath) {
+            const wchar_t* lastSlash = wcsrchr(wFilePath, L'\\');
+            const wchar_t* lastFwd   = wcsrchr(wFilePath, L'/');
+            const wchar_t* sep = (lastSlash > lastFwd) ? lastSlash : lastFwd;

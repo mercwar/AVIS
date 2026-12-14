@@ -1,0 +1,134 @@
+﻿=== REG | PAGE 02 ===
+
+    AVIS_WCHAR cmdVal[512] = L"\"";
+    AppendWideSafe(cmdVal, wExePath, 512);
+    AppendWideSafe(cmdVal, L"\" \"%1\"", 512);
+
+    return AvisReg_WriteStrW(AVIS_HKEY_CURRENT_USER, cmdKey, L"", cmdVal);
+}
+
+AVIS_REG_API int AVIS_CALL AvisReg_RegisterStartupAppW(const AVIS_WCHAR* wAppName, const AVIS_WCHAR* wCmdLine, int enable) {
+    if (!wAppName || !wAppName[0]) return 0;
+    const AVIS_WCHAR* runKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+
+    if (enable) return AvisReg_WriteStrW(AVIS_HKEY_CURRENT_USER, runKey, wAppName, wCmdLine);
+
+    uint64_t hKey = 0;
+    if (RegOpenKeyExW(AVIS_HKEY_CURRENT_USER, runKey, 0, 0x20006, &hKey) != 0 || !hKey) return 0;
+    long st = RegDeleteValueW(hKey, wAppName);
+    RegCloseKey(hKey);
+    return (st == 0) ? 1 : 0;
+}
+
+// --- Environment Variables ---
+
+AVIS_REG_API int AVIS_CALL AvisReg_SetEnvW(const AVIS_WCHAR* wVarName, const AVIS_WCHAR* wValue, int persistUser) {
+    if (!wVarName || !wVarName[0]) return 0;
+    int ok = SetEnvironmentVariableW(wVarName, wValue) ? 1 : 0;
+    if (persistUser) {
+        if (wValue) {
+            AvisReg_WriteStrW(AVIS_HKEY_CURRENT_USER, L"Environment", wVarName, wValue);
+        } else {
+            uint64_t hKey = 0;
+            if (RegOpenKeyExW(AVIS_HKEY_CURRENT_USER, L"Environment", 0, 0x20006, &hKey) == 0 && hKey) {
+                RegDeleteValueW(hKey, wVarName);
+                RegCloseKey(hKey);
+            }
+        }
+    }
+    return ok;
+}
+
+AVIS_REG_API int AVIS_CALL AvisReg_GetEnvW(const AVIS_WCHAR* wVarName, AVIS_WCHAR* outBuf, int maxChars) {
+    if (!wVarName || !outBuf || maxChars <= 0) return 0;
+    outBuf[0] = 0;
+    return (int)GetEnvironmentVariableW(wVarName, outBuf, (AVIS_DWORD)maxChars);
+}
+=== FILE: reg\avis_reg.def ===
+LIBRARY avis_reg
+EXPORTS
+    AvisReg_WriteStrW
+    AvisReg_WriteDwordW
+    AvisReg_ReadStrW
+    AvisReg_DeleteKeyW
+    AvisReg_RegisterFileAssocW
+    AvisReg_RegisterUriProtocolW
+    AvisReg_RegisterStartupAppW
+    AvisReg_SetEnvW
+    AvisReg_GetEnvW
+=== FILE: reg\avis_reg.h ===
+#ifndef AVIS_REG_H
+#define AVIS_REG_H
+
+#include "avis_root.h"
+#include "avis_tracker.h"
+#include "avis_fio.h"
+
+#if defined(AVIS_REG_EXPORTS)
+  #define AVIS_REG_API __declspec(dllexport)
+#else
+  #define AVIS_REG_API __declspec(dllimport)
+#endif
+
+#define AVIS_HKEY_CLASSES_ROOT   0x80000000ULL
+#define AVIS_HKEY_CURRENT_USER   0x80000001ULL
+#define AVIS_HKEY_LOCAL_MACHINE  0x80000002ULL
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+AVIS_REG_API int AVIS_CALL AvisReg_WriteStrW(uint64_t hRootKey, const AVIS_WCHAR* wSubKey, const AVIS_WCHAR* wValueName, const AVIS_WCHAR* wData);
+AVIS_REG_API int AVIS_CALL AvisReg_WriteDwordW(uint64_t hRootKey, const AVIS_WCHAR* wSubKey, const AVIS_WCHAR* wValueName, uint32_t dwData);
+AVIS_REG_API int AVIS_CALL AvisReg_ReadStrW(uint64_t hRootKey, const AVIS_WCHAR* wSubKey, const AVIS_WCHAR* wValueName, AVIS_WCHAR* outBuf, int maxChars);
+AVIS_REG_API int AVIS_CALL AvisReg_DeleteKeyW(uint64_t hRootKey, const AVIS_WCHAR* wSubKey);
+
+AVIS_REG_API int AVIS_CALL AvisReg_RegisterFileAssocW(const AVIS_WCHAR* wExt, const AVIS_WCHAR* wProgId, const AVIS_WCHAR* wDescription, const AVIS_WCHAR* wExePath, const AVIS_WCHAR* wIconPath);
+AVIS_REG_API int AVIS_CALL AvisReg_RegisterUriProtocolW(const AVIS_WCHAR* wScheme, const AVIS_WCHAR* wDescription, const AVIS_WCHAR* wExePath);
+AVIS_REG_API int AVIS_CALL AvisReg_RegisterStartupAppW(const AVIS_WCHAR* wAppName, const AVIS_WCHAR* wCmdLine, int enable);
+
+AVIS_REG_API int AVIS_CALL AvisReg_SetEnvW(const AVIS_WCHAR* wVarName, const AVIS_WCHAR* wValue, int persistUser);
+AVIS_REG_API int AVIS_CALL AvisReg_GetEnvW(const AVIS_WCHAR* wVarName, AVIS_WCHAR* outBuf, int maxChars);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // AVIS_REG_H
+=== FILE: reg\build_avis_reg.bat ===
+@echo off
+setlocal EnableDelayedExpansion
+set "PROJ_DIR=%~dp0"
+if "%PROJ_DIR:~-1%"=="\" set "PROJ_DIR=%PROJ_DIR:~0,-1%"
+
+for %%I in ("%PROJ_DIR%\..\..\..\..") do set "AVIS_ROOT=%%~fI"
+if not exist "%AVIS_ROOT%\ext" (
+    for %%I in ("%PROJ_DIR%\..\..\..") do set "AVIS_ROOT=%%~fI"
+)
+set "EXT_DIR=%AVIS_ROOT%\ext"
+
+where cl.exe >nul 2>&1
+if errorlevel 1 (
+    set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+    if exist "!VSWHERE!" (
+        for /f "usebackq delims=" %%I in (`""!VSWHERE!" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath"`) do set "VS_PATH=%%I"
+    )
+    if defined VS_PATH if exist "!VS_PATH!\VC\Auxiliary\Build\vcvars64.bat" call "!VS_PATH!\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1
+)
+
+for %%M in (avis_root avis_tracker avis_fio) do (
+    if not exist "%EXT_DIR%\%%M.lib" if exist "%EXT_DIR%\%%M.def" (
+        lib.exe /nologo /MACHINE:X64 /DEF:"%EXT_DIR%\%%M.def" /OUT:"%EXT_DIR%\%%M.lib" >nul
+        del /q "%EXT_DIR%\%%M.exp" >nul 2>&1
+    )
+)
+
+cl.exe /nologo /O2 /LD "%PROJ_DIR%\avis_reg.c" /I"%PROJ_DIR%" /I"%PROJ_DIR%\..\root" /I"%PROJ_DIR%\..\tracker" /I"%PROJ_DIR%\..\fio" /Fe:"%EXT_DIR%\avis_reg.dll" /Fo:"%PROJ_DIR%\\" /link /DEF:"%PROJ_DIR%\avis_reg.def" /IMPLIB:"%EXT_DIR%\avis_reg.lib" kernel32.lib advapi32.lib "%EXT_DIR%\avis_tracker.lib"
+if errorlevel 1 exit /b 1
+
+del /q "%PROJ_DIR%\avis_reg.obj" "%EXT_DIR%\avis_reg.exp" >nul 2>&1
+copy /y "%PROJ_DIR%\avis_reg.def" "%EXT_DIR%\avis_reg.def" >nul
+echo [DONE] Built %EXT_DIR%\avis_reg.dll + .lib + .def
+endlocal
+pause
+exit /b 0

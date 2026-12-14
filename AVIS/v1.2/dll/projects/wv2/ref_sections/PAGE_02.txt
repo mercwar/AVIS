@@ -1,0 +1,140 @@
+﻿=== WV2 | PAGE 02 ===
+}
+
+static HRESULT STDMETHODCALLTYPE Ctrl_Completed(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler* This, HRESULT result, ICoreWebView2Controller* ctrl) {
+    (void)This;
+    if (SUCCEEDED(result) && ctrl) {
+        g_Eng.webViewCtrl = ctrl;
+        ICoreWebView2Controller_AddRef(ctrl);
+        ICoreWebView2Controller_get_CoreWebView2(ctrl, &g_Eng.webView);
+        if (g_Eng.webView) {
+            ICoreWebView2_AddRef(g_Eng.webView);
+        }
+    }
+    InterlockedExchange(&g_Eng.isControllerComplete, 1);
+    return S_OK;
+}
+
+static DWORD SafeBase64Decode(const wchar_t* wSrc, char* dst, DWORD dstLen) {
+    if (!wSrc || !dst || dstLen == 0) return 0;
+    int wLen = lstrlenW(wSrc);
+    if (wLen <= 0) return 0;
+
+    HANDLE heap = GetProcessHeap();
+    char* b64 = (char*)HeapAlloc(heap, HEAP_ZERO_MEMORY, (SIZE_T)wLen + 1);
+    if (!b64) return 0;
+    WideCharToMultiByte(CP_ACP, 0, wSrc, -1, b64, wLen + 1, NULL, NULL);
+
+    DWORD decodedSize = dstLen - 1;
+    if (!CryptStringToBinaryA(b64, 0, CRYPT_STRING_BASE64, (BYTE*)dst, &decodedSize, NULL, NULL)) {
+        decodedSize = 0;
+    } else {
+        dst[decodedSize] = '\0';
+    }
+
+    HeapFree(heap, 0, b64);
+    return decodedSize;
+}
+
+static HRESULT STDMETHODCALLTYPE Msg_Received(ICoreWebView2WebMessageReceivedEventHandler* This, ICoreWebView2* sender, ICoreWebView2WebMessageReceivedEventArgs* args) {
+    (void)This;
+    (void)sender;
+    LPWSTR msgStr = NULL;
+    if (SUCCEEDED(ICoreWebView2WebMessageReceivedEventArgs_TryGetWebMessageAsString(args, &msgStr)) && msgStr) {
+        if (g_Eng.responseBuffer && g_Eng.responseBufferSize > 0) {
+            if (wcsncmp(msgStr, L"ERROR:", 6) == 0) {
+                int written = pfnWideToUtf8(msgStr, g_Eng.responseBuffer, (int)g_Eng.responseBufferSize);
+                g_Eng.actualBytesWritten = (written > 0) ? (DWORD)(written - 1) : 0;
+            } else {
+                g_Eng.actualBytesWritten = SafeBase64Decode(msgStr, g_Eng.responseBuffer, g_Eng.responseBufferSize);
+                if (g_Eng.actualBytesWritten == 0) {
+                    int written = pfnWideToUtf8(msgStr, g_Eng.responseBuffer, (int)g_Eng.responseBufferSize);
+                    g_Eng.actualBytesWritten = (written > 0) ? (DWORD)(written - 1) : 0;
+                }
+            }
+        }
+        SyncWebViewToTracker();
+        InterlockedExchange(&g_Eng.isComplete, 1);
+        CoTaskMemFree(msgStr);
+    }
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE Nav_Completed(ICoreWebView2NavigationCompletedEventHandler* This, ICoreWebView2* sender, ICoreWebView2NavigationCompletedEventArgs* args) {
+    (void)This;
+    (void)sender;
+    (void)args;
+    g_Eng.state.isNavigating = 0;
+    g_Eng.state.navCount++;
+    SyncWebViewToTracker();
+    InterlockedExchange(&g_Eng.isNavComplete, 1);
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE Exec_Completed(ICoreWebView2ExecuteScriptCompletedHandler* This, HRESULT errorCode, LPCWSTR resultObjectAsJson) {
+    (void)This;
+    if (SUCCEEDED(errorCode) && resultObjectAsJson && g_Eng.execResultWide && g_Eng.execResultMaxChars > 0) {
+        lstrcpynW(g_Eng.execResultWide, resultObjectAsJson, (int)g_Eng.execResultMaxChars);
+    } else if (g_Eng.execResultWide && g_Eng.execResultMaxChars > 0) {
+        g_Eng.execResultWide[0] = 0;
+    }
+    InterlockedExchange(&g_Eng.isExecComplete, 1);
+    return S_OK;
+}
+
+static ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandlerVtbl g_EnvVtbl = {
+    (HRESULT (STDMETHODCALLTYPE*)(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler*, REFIID, void**))Generic_QueryInterface,
+    (ULONG (STDMETHODCALLTYPE*)(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler*))Generic_AddRef,
+    (ULONG (STDMETHODCALLTYPE*)(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler*))Generic_Release,
+    Env_Completed
+};
+
+static ICoreWebView2CreateCoreWebView2ControllerCompletedHandlerVtbl g_CtrlVtbl = {
+    (HRESULT (STDMETHODCALLTYPE*)(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler*, REFIID, void**))Generic_QueryInterface,
+    (ULONG (STDMETHODCALLTYPE*)(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler*))Generic_AddRef,
+    (ULONG (STDMETHODCALLTYPE*)(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler*))Generic_Release,
+    Ctrl_Completed
+};
+
+static ICoreWebView2WebMessageReceivedEventHandlerVtbl g_MsgVtbl = {
+    (HRESULT (STDMETHODCALLTYPE*)(ICoreWebView2WebMessageReceivedEventHandler*, REFIID, void**))Generic_QueryInterface,
+    (ULONG (STDMETHODCALLTYPE*)(ICoreWebView2WebMessageReceivedEventHandler*))Generic_AddRef,
+    (ULONG (STDMETHODCALLTYPE*)(ICoreWebView2WebMessageReceivedEventHandler*))Generic_Release,
+    Msg_Received
+};
+
+static ICoreWebView2NavigationCompletedEventHandlerVtbl g_NavVtbl = {
+    (HRESULT (STDMETHODCALLTYPE*)(ICoreWebView2NavigationCompletedEventHandler*, REFIID, void**))Generic_QueryInterface,
+    (ULONG (STDMETHODCALLTYPE*)(ICoreWebView2NavigationCompletedEventHandler*))Generic_AddRef,
+    (ULONG (STDMETHODCALLTYPE*)(ICoreWebView2NavigationCompletedEventHandler*))Generic_Release,
+    Nav_Completed
+};
+
+static ICoreWebView2ExecuteScriptCompletedHandlerVtbl g_ExecVtbl = {
+    (HRESULT (STDMETHODCALLTYPE*)(ICoreWebView2ExecuteScriptCompletedHandler*, REFIID, void**))Generic_QueryInterface,
+    (ULONG (STDMETHODCALLTYPE*)(ICoreWebView2ExecuteScriptCompletedHandler*))Generic_AddRef,
+    (ULONG (STDMETHODCALLTYPE*)(ICoreWebView2ExecuteScriptCompletedHandler*))Generic_Release,
+    Exec_Completed
+};
+
+// --- Lifecycle & Public Exports ---
+
+BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
+    (void)lpvReserved;
+    if (fdwReason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(hinstDLL);
+        TryBindExposedAvisDefs();
+    } else if (fdwReason == DLL_PROCESS_DETACH) {
+        DarkCom_ShutdownEngine();
+    }
+    return TRUE;
+}
+
+AVIS_WV2_API int AVIS_CALL AvisWv2_IsReady(void) {
+    return WaitForExposedAvisDefs(3000);
+}
+
+AVIS_WV2_API AVIS_HANDLE AVIS_CALL AvisWv2_GetHostHwnd(void) {
+    return (AVIS_HANDLE)g_Eng.hwndParent;
+}
+

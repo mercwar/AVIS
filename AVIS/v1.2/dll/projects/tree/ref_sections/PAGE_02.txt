@@ -1,0 +1,140 @@
+﻿=== TREE | PAGE 02 ===
+        TVHITTESTINFO ht;
+        ZeroMemory(&ht, sizeof(ht));
+        ht.pt.x = (int)(short)LOWORD(lParam);
+        ht.pt.y = (int)(short)HIWORD(lParam);
+        if (SendMessageW(hwnd, TVM_HITTEST, 0, (LPARAM)&ht) && ht.hItem) {
+            SendMessageW(hwnd, TVM_SELECTITEM, TVGN_CARET, (LPARAM)ht.hItem);
+            if (AvisTree_IsItemFolder((AVIS_HANDLE)hwnd, (AVIS_HANDLE)ht.hItem)) {
+                HydrateNodeIfNeeded(hwnd, ht.hItem);
+                SendMessageW(hwnd, TVM_EXPAND, TVE_TOGGLE, (LPARAM)ht.hItem);
+                return 0;
+            } else {
+                HWND hParent = GetParent(hwnd);
+                if (hParent) {
+                    PostMessageW(hParent, WM_COMMAND, MAKEWPARAM(AVIS_TREE_CMD_OPEN, 0), (LPARAM)hwnd);
+                }
+                return 0;
+            }
+        }
+    }
+
+    if (uMsg == WM_RBUTTONUP) {
+        TVHITTESTINFO ht;
+        POINT ptScreen;
+        HMENU hMenu;
+        HWND hParent = GetParent(hwnd);
+
+        ZeroMemory(&ht, sizeof(ht));
+        ht.pt.x = (int)(short)LOWORD(lParam);
+        ht.pt.y = (int)(short)HIWORD(lParam);
+        if (SendMessageW(hwnd, TVM_HITTEST, 0, (LPARAM)&ht) && ht.hItem) {
+            SendMessageW(hwnd, TVM_SELECTITEM, TVGN_CARET, (LPARAM)ht.hItem);
+        }
+
+        ptScreen = ht.pt;
+        ClientToScreen(hwnd, &ptScreen);
+
+        hMenu = CreatePopupMenu();
+        AppendMenuW(hMenu, MF_STRING, AVIS_TREE_CMD_OPEN,       L"Open");
+        AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
+        AppendMenuW(hMenu, MF_STRING, AVIS_TREE_CMD_NEW_FILE,   L"New File");
+        AppendMenuW(hMenu, MF_STRING, AVIS_TREE_CMD_NEW_FOLDER, L"New Folder");
+        AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
+        AppendMenuW(hMenu, MF_STRING, AVIS_TREE_CMD_RENAME,     L"Rename");
+        AppendMenuW(hMenu, MF_STRING, AVIS_TREE_CMD_DELETE,     L"Delete");
+        AppendMenuW(hMenu, MF_STRING, AVIS_TREE_CMD_COPY_PATH,  L"Copy Path");
+        AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
+        AppendMenuW(hMenu, MF_STRING, AVIS_TREE_CMD_REFRESH,    L"Refresh");
+
+        TrackPopupMenu(hMenu, TPM_RIGHTBUTTON, ptScreen.x, ptScreen.y, 0, hParent ? hParent : hwnd, NULL);
+        DestroyMenu(hMenu);
+        return 0;
+    }
+
+    if (uMsg == WM_NCDESTROY) {
+        HTREEITEM hRoot = (HTREEITEM)SendMessageW(hwnd, TVM_GETNEXTITEM, TVGN_ROOT, 0);
+        if (hRoot) {
+            FreeNodeDataRecursive(hwnd, hRoot);
+        }
+        RemoveWindowSubclass(hwnd, AvisTreeSubclassProc, uIdSubclass);
+    }
+
+    return DefSubclassProc(hwnd, uMsg, wParam, lParam);
+}
+
+AVIS_TREE_API AVIS_HANDLE AVIS_CALL AvisTree_CreateW(AVIS_HANDLE hParent, int ctrlId, int x, int y, int w, int h, int darkTheme) {
+    INITCOMMONCONTROLSEX icc;
+    HWND hwndParent = (HWND)hParent;
+    HWND hwndTv;
+    DWORD style = WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP |
+                  TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS;
+
+    ZeroMemory(&icc, sizeof(icc));
+    icc.dwSize = sizeof(icc);
+    icc.dwICC  = ICC_TREEVIEW_CLASSES;
+    InitCommonControlsEx(&icc);
+
+    hwndTv = CreateWindowExW(
+        WS_EX_CLIENTEDGE,
+        WC_TREEVIEWW,
+        L"",
+        style,
+        x, y, w, h,
+        hwndParent,
+        (HMENU)(INT_PTR)ctrlId,
+        GetModuleHandleW(NULL),
+        NULL
+    );
+
+    if (!hwndTv) return NULL;
+
+    if (darkTheme) {
+        SetWindowTheme(hwndTv, L"DarkMode_Explorer", NULL);
+        SendMessageW(hwndTv, TVM_SETBKCOLOR, 0, (LPARAM)RGB(30, 30, 30));
+        SendMessageW(hwndTv, TVM_SETTEXTCOLOR, 0, (LPARAM)RGB(220, 220, 220));
+        SendMessageW(hwndTv, TVM_SETLINECOLOR, 0, (LPARAM)RGB(90, 90, 90));
+    }
+
+    SetWindowSubclass(hwndTv, AvisTreeSubclassProc, 1, 0);
+    return (AVIS_HANDLE)hwndTv;
+}
+
+AVIS_TREE_API void AVIS_CALL AvisTree_Clear(AVIS_HANDLE hTree) {
+    HWND hwndTv = (HWND)hTree;
+    HTREEITEM hRoot;
+    if (!hwndTv || !IsWindow(hwndTv)) return;
+
+    hRoot = (HTREEITEM)SendMessageW(hwndTv, TVM_GETNEXTITEM, TVGN_ROOT, 0);
+    if (hRoot) {
+        FreeNodeDataRecursive(hwndTv, hRoot);
+    }
+    SendMessageW(hwndTv, TVM_DELETEITEM, 0, (LPARAM)TVI_ROOT);
+}
+
+AVIS_TREE_API AVIS_HANDLE AVIS_CALL AvisTree_AddNodeW(AVIS_HANDLE hTree, AVIS_HANDLE hParentItem, const AVIS_WCHAR* wLabel, const AVIS_WCHAR* wTagPath, int isFolder) {
+    HWND hwndTv = (HWND)hTree;
+    if (!hwndTv || !IsWindow(hwndTv)) return NULL;
+    return AddNodeInternalW(hwndTv, (HTREEITEM)hParentItem, wLabel, wTagPath, NULL, isFolder, 1);
+}
+
+AVIS_TREE_API void AVIS_CALL AvisTree_Expand(AVIS_HANDLE hTree, AVIS_HANDLE hItem, int expand) {
+    HWND hwndTv = (HWND)hTree;
+    if (!hwndTv || !IsWindow(hwndTv) || !hItem) return;
+    if (expand) {
+        HydrateNodeIfNeeded(hwndTv, (HTREEITEM)hItem);
+    }
+    SendMessageW(hwndTv, TVM_EXPAND, expand ? TVE_EXPAND : TVE_COLLAPSE, (LPARAM)hItem);
+}
+
+AVIS_TREE_API AVIS_HANDLE AVIS_CALL AvisTree_GetSelectedItem(AVIS_HANDLE hTree) {
+    HWND hwndTv = (HWND)hTree;
+    if (!hwndTv || !IsWindow(hwndTv)) return NULL;
+    return (AVIS_HANDLE)SendMessageW(hwndTv, TVM_GETNEXTITEM, TVGN_CARET, 0);
+}
+
+AVIS_TREE_API int AVIS_CALL AvisTree_IsItemFolder(AVIS_HANDLE hTree, AVIS_HANDLE hItem) {
+    HWND hwndTv = (HWND)hTree;
+    AvisTreeNodeData* nd;
+    if (!hwndTv || !IsWindow(hwndTv) || !hItem) return 0;
+    nd = GetNodeData(hwndTv, (HTREEITEM)hItem);

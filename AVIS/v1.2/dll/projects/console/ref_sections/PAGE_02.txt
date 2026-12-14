@@ -1,0 +1,140 @@
+﻿=== CONSOLE | PAGE 02 ===
+    AVIS_WCHAR cleanBase[64] = { 0 };
+    SplitExtensionW(fname, cleanBase, 64);
+
+    for (int i = 0; i < AVIS_MAX_MODULES; i++) {
+        AVIS_WINDOW_BLUEPRINT* bp = (AVIS_WINDOW_BLUEPRINT*)_FG_Get((FG_Handle)(HANDLE_BLUEPRINT_BASE + (uint64_t)i));
+        if (bp && bp->windowName[0] != 0) {
+            if (ContainsNoCaseW(bp->windowName, cleanBase)) return i;
+        }
+        AVIS_RUNTIME_INSTANCE* inst = (AVIS_RUNTIME_INSTANCE*)_FG_Get((FG_Handle)(HANDLE_INSTANCE_BASE + (uint64_t)i));
+        if (inst && inst->hWindowInstance != NULL && i > 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static int LoadCompiledDllW(const AVIS_WCHAR* dllDir, const AVIS_WCHAR* fname) {
+    AVIS_WCHAR fullPath[260] = { 0 };
+    if (dllDir && dllDir[0] != 0) {
+        CopyWideSafe(fullPath, dllDir, 260);
+        AppendWideSafe(fullPath, L"\\", 260);
+    }
+    AppendWideSafe(fullPath, fname, 260);
+    if (!ContainsNoCaseW(fname, L".dll")) {
+        AppendWideSafe(fullPath, L".dll", 260);
+    }
+
+    AVIS_HANDLE hMod = GetModuleHandleW(fullPath);
+    if (!hMod) hMod = LoadLibraryW(fullPath);
+    if (!hMod) {
+        AVIS_WCHAR extPath[260] = L"ext\\";
+        AppendWideSafe(extPath, fname, 260);
+        if (!ContainsNoCaseW(fname, L".dll")) AppendWideSafe(extPath, L".dll", 260);
+        hMod = LoadLibraryW(extPath);
+        if (hMod) CopyWideSafe(fullPath, extPath, 260);
+    }
+    if (!hMod) return 0;
+
+    int slot = AvisCon_FindTrackedModuleSlotW(fname);
+    if (slot < 0) {
+        for (int i = 1; i < AVIS_MAX_MODULES; i++) {
+            AVIS_TRACKED_MODULE* m = (AVIS_TRACKED_MODULE*)_FG_Get((FG_Handle)(HANDLE_MODULE_BASE + (uint64_t)i));
+            if (!m || !m->isLoaded) { slot = i; break; }
+        }
+    }
+    if (slot < 0) slot = 1;
+
+    AVIS_TRACKED_MODULE rec;
+    ZeroBytes(&rec, sizeof(rec));
+    rec.slot     = slot;
+    rec.isLoaded = 1;
+    rec.hModule  = hMod;
+    SplitExtensionW(fname, rec.baseName, 64);
+    CopyWideSafe(rec.fullPath, fullPath, 260);
+
+    _FG_Set((FG_Handle)(HANDLE_MODULE_BASE + (uint64_t)slot), &rec, sizeof(rec));
+    return 1;
+}
+
+static void UnloadTrackedModuleW(const AVIS_WCHAR* fname) {
+    int slot = AvisCon_FindTrackedModuleSlotW(fname);
+    if (slot < 0) return;
+
+    FG_Handle modHandle = (FG_Handle)(HANDLE_MODULE_BASE + (uint64_t)slot);
+    AVIS_TRACKED_MODULE* mod = (AVIS_TRACKED_MODULE*)_FG_Get(modHandle);
+    if (mod && mod->hModule) {
+        FreeLibrary(mod->hModule);
+        mod->hModule  = NULL;
+        mod->isLoaded = 0;
+    }
+    _FG_DelEx(FG_NS_USER, modHandle);
+}
+
+AVIS_CON_API void AVIS_CALL AvisCon_UnloadAllTrackedAssets(void) {
+    for (int i = 0; i < AVIS_MAX_MODULES; i++) {
+        FG_Handle instH = (FG_Handle)(HANDLE_INSTANCE_BASE + (uint64_t)i);
+        FG_Handle bpH   = (FG_Handle)(HANDLE_BLUEPRINT_BASE + (uint64_t)i);
+        FG_Handle modH  = (FG_Handle)(HANDLE_MODULE_BASE + (uint64_t)i);
+
+        AVIS_RUNTIME_INSTANCE* inst = (AVIS_RUNTIME_INSTANCE*)_FG_Get(instH);
+        if (inst && inst->hWindowInstance && IsWindow(inst->hWindowInstance)) {
+            DestroyWindow(inst->hWindowInstance);
+            inst->hWindowInstance = NULL;
+        }
+
+        AVIS_TRACKED_MODULE* mod = (AVIS_TRACKED_MODULE*)_FG_Get(modH);
+        if (mod && mod->hModule) {
+            FreeLibrary(mod->hModule);
+            mod->hModule  = NULL;
+            mod->isLoaded = 0;
+        }
+
+        _FG_DelEx(FG_NS_USER, instH);
+        _FG_DelEx(FG_NS_USER, bpH);
+        _FG_DelEx(FG_NS_USER, modH);
+    }
+}
+
+static int SpawnJsonWindowW(const AVIS_WCHAR* jsonDir, const AVIS_WCHAR* fname) {
+    int slot = ResolveOrAllocateWindowSlotW(fname);
+    FG_Handle bpHandle   = (FG_Handle)(HANDLE_BLUEPRINT_BASE + (uint64_t)slot);
+    FG_Handle instHandle = (FG_Handle)(HANDLE_INSTANCE_BASE + (uint64_t)slot);
+
+    AVIS_RUNTIME_INSTANCE* existing = (AVIS_RUNTIME_INSTANCE*)_FG_Get(instHandle);
+    if (existing && existing->hWindowInstance && IsWindow(existing->hWindowInstance)) {
+        DestroyWindow(existing->hWindowInstance);
+        existing->hWindowInstance = NULL;
+    }
+
+    AVIS_WCHAR fullJsonPath[260] = { 0 };
+    if (jsonDir && jsonDir[0] != 0) {
+        CopyWideSafe(fullJsonPath, jsonDir, 260);
+        AppendWideSafe(fullJsonPath, L"\\", 260);
+    }
+    AppendWideSafe(fullJsonPath, fname, 260);
+    if (!ContainsNoCaseW(fname, L".json")) {
+        AppendWideSafe(fullJsonPath, L".json", 260);
+    }
+
+    AVIS_JSON_HANDLE hJson = AvisJson_ParseFileW(fullJsonPath);
+    if (!hJson) return 0;
+
+    AVIS_WINDOW_BLUEPRINT bp;
+    ZeroBytes(&bp, sizeof(bp));
+    bp.slot      = slot;
+    bp.dwExStyle = (uint32_t)AvisJson_GetIntW(hJson, L"exStyle", 0);
+    bp.dwStyle   = (uint32_t)AvisJson_GetIntW(hJson, L"style", 0x00CF0000L);
+    bp.x         = (int32_t)AvisJson_GetIntW(hJson, L"x", 160);
+    bp.y         = (int32_t)AvisJson_GetIntW(hJson, L"y", 160);
+    bp.width     = (int32_t)AvisJson_GetIntW(hJson, L"width", 640);
+    bp.height    = (int32_t)AvisJson_GetIntW(hJson, L"height", 440);
+
+    CopyWideSafe(bp.className, L"STATIC", 64);
+    CopyWideSafe(bp.windowName, fname, 128);
+    AvisJson_GetStringW(hJson, L"className", bp.className, 64);
+    AvisJson_GetStringW(hJson, L"title", bp.windowName, 128);
+    AvisJson_Free(hJson);
+
+    _FG_Set(bpHandle, &bp, sizeof(bp));

@@ -1,0 +1,140 @@
+﻿=== WV2 | PAGE 11 ===
+mkdir "%PROJ%\wv2-sdk\include" "%PROJ%\wv2-sdk\lib" "%PROJ%\include" "%PROJ%\redist" "%AVIS_EXT%" 2>nul
+
+echo [1/4] Copying WebView2 SDK headers and x64 import libs...
+copy /y "%WV2_PKG%\include\WebView2.h" "%PROJ%\wv2-sdk\include\" >nul
+copy /y "%WV2_PKG%\include\WebView2EnvironmentOptions.h" "%PROJ%\wv2-sdk\include\" >nul
+
+set "X64_DIR=%WV2_PKG%\x64"
+if not exist "%X64_DIR%\WebView2Loader.dll.lib" set "X64_DIR=%WV2_PKG%\win-x64"
+copy /y "%X64_DIR%\WebView2Loader.dll.lib" "%PROJ%\wv2-sdk\lib\" >nul
+if exist "%X64_DIR%\WebView2LoaderStatic.lib" copy /y "%X64_DIR%\WebView2LoaderStatic.lib" "%PROJ%\wv2-sdk\lib\" >nul
+
+echo [2/4] Copying Dark-Com-2 headless source and include files...
+if exist "%SRC_DC2%\headless.c" copy /y "%SRC_DC2%\headless.c" "%PROJ%\headless.c" >nul
+if exist "%SRC_DC2%\include" xcopy /e /i /y "%SRC_DC2%\include" "%PROJ%\include" >nul
+if exist "%SRC_DC2%\favi-con.ico" copy /y "%SRC_DC2%\favi-con.ico" "%PROJ%\" >nul
+
+echo [3/4] Deploying WebView2Loader.dll to redist\ and AVIS\ext\...
+copy /y "%X64_DIR%\WebView2Loader.dll" "%PROJ%\redist\" >nul
+copy /y "%X64_DIR%\WebView2Loader.dll" "%AVIS_EXT%\" >nul
+
+echo.
+echo [DONE] Ported WebView2 SDK and Dark-Com-2 headless files to:
+echo        Project : %PROJ%\
+echo        SDK Inc : %PROJ%\wv2-sdk\include\
+echo        SDK Lib : %PROJ%\wv2-sdk\lib\WebView2Loader.dll.lib
+echo        Runtime : %AVIS_EXT%\WebView2Loader.dll
+pause
+endlocal
+=== FILE: wv2\wv2_com.c ===
+#include "avis_wv2_internal.h"
+
+static HRESULT STDMETHODCALLTYPE Generic_QueryInterface(void* This, REFIID riid, void** ppvObject) {
+    (void)riid;
+    if (!ppvObject) return E_POINTER;
+    *ppvObject = This;
+    return S_OK;
+}
+
+static ULONG STDMETHODCALLTYPE Generic_AddRef(void* This) {
+    return InterlockedIncrement(&((EnvCompletedHandler*)This)->refCount);
+}
+
+ULONG STDMETHODCALLTYPE Wv2_GenericRelease(void* This) {
+    LONG val = InterlockedDecrement(&((EnvCompletedHandler*)This)->refCount);
+    if (val == 0) HeapFree(GetProcessHeap(), 0, This);
+    return val;
+}
+
+static HRESULT STDMETHODCALLTYPE Env_Completed(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler* This, HRESULT result, ICoreWebView2Environment* env) {
+    (void)This;
+    if (SUCCEEDED(result) && env) {
+        g_Eng.webViewEnv = env;
+        ICoreWebView2Environment_AddRef(env);
+    }
+    InterlockedExchange(&g_Eng.isEnvComplete, 1);
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE Ctrl_Completed(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler* This, HRESULT result, ICoreWebView2Controller* ctrl) {
+    (void)This;
+    if (SUCCEEDED(result) && ctrl) {
+        g_Eng.webViewCtrl = ctrl;
+        ICoreWebView2Controller_AddRef(ctrl);
+        ICoreWebView2Controller_get_CoreWebView2(ctrl, &g_Eng.webView);
+    }
+    InterlockedExchange(&g_Eng.isControllerComplete, 1);
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE Msg_Received(ICoreWebView2WebMessageReceivedEventHandler* This, ICoreWebView2* sender, ICoreWebView2WebMessageReceivedEventArgs* args) {
+    (void)This;
+    (void)sender;
+    LPWSTR msgStr = NULL;
+    if (SUCCEEDED(ICoreWebView2WebMessageReceivedEventArgs_TryGetWebMessageAsString(args, &msgStr)) && msgStr) {
+        if (g_Eng.responseBuffer && g_Eng.responseBufferSize > 0) {
+            if (wcsncmp(msgStr, L"ERROR:", 6) == 0) {
+                int written = Wv2_WideToUtf8(msgStr, g_Eng.responseBuffer, (int)g_Eng.responseBufferSize);
+                g_Eng.actualBytesWritten = (written > 0) ? (DWORD)(written - 1) : 0;
+            } else {
+                g_Eng.actualBytesWritten = Wv2_SafeBase64Decode(msgStr, g_Eng.responseBuffer, g_Eng.responseBufferSize);
+                if (g_Eng.actualBytesWritten == 0) {
+                    int written = Wv2_WideToUtf8(msgStr, g_Eng.responseBuffer, (int)g_Eng.responseBufferSize);
+                    g_Eng.actualBytesWritten = (written > 0) ? (DWORD)(written - 1) : 0;
+                }
+            }
+        }
+        Wv2_SyncWebViewToTracker();
+        InterlockedExchange(&g_Eng.isComplete, 1);
+        CoTaskMemFree(msgStr);
+    }
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE Nav_Completed(ICoreWebView2NavigationCompletedEventHandler* This, ICoreWebView2* sender, ICoreWebView2NavigationCompletedEventArgs* args) {
+    (void)This;
+    (void)sender;
+    (void)args;
+    g_Eng.state.isNavigating = 0;
+    g_Eng.state.navCount++;
+    Wv2_SyncWebViewToTracker();
+    InterlockedExchange(&g_Eng.isNavComplete, 1);
+    return S_OK;
+}
+
+typedef struct {
+    HWND                                      hwndPopup;
+    ICoreWebView2Controller*                  ctrl;
+    ICoreWebView2*                            wv;
+    ICoreWebView2NewWindowRequestedEventArgs* args;
+    ICoreWebView2Deferral*                    deferral;
+} Wv2PopupCtx;
+
+static LRESULT CALLBACK Wv2_PopupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    Wv2PopupCtx* pCtx = (Wv2PopupCtx*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    switch (uMsg) {
+        case WM_SIZE:
+            if (pCtx && pCtx->ctrl) {
+                RECT rc = { 0, 0, LOWORD(lParam), HIWORD(lParam) };
+                ICoreWebView2Controller_put_Bounds(pCtx->ctrl, rc);
+            }
+            return 0;
+
+        case WM_DESTROY:
+            if (pCtx) {
+                SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+                if (pCtx->wv) {
+                    ICoreWebView2_Release(pCtx->wv);
+                    pCtx->wv = NULL;
+                }
+                if (pCtx->ctrl) {
+                    ICoreWebView2Controller_Close(pCtx->ctrl);
+                    ICoreWebView2Controller_Release(pCtx->ctrl);
+                    pCtx->ctrl = NULL;
+                }
+                HeapFree(GetProcessHeap(), 0, pCtx);
+            }
+            return 0;
+    }
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam);

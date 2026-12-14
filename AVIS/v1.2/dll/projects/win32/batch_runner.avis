@@ -1,0 +1,60 @@
+// Inside bin/batch_runner.avis
+
+public function compileHeader(string $headerArg, object $ui): void {
+    $hdr = trim($headerArg, "\"'");
+    if ($hdr === '') {
+        $hdr = 'windows.h';
+    }
+
+    $avisRoot  = realpath(__DIR__ . '\\..\\..') ?: 'C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS';
+    $hcExe     = $avisRoot . '\\dll\\projects\\hc\\avis_hc.exe';
+    $redistDir = $avisRoot . '\\.redist';
+    $extDir    = $avisRoot . '\\ext';
+
+    if (!is_file($hcExe)) {
+        $ui->log("[ERR] avis_hc.exe not found at: {$hcExe}\r\n");
+        return;
+    }
+
+    if (!is_dir($redistDir)) @mkdir($redistDir, 0777, true);
+    if (!is_dir($extDir))    @mkdir($extDir, 0777, true);
+
+    $baseName = pathinfo($hdr, PATHINFO_FILENAME);
+
+    // 1. Run avis_hc.exe <header.h> <.redist>
+    $ui->log("[HC] Compiling {$hdr} -> {$baseName}_hdr.dll + .def...\r\n");
+    $this->runInlineCommand("\"{$hcExe}\" \"{$hdr}\" \"{$redistDir}\"", $ui);
+
+    $defPath = "{$redistDir}\\{$baseName}_hdr.def";
+    $dllPath = "{$redistDir}\\{$baseName}_hdr.dll";
+    $libPath = "{$redistDir}\\{$baseName}_hdr.lib";
+
+    if (!is_file($dllPath) || !is_file($defPath)) {
+        $ui->log("[ERR] Header compilation failed for {$hdr}\r\n");
+        return;
+    }
+
+    // 2. Generate x64 import library (.lib) from the emitted .def
+    $this->runInlineCommand("lib.exe /nologo /MACHINE:X64 /DEF:\"{$defPath}\" /OUT:\"{$libPath}\"", $ui);
+    @unlink("{$redistDir}\\{$baseName}_hdr.exp");
+
+    // 3. Deploy to AVIS\ext\ (renaming locked DLL to .old if currently loaded)
+    foreach (glob("{$extDir}\\*.old") ?: [] as $old) {
+        @unlink($old);
+    }
+
+    $destDll = "{$extDir}\\{$baseName}_hdr.dll";
+    if (is_file($destDll) && !@unlink($destDll)) {
+        $ui->log("[WARN] {$baseName}_hdr.dll is in use; renaming to .old...\r\n");
+        @rename($destDll, "{$destDll}.old");
+    }
+
+    foreach (['.dll', '.lib', '.def'] as $ext) {
+        $src = "{$redistDir}\\{$baseName}_hdr{$ext}";
+        if (is_file($src)) {
+            @copy($src, "{$extDir}\\{$baseName}_hdr{$ext}");
+        }
+    }
+
+    $ui->log("[DONE] {$baseName}_hdr.dll, .lib, and .def deployed to {$extDir}\r\n\r\n");
+}

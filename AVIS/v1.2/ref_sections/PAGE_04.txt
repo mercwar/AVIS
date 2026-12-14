@@ -1,0 +1,140 @@
+﻿=== PAGE 04 ===
+    char scriptUtf8[MAX_PATH * 3]  = {0};
+    char sessionUtf8[MAX_PATH * 3] = {0};
+
+    WideCharToMultiByte(CP_UTF8, 0, extDir,       -1, iniUtf8,     sizeof(iniUtf8),     NULL, NULL);
+    WideCharToMultiByte(CP_UTF8, 0, cacheDirW,    -1, cacheUtf8,   sizeof(cacheUtf8),   NULL, NULL);
+    WideCharToMultiByte(CP_UTF8, 0, execScriptW,  -1, scriptUtf8,  sizeof(scriptUtf8),  NULL, NULL);
+    WideCharToMultiByte(CP_UTF8, 0, sessionFileW, -1, sessionUtf8, sizeof(sessionUtf8), NULL, NULL);
+
+    if (mode == 1) {
+        _snprintf_s(
+            g_iniEntriesBuf, sizeof(g_iniEntriesBuf), _TRUNCATE,
+            "html_errors=0\n"
+            "register_argc_argv=1\n"
+            "implicit_flush=1\n"
+            "output_buffering=0\n"
+            "max_execution_time=0\n"
+            "max_input_time=-1\n"
+            "opcache.enable=1\n"
+            "opcache.enable_cli=1\n"
+            "opcache.validate_timestamps=0\n"
+            "opcache.file_cache=\"%s\"\n"
+            "opcache.file_cache_only=0\n",
+            cacheUtf8
+        );
+    } else {
+        /* Cache disabled for live .avis and .bin runs so fresh files always load */
+        _snprintf_s(
+            g_iniEntriesBuf, sizeof(g_iniEntriesBuf), _TRUNCATE,
+            "html_errors=0\n"
+            "register_argc_argv=1\n"
+            "implicit_flush=1\n"
+            "output_buffering=0\n"
+            "max_execution_time=0\n"
+            "max_input_time=-1\n"
+            "opcache.enable=0\n"
+            "opcache.enable_cli=0\n"
+        );
+    }
+
+    avis_sapi_module.php_ini_path_override = _strdup(iniUtf8);
+    avis_sapi_module.php_ini_ignore_cwd    = 1;
+    avis_sapi_module.ini_entries           = g_iniEntriesBuf;
+
+    char* argv[2] = { "avis", scriptUtf8 };
+    int ok = 0;
+
+    __try {
+        if (Avis_SapiInit(2, argv) == FAILURE) {
+            WriteCLogW(L"[ERR] Avis_SapiInit failed");
+            if (avis_sapi_module.php_ini_path_override) {
+                free(avis_sapi_module.php_ini_path_override);
+                avis_sapi_module.php_ini_path_override = NULL;
+            }
+            return 0;
+        }
+        Avis_SetSapiStarted(1);
+
+        zend_register_functions(NULL, avis_php_functions, NULL, MODULE_PERSISTENT);
+
+        Avis_SetSessionPathUtf8(sessionUtf8);
+        zval zSess;
+        ZVAL_STRING(&zSess, Avis_GetSessionPathUtf8());
+        zend_hash_str_update(&EG(symbol_table), "AVIS_SESSION_FILE", sizeof("AVIS_SESSION_FILE") - 1, &zSess);
+
+        if (mode == 1) {
+            ClearCacheBinsRecursiveW(cacheDirW);
+
+            char compileEval[512] =
+                "if (!function_exists('opcache_compile_file')) { echo 'OPcache disabled'; exit(1); }\n"
+                "$ok = opcache_compile_file($_SERVER['argv'][1]);\n"
+                "if (!$ok) { echo 'opcache_compile_file returned false'; exit(1); }\n";
+
+            zend_first_try {
+                ok = (zend_eval_string(compileEval, NULL, "AVIS_BinCompiler") == SUCCESS) ? 1 : 0;
+            } zend_catch {
+                ok = 0;
+            } zend_end_try();
+
+            if (ok) {
+                wchar_t generatedBinW[MAX_PATH] = {0};
+                if (FindAnyBinRecursiveW(cacheDirW, generatedBinW)) {
+                    WriteCLogW(L"[CACHE BIN]");
+                    WriteCLogW(generatedBinW);
+                    ok = PackageBinFileW(execScriptW, cacheDirW, generatedBinW, outFileW);
+                } else {
+                    WriteCLogW(L"[ERR] OPcache succeeded but no .bin found in cacheDir");
+                    ok = 0;
+                }
+            }
+        } else {
+            zend_first_try {
+                zend_file_handle file_handle;
+                memset(&file_handle, 0, sizeof(file_handle));
+                zend_stream_init_filename(&file_handle, scriptUtf8);
+                ok = php_execute_script(&file_handle);
+                zend_destroy_file_handle(&file_handle);
+            } zend_catch {
+                ok = 0;
+            } zend_end_try();
+        }
+
+        Avis_SapiShutdown();
+        Avis_SetSapiStarted(0);
+         } __except (EXCEPTION_EXECUTE_HANDLER) {
+        wchar_t err[512] = {0};
+        wchar_t activeFileW[MAX_PATH] = {0};
+        wchar_t streamW[8192] = {0};
+
+        const char* activeFile = zend_get_executed_filename();
+        uint32_t activeLine    = zend_get_executed_lineno();
+        const char* streamA    = AvisPhp_StreamGetBuffer();
+
+        if (activeFile && activeFile[0] != '\0') {
+            MultiByteToWideChar(CP_UTF8, 0, activeFile, -1, activeFileW, MAX_PATH);
+        } else {
+            wcsncpy_s(activeFileW, MAX_PATH, inFileW, _TRUNCATE);
+        }
+
+        if (streamA && streamA[0] != '\0') {
+            MultiByteToWideChar(CP_UTF8, 0, streamA, -1, streamW, _countof(streamW));
+        }
+
+        _snwprintf_s(
+            err, 512, _TRUNCATE,
+            L"[CRASH] SEH 0x%08X in Avis_RunEngine at %s:%u",
+            GetExceptionCode(),
+            activeFileW,
+            activeLine
+        );
+        WriteCLogW(err);
+
+        if (AvisBox_ShowReportW(
+                L"AVIS Engine Crash / Runtime Error",
+                activeFileW,
+                (int)activeLine,
+                err,
+                streamW
+            ) == 0) {
+            ExitProcess(1);

@@ -1,0 +1,21 @@
+<?php
+// bin/console.avis
+
+$ds     = DIRECTORY_SEPARATOR;
+$winIni = __DIR__ . $ds . 'batch_window.ini';
+
+$RunnerClass = require __DIR__ . $ds . 'batch_runner.avis';
+$WinClass    = require __DIR__ . $ds . 'batch_window.avis';
+$ActClass    = require __DIR__ . $ds . 'batch_actions.avis';
+
+$win     = new $WinClass($winIni);
+$runner  = new $RunnerClass();
+$runner->loginUser('mercwar', $win);
+$runner->syncStatus($win);
+$actions = new $ActClass($win, $runner);
+
+$win->log("AVIS DB Batch Console Ready.\r\n");
+$win->log("• Modes: 'std/' (AVIS), 'dos/' (Batch Robot), 'cmd/' (Kernel).\r\n");
+$win->log("• Type 'recordrun <cat/Name>' to record steps, 'end' to save to DB.\r\n\r\n");
+
+$win->runLoop();

@@ -1,0 +1,140 @@
+﻿=== WIN32 | PAGE 05 ===
+    char* dot = strrchr(baseName, '.');
+    if (dot) *dot = '\0';
+
+    g_consts  = (ConstEntry*)calloc(MAX_CONSTS, sizeof(ConstEntry));
+    g_types   = (TypeEntry*)calloc(MAX_TYPES, sizeof(TypeEntry));
+    g_structs = (StructEntry*)calloc(MAX_STRUCTS, sizeof(StructEntry));
+    g_fields  = (FieldEntry*)calloc(MAX_FIELDS, sizeof(FieldEntry));
+    g_funcs   = (FuncEntry*)calloc(MAX_FUNCS, sizeof(FuncEntry));
+
+    char probeC[MAX_PATH], ppTxt[MAX_PATH], genC[MAX_PATH], defFile[MAX_PATH], outDll[MAX_PATH], logPath[MAX_PATH];
+    snprintf(probeC,  sizeof(probeC),  "%s\\%s_probe.c",  outDir, baseName);
+    snprintf(ppTxt,   sizeof(ppTxt),   "%s\\%s_pp.txt",     outDir, baseName);
+    snprintf(genC,    sizeof(genC),    "%s\\%s_meta.c",   outDir, baseName);
+    snprintf(defFile, sizeof(defFile), "%s\\%s_hdr.def",  outDir, baseName);
+    snprintf(outDll,  sizeof(outDll),  "%s\\%s_hdr.dll",  outDir, baseName);
+    snprintf(logPath, sizeof(logPath), "%s\\%s_build.log",outDir, baseName);
+
+    FILE* pf = fopen(probeC, "w");
+    if (!pf) return 1;
+    fprintf(pf, "#define UNICODE\n#define _UNICODE\n");
+    if (strchr(headerArg, '\\') || strchr(headerArg, '/')) {
+        fprintf(pf, "#include \"%s\"\n", headerArg);
+    } else {
+        fprintf(pf, "#include <%s>\n", headerArg);
+    }
+    fclose(pf);
+
+    printf("[AVIS Header Compiler] Preprocessing %s...\n", headerArg);
+    char cmd[MAX_PATH * 4];
+    snprintf(cmd, sizeof(cmd), "cl.exe /nologo /EP /d1PP \"%s\" > \"%s\" 2>\"%s\"", probeC, ppTxt, logPath);
+    if (RunMsvcCommand(cmd) != 0) {
+        printf("[ERROR] Failed to preprocess %s. See %s\n", headerArg, logPath);
+        return 1;
+    }
+
+    ParsePreprocessedFile(ppTxt);
+
+    qsort(g_consts,  g_constCount,  sizeof(ConstEntry),  CmpConst);
+    qsort(g_types,   g_typeCount,   sizeof(TypeEntry),   CmpType);
+    qsort(g_structs, g_structCount, sizeof(StructEntry), CmpStruct);
+    qsort(g_funcs,   g_funcCount,   sizeof(FuncEntry),   CmpFunc);
+
+    FILE* df = fopen(defFile, "w");
+    if (!df) return 1;
+    fprintf(df,
+        "LIBRARY %s_hdr\n"
+        "EXPORTS\n"
+        "    AvisGetConst      @1\n"
+        "    AvisGetType       @2\n"
+        "    AvisGetStructSize @3\n"
+        "    AvisGetFieldInfo  @4\n"
+        "    AvisGetFunc       @5\n",
+        baseName);
+    fclose(df);
+
+    FILE* out = fopen(genC, "w");
+    if (!out) return 1;
+
+    fprintf(out, "#define UNICODE\n#define _UNICODE\n");
+    if (strchr(headerArg, '\\') || strchr(headerArg, '/')) {
+        fprintf(out, "#include \"%s\"\n", headerArg);
+    } else {
+        fprintf(out, "#include <%s>\n", headerArg);
+    }
+    fprintf(out, "#include <stddef.h>\n#include <stdlib.h>\n#include <string.h>\n\n");
+
+    fprintf(out, "typedef struct { const char* name; INT_PTR value; } AvisConst;\n");
+    fprintf(out, "typedef struct { const char* alias; const char* target; } AvisType;\n");
+    fprintf(out, "typedef struct { const char* name; size_t size; } AvisStruct;\n");
+    fprintf(out, "typedef struct { const char* sname; const char* fname; const char* ftype; size_t offset; size_t size; } AvisField;\n");
+    fprintf(out, "typedef struct { const char* name; const char* retType; int paramCount; const char* paramTypes[16]; } AvisFunc;\n\n");
+
+    fprintf(out, "static const AvisConst g_consts[] = {\n");
+    int uConsts = 0;
+    for (int i = 0; i < g_constCount; i++) {
+        ConstEntry* ce = g_consts + i;
+        if (i > 0 && strcmp(ce->name, (g_consts + i - 1)->name) == 0) continue;
+        fprintf(out, "    { ");
+        WriteEscapedCStr(out, ce->name);
+        fprintf(out, ", (INT_PTR)%lldLL },\n", ce->val);
+        uConsts++;
+    }
+    fprintf(out, "};\nstatic const int g_constCount = %d;\n\n", uConsts);
+
+    fprintf(out, "static const AvisType g_types[] = {\n");
+    int uTypes = 0;
+    for (int i = 0; i < g_typeCount; i++) {
+        TypeEntry* te = g_types + i;
+        if (i > 0 && strcmp(te->alias, (g_types + i - 1)->alias) == 0) continue;
+        fprintf(out, "    { ");
+        WriteEscapedCStr(out, te->alias);
+        fprintf(out, ", ");
+        WriteEscapedCStr(out, te->target);
+        fprintf(out, " },\n");
+        uTypes++;
+    }
+    fprintf(out, "};\nstatic const int g_typeCount = %d;\n\n", uTypes);
+
+    fprintf(out, "static const AvisStruct g_structs[] = {\n");
+    int uStructs = 0;
+    for (int i = 0; i < g_structCount; i++) {
+        StructEntry* se = g_structs + i;
+        if (i > 0 && strcmp(se->name, (g_structs + i - 1)->name) == 0) continue;
+        const char* sn = se->name;
+        if (strncmp(sn, "LP", 2) == 0 || (*sn == 'P' && isupper((unsigned char)*(sn + 1)))) continue;
+        fprintf(out, "    { \"%s\", sizeof(%s) },\n", sn, sn);
+        uStructs++;
+    }
+    fprintf(out, "    { \"\", 0 }\n};\nstatic const int g_structCount = %d;\n\n", uStructs);
+
+    fprintf(out, "static const AvisField g_fields[] = {\n");
+    int uFields = 0;
+    for (int i = 0; i < g_structCount; i++) {
+        StructEntry* se = g_structs + i;
+        if (i > 0 && strcmp(se->name, (g_structs + i - 1)->name) == 0) continue;
+        const char* sn = se->name;
+        if (strncmp(sn, "LP", 2) == 0 || (*sn == 'P' && isupper((unsigned char)*(sn + 1)))) continue;
+        for (int f = 0; f < se->fieldCount; f++) {
+            FieldEntry* fe = g_fields + se->firstField + f;
+            fprintf(out, "    { ");
+            WriteEscapedCStr(out, fe->structName);
+            fprintf(out, ", ");
+            WriteEscapedCStr(out, fe->fieldName);
+            fprintf(out, ", ");
+            WriteEscapedCStr(out, fe->fieldType);
+            fprintf(out, ", offsetof(%s, %s), sizeof(((%s*)0)->%s) },\n",
+                fe->structName, fe->fieldName,
+                fe->structName, fe->fieldName);
+            uFields++;
+        }
+    }
+    fprintf(out, "    { \"\", \"\", \"\", 0, 0 }\n};\nstatic const int g_fieldCount = %d;\n\n", uFields);
+
+    fprintf(out, "static const AvisFunc g_funcs[] = {\n");
+    int uFuncs = 0;
+    for (int i = 0; i < g_funcCount; i++) {
+        FuncEntry* fe = g_funcs + i;
+        if (i > 0 && strcmp(fe->name, (g_funcs + i - 1)->name) == 0) continue;
+        fprintf(out, "    { ");

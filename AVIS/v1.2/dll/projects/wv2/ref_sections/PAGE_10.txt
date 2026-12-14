@@ -1,0 +1,140 @@
+﻿=== WV2 | PAGE 10 ===
+    g_Eng.responseBufferSize = outBufferSize;
+    g_Eng.actualBytesWritten = 0;
+    if (outBufferSize > 0) outBuffer[0] = '\0';
+
+    wchar_t wUrl[2048];
+    MultiByteToWideChar(CP_UTF8, 0, url, -1, wUrl, 2048);
+
+    LPWSTR currentSource = NULL;
+    ICoreWebView2_get_Source(g_Eng.webView, &currentSource);
+
+    LONG zeroVal = 0;
+    if (!currentSource || wcscmp(currentSource, wUrl) != 0) {
+        InterlockedExchange(&g_Eng.isNavComplete, 0);
+        NavCompletedHandler* navHandler = (NavCompletedHandler*)malloc(sizeof(NavCompletedHandler));
+        if (navHandler) {
+            navHandler->lpVtbl = &navVtbl;
+            navHandler->refCount = 1;
+            EventRegistrationToken navToken;
+            ICoreWebView2_add_NavigationCompleted(g_Eng.webView, (ICoreWebView2NavigationCompletedEventHandler*)navHandler, &navToken);
+
+            ICoreWebView2_Navigate(g_Eng.webView, wUrl);
+
+            DWORD navTick = GetTickCount();
+            while (!InterlockedOr(&g_Eng.isNavComplete, zeroVal)) {
+                MSG msg; while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+                Sleep(5);
+                if (GetTickCount() - navTick > 8000) break;
+            }
+            ICoreWebView2_remove_NavigationCompleted(g_Eng.webView, navToken);
+        }
+    }
+    if (currentSource) CoTaskMemFree(currentSource);
+
+    InterlockedExchange(&g_Eng.isComplete, 0);
+
+    wchar_t* jsScript = (wchar_t*)malloc(32768 * sizeof(wchar_t));
+    if (!jsScript) return -1;
+
+    int hasBody = (postData && _stricmp(method, "GET") != 0 && _stricmp(method, "HEAD") != 0);
+
+    const wchar_t* fetchTmpl = 
+        L"(async function() {"
+        L"  try {"
+        L"    let res = await fetch('%ls', { method: '%S'%ls%ls, redirect: 'follow' });"
+        L"    if (!res.ok) { window.chrome.webview.postMessage('ERROR: HTTP status ' + res.status); return; }"
+        L"    let buf = await res.arrayBuffer();"
+        L"    let bytes = new Uint8Array(buf);"
+        L"    let CHUNK = 0x8000;"
+        L"    let binary = '';"
+        L"    for (let i = 0; i < bytes.length; i += CHUNK) {"
+        L"      let chunk = bytes.subarray(i, Math.min(i + CHUNK, bytes.length));"
+        L"      binary += String.fromCharCode.apply(null, chunk);"
+        L"    }"
+        L"    window.chrome.webview.postMessage(btoa(binary));"
+        L"  } catch(e) { window.chrome.webview.postMessage('ERROR:' + e.toString()); }"
+        L"})();";
+
+wchar_t wPostData[8192] = {0};
+    wchar_t optHeaders[512] = L", headers: {}";
+    wchar_t optBody[8192] = L"";
+
+    // Retrieve custom headers injected from dc2url2.c via environment variables
+    char envHeader[512] = {0};
+    DWORD envLen = GetEnvironmentVariableA("DC2_CUSTOM_HEADER", envHeader, sizeof(envHeader));
+    
+    wchar_t wCustomHeaders[512] = L"';";
+    if (envLen > 0) {
+        // Convert multiline headers (api-key & content-type) into JS header object properties
+        wchar_t wEnv[512] = {0};
+        MultiByteToWideChar(CP_UTF8, 0, envHeader, -1, wEnv, 512);
+        swprintf_s(optHeaders, 512, L", headers: { 'api-key': '%ls', 'Content-Type': 'application/x-www-form-urlencoded' }", wEnv);
+    } else {
+        swprintf_s(optHeaders, 512, L", headers: { 'Content-Type': 'application/x-www-form-urlencoded' }");
+    }
+
+    if (hasBody && postData) {
+        MultiByteToWideChar(CP_UTF8, 0, postData, -1, wPostData, 8192);
+        swprintf_s(optBody, 8192, L", body: '%ls'", wPostData);
+    }
+
+    swprintf_s(jsScript, 32768, fetchTmpl, wUrl, method, optHeaders, optBody);
+
+    ExecCompletedHandler* execHandler = (ExecCompletedHandler*)malloc(sizeof(ExecCompletedHandler));
+    if (execHandler) {
+        execHandler->lpVtbl = &execVtbl;
+        execHandler->refCount = 1;
+        ICoreWebView2_ExecuteScript(g_Eng.webView, jsScript, (ICoreWebView2ExecuteScriptCompletedHandler*)execHandler);
+    }
+    free(jsScript);
+
+    DWORD tickStart = GetTickCount();
+    while (!InterlockedOr(&g_Eng.isComplete, zeroVal)) {
+        MSG msg; while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+        (void)msg;
+        Sleep(5);
+        if (GetTickCount() - tickStart > 15000) break;
+    }
+
+    return (int)g_Eng.actualBytesWritten;
+}
+
+BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
+    if (fdwReason == DLL_PROCESS_DETACH) {
+        DarkCom_ShutdownEngine();
+    }
+    return TRUE;
+}
+
+DARKCOM_API int RunHeadlessInit(void) { 
+    return DarkCom_InitEngine(); 
+}
+
+DARKCOM_API int RunHeadlessRequest(const char* url, const char* method, const char* postData, char* outBuffer, DWORD outBufferSize) {
+    return DarkCom_ExecuteFetch(url, method, postData, outBuffer, outBufferSize);
+}
+
+DARKCOM_API int RunHeadlessScript(const char* jsCode, char* outBuffer, DWORD outBufferSize) {
+    return DarkCom_ExecuteFetch(jsCode, "SCRIPT", NULL, outBuffer, outBufferSize);
+}
+
+DARKCOM_API void RunHeadlessShutdown(void) { 
+    DarkCom_ShutdownEngine(); 
+}
+=== FILE: wv2\port_avis_wv2.bat ===
+@echo off
+setlocal EnableDelayedExpansion
+
+set "BASE=C:\Mercwar-AI\dc2win\dc2win_bk"
+set "SRC_DC2=%BASE%\Dark-Com-2"
+set "WV2_PKG=%SRC_DC2%\packages\Microsoft.Web.WebView2\build\native"
+set "PROJ=%BASE%\AVIS\dll\projects\wv2"
+set "AVIS_EXT=%BASE%\AVIS\ext"
+
+if not exist "%WV2_PKG%\include\WebView2.h" (
+    echo [ERROR] WebView2 SDK not found at %WV2_PKG%
+    pause
+    exit /b 1
+)
+
