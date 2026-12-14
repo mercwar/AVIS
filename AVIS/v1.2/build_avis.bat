@@ -10,24 +10,33 @@ set "PHP_EMBED_LIB=%ROOT%\php-dev\lib\php8embed.lib"
 
 taskkill /f /im rundll32.exe >nul 2>&1
 
-where cl.exe >nul 2>&1
-if errorlevel 1 (
+:: Force x64 MSVC toolchain even if an x86 environment was inherited
+if /i not "%VSCMD_ARG_TGT_ARCH%"=="x64" (
+    set "VCVARS="
     set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
     if exist "!VSWHERE!" (
         for /f "usebackq tokens=*" %%I in (`"!VSWHERE!" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do (
-            set "VS_PATH=%%I"
+            if exist "%%I\VC\Auxiliary\Build\vcvars64.bat" set "VCVARS=%%I\VC\Auxiliary\Build\vcvars64.bat"
         )
     )
-    if defined VS_PATH (
-        if exist "!VS_PATH!\VC\Auxiliary\Build\vcvars64.bat" (
-            call "!VS_PATH!\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1
+    if not defined VCVARS (
+        for %%D in (
+            "%ProgramFiles%\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
+            "%ProgramFiles%\Microsoft Visual Studio\2022\Professional\VC\Auxiliary\Build\vcvars64.bat"
+            "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+            "%ProgramFiles%\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+        ) do (
+            if exist %%D set "VCVARS=%%~D"
         )
+    )
+    if defined VCVARS (
+        call "!VCVARS!" >nul 2>&1
     )
 )
 
 where cl.exe >nul 2>&1
 if errorlevel 1 (
-    echo [ERROR] MSVC cl.exe not found.
+    echo [ERROR] x64 MSVC cl.exe not found.
     pause
     exit /b 1
 )
@@ -47,12 +56,7 @@ for %%F in (avis_state.c avis_cache.c avis_php_ext.c avis_cli.c avis_main.c avis
 )
 
 mkdir "%EXT_DIR%" "%EXT_DIR%\cache" 2>nul
-
-del /q "%EXT_DIR%\avis.dll.old" >nul 2>&1
-if exist "%EXT_DIR%\avis.dll" (
-    del /q "%EXT_DIR%\avis.dll" >nul 2>&1
-    if exist "%EXT_DIR%\avis.dll" move /y "%EXT_DIR%\avis.dll" "%EXT_DIR%\avis.dll.old" >nul
-)
+del /f /q "%EXT_DIR%\avis.dll" "%EXT_DIR%\avis.dll.old" >nul 2>&1
 
 set "LINK_DEF="
 if exist "%ROOT%\avis.def" set "LINK_DEF=/DEF:%ROOT%\avis.def"
@@ -60,10 +64,10 @@ if exist "%ROOT%\avis.def" set "LINK_DEF=/DEF:%ROOT%\avis.def"
 set "PHP_WIN32_INC="
 if exist "%PHP_INC%\win32\zend_config.h" set "PHP_WIN32_INC=/I%PHP_INC%\win32"
 
-echo [1/3] Compiling 6 C sources into %EXT_DIR%\avis.dll...
-cl.exe /nologo /O2 /W3 /UTF-8 /LD ^
+echo [1/2] Compiling 64-bit (x64) %EXT_DIR%\avis.dll with /MD CRT...
+cl.exe /nologo /MD /O2 /W3 /UTF-8 /LD ^
   /wd4244 /wd4267 /wd4013 ^
-  /D PHP_WIN32 /D ZEND_WIN32 /D ZTS /D _WIN64 ^
+  /D PHP_WIN32 /D ZEND_WIN32 /D ZTS /D ZEND_DEBUG=0 /D _WIN64 ^
   /I"%ROOT%" ^
   /I"%PHP_INC%" ^
   %PHP_WIN32_INC% ^
@@ -78,30 +82,20 @@ cl.exe /nologo /O2 /W3 /UTF-8 /LD ^
   "%ROOT%\avis_box_bridge.c" ^
   "%PHP_EMBED_LIB%" "%PHP_LIB%" kernel32.lib user32.lib shell32.lib ole32.lib ^
   /Fe:"%EXT_DIR%\avis.dll" /Fo:"%ROOT%\\" ^
-  /link %LINK_DEF%
+  /link /MACHINE:X64 %LINK_DEF%
 
 if errorlevel 1 (
-    echo [ERROR] Failed to compile avis.dll
+    echo [ERROR] Failed to compile x64 avis.dll
     pause
     exit /b 1
 )
 
 del /q "%ROOT%\avis_state.obj" "%ROOT%\avis_cache.obj" "%ROOT%\avis_php_ext.obj" "%ROOT%\avis_cli.obj" "%ROOT%\avis_main.obj" "%ROOT%\avis_box_bridge.obj" "%EXT_DIR%\avis.exp" "%EXT_DIR%\avis.lib" >nul 2>&1
 
-echo [2/3] Registering .avis to %EXT_DIR%\avis.dll...
-reg add "HKCU\Software\Classes\.avis" /ve /d "Mercwar.AvisScript" /f >nul
-reg add "HKCU\Software\Classes\Mercwar.AvisScript" /ve /d "AVIS PHP Script" /f >nul
-reg add "HKCU\Software\Classes\Mercwar.AvisScript\shell\open\command" /ve /d "rundll32.exe %EXT_DIR%\avis.dll,Avis_Entry \"%%1\"" /f >nul
-if exist "%ROOT%\favi-con.ico" (
-    reg add "HKCU\Software\Classes\Mercwar.AvisScript\DefaultIcon" /ve /d "%ROOT%\favi-con.ico,0" /f >nul
-)
-
-echo [3/3] Launching test_boot.avis via %EXT_DIR%\avis.dll...
-if exist "%ROOT%\test_boot.avis" (
-    rundll32.exe "%EXT_DIR%\avis.dll",Avis_Entry "%ROOT%\test_boot.avis"
-)
+echo [2/2] Verifying 64-bit PE header of %EXT_DIR%\avis.dll...
+dumpbin /headers "%EXT_DIR%\avis.dll" | findstr /i "machine"
 
 echo.
-echo [DONE] Built and launched strictly inside %EXT_DIR%
+echo [DONE] Built valid x64 %EXT_DIR%\avis.dll
 pause
 endlocal

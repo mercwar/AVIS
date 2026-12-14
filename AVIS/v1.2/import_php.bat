@@ -3,7 +3,7 @@ setlocal
 
 set "BASE=C:\Mercwar-AI\dc2win\dc2win_bk"
 set "AVIS_ROOT=%BASE%\AVIS"
-set "PROJ=%AVIS_ROOT%\v1.1"
+set "PROJ=%AVIS_ROOT%\v1.2"
 set "SRC_PHP_DEV=%BASE%\dc2php\php-dev\php-8.5.13-devel-vs17-x64"
 set "SRC_PHP_BIN=%BASE%\dc2php\php"
 set "DST_PHP_DIR=%AVIS_ROOT%\php"

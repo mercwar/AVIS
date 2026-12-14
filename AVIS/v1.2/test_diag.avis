@@ -1,0 +1,7 @@
+<?php
+echo "AVIS v1.2 PHP Engine Echo OK!\n";
+echo "PHP Version: " . PHP_VERSION . "\n";
+echo "Script: " . __FILE__ . "\n";
+
+file_put_contents(__DIR__ . DIRECTORY_SEPARATOR . 'test_diag.txt', "ECHO_OK_" . PHP_VERSION);
+

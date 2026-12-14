@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableDelayedExpansion
 
-set "ROOT=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1"
+set "ROOT=%~dp0"
 set "PHP_INC=%ROOT%\php-dev\include"
 set "PHP_LIB_DIR=%ROOT%\php-dev\lib"
 

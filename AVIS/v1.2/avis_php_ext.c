@@ -1,14 +1,16 @@
 #include "avis_internal.h"
-#include "dll\projects\box\avis_box.h"
-#pragma comment(lib, "C:\\Mercwar-AI\\dc2win\\dc2win_bk\\AVIS\\v1.1\\ext\\avis_box.lib")
-
-
 
 #ifdef ZTS
 ZEND_TSRMLS_CACHE_DEFINE()
 #endif
 
 static char g_iniEntriesBuf[1024] = {0};
+static int  g_didShowZendError    = 0;
+static void (*g_orig_zend_error_cb)(int type, zend_string *error_filename, const uint32_t error_lineno, zend_string *message) = NULL;
+
+int Avis_DidShowZendError(void) {
+    return g_didShowZendError;
+}
 
 PHP_FUNCTION(avis_stream_write) {
     char* str = NULL;
@@ -110,8 +112,21 @@ static const zend_function_entry avis_php_functions[] = {
     PHP_FE_END
 };
 
+static zend_module_entry avis_module_entry = {
+    STANDARD_MODULE_HEADER,
+    "avis",
+    avis_php_functions,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    "1.2",
+    STANDARD_MODULE_PROPERTIES
+};
+
 static int avis_sapi_startup(sapi_module_struct *sapi_module) {
-    return php_module_startup(sapi_module, NULL);
+    return php_module_startup(sapi_module, &avis_module_entry);
 }
 
 static size_t avis_sapi_ub_write(const char* str, size_t str_length) {
@@ -139,7 +154,7 @@ static char* avis_sapi_read_cookies(void) {
 
 static void avis_sapi_register_variables(zval *track_vars_array) {
     php_import_environment_variables(track_vars_array);
-    php_register_variable("SERVER_SOFTWARE", "AVIS-PHP-Host/1.1", track_vars_array);
+    php_register_variable("SERVER_SOFTWARE", "AVIS-PHP-Host/1.2", track_vars_array);
     const char* sess = Avis_GetSessionPathUtf8();
     if (sess && sess[0] != '\0') {
         php_register_variable("AVIS_SESSION_FILE", sess, track_vars_array);
@@ -178,10 +193,8 @@ static sapi_module_struct avis_sapi_module = {
     NULL,
     STANDARD_SAPI_MODULE_PROPERTIES
 };
-static void (*g_orig_zend_error_cb)(int type, zend_string *error_filename, const uint32_t error_lineno, zend_string *message) = NULL;
 
 static void Avis_ZendErrorCallback(int type, zend_string *error_filename, const uint32_t error_lineno, zend_string *message) {
-    /* Capture fatal, parse, compile, user, and recoverable errors into avis_box.dll */
     int isFatalOrError = (type & (E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR)) != 0;
 
     if (isFatalOrError) {
@@ -195,23 +208,24 @@ static void Avis_ZendErrorCallback(int type, zend_string *error_filename, const 
             title = "AVIS User Triggered Error";
         }
 
-        /* Build a clean stack trace from Zend execution frame if available */
         char traceBuf[4096] = {0};
         size_t off = 0;
-        zend_execute_data *ex = EG(current_execute_data);
-        int depth = 0;
-        while (ex && depth < 32 && off + 256 < sizeof(traceBuf)) {
-            if (ex->func && ex->func->common.function_name) {
-                const char* fn = ZSTR_VAL(ex->func->common.function_name);
-                const char* fFile = (ex->func->type == ZEND_USER_FUNCTION && ex->func->op_array.filename)
-                    ? ZSTR_VAL(ex->func->op_array.filename) : "[internal]";
-                uint32_t fLine = (ex->opline) ? ex->opline->lineno : 0;
-                int n = _snprintf_s(traceBuf + off, sizeof(traceBuf) - off, _TRUNCATE,
-                    "%s() at %s:%u\n", fn, fFile, fLine);
-                if (n > 0) off += (size_t)n;
+        if (Avis_IsSapiStarted()) {
+            zend_execute_data *ex = EG(current_execute_data);
+            int depth = 0;
+            while (ex && depth < 32 && off + 256 < sizeof(traceBuf)) {
+                if (ex->func && ex->func->common.function_name) {
+                    const char* fn = ZSTR_VAL(ex->func->common.function_name);
+                    const char* fFile = (ex->func->type == ZEND_USER_FUNCTION && ex->func->op_array.filename)
+                        ? ZSTR_VAL(ex->func->op_array.filename) : "[internal]";
+                    uint32_t fLine = (ex->opline) ? ex->opline->lineno : 0;
+                    int n = _snprintf_s(traceBuf + off, sizeof(traceBuf) - off, _TRUNCATE,
+                        "%s() at %s:%u\n", fn, fFile, fLine);
+                    if (n > 0) off += (size_t)n;
+                }
+                ex = ex->prev_execute_data;
+                depth++;
             }
-            ex = ex->prev_execute_data;
-            depth++;
         }
 
         if (off == 0) {
@@ -219,15 +233,8 @@ static void Avis_ZendErrorCallback(int type, zend_string *error_filename, const 
                 "Triggered at %s:%u (Zend error type %d)", fileStr, error_lineno, type);
         }
 
-        int choice = Avis_ShowErrorReportA(
-            title,
-            fileStr,
-            (int)error_lineno,
-            msgStr,
-            traceBuf
-        );
-
-        /* Choice 1 = Continue / Ignore -> return without aborting if recoverable */
+        g_didShowZendError = 1;
+        int choice = Avis_ShowErrorReportA(title, fileStr, (int)error_lineno, msgStr, traceBuf);
         if (choice == 1 && !(type & (E_PARSE | E_COMPILE_ERROR | E_CORE_ERROR))) {
             return;
         }
@@ -238,22 +245,45 @@ static void Avis_ZendErrorCallback(int type, zend_string *error_filename, const 
     }
 }
 
-static int Avis_SapiInit(int argc, char **argv) {
+static int Avis_SapiInit(int argc, char **argv, const char* scriptPathUtf8) {
+    WriteCLogW(L"[SAPI] 1. php_tsrm_startup...");
     _putenv("USE_ZEND_ALLOC=0");
     php_tsrm_startup();
 #ifdef ZTS
     ZEND_TSRMLS_CACHE_UPDATE();
 #endif
+
+    static char exeLocUtf8[MAX_PATH * 3] = {0};
+    wchar_t dllFullW[MAX_PATH] = {0};
+    _snwprintf_s(dllFullW, MAX_PATH, _TRUNCATE, L"%s\\avis.dll", Avis_GetExtDir());
+    WideCharToMultiByte(CP_UTF8, 0, dllFullW, -1, exeLocUtf8, sizeof(exeLocUtf8), NULL, NULL);
+    avis_sapi_module.executable_location = exeLocUtf8;
+
+    WriteCLogW(L"[SAPI] 2. sapi_startup...");
     sapi_startup(&avis_sapi_module);
 
-    if (avis_sapi_module.startup(&avis_sapi_module) == FAILURE) {
+    SG(options) |= SAPI_OPTION_NO_CHDIR;
+    SG(request_info).argc = argc;
+    SG(request_info).argv = argv;
+    SG(request_info).path_translated = (char*)scriptPathUtf8;
+
+    WriteCLogW(L"[SAPI] 3. php_module_startup...");
+    int modOk = FAILURE;
+    zend_first_try {
+        modOk = avis_sapi_module.startup(&avis_sapi_module);
+    } zend_catch {
+        WriteCLogW(L"[ERR] zend_bailout inside php_module_startup");
+        modOk = FAILURE;
+    } zend_end_try();
+
+    if (modOk == FAILURE) {
+        WriteCLogW(L"[ERR] php_module_startup returned FAILURE");
         return FAILURE;
     }
 
-    SG(request_info).argc = argc;
-    SG(request_info).argv = argv;
-
+    WriteCLogW(L"[SAPI] 4. php_request_startup...");
     if (php_request_startup() == FAILURE) {
+        WriteCLogW(L"[ERR] php_request_startup returned FAILURE");
         php_module_shutdown();
         return FAILURE;
     }
@@ -263,24 +293,23 @@ static int Avis_SapiInit(int argc, char **argv) {
     }
     zend_error_cb = Avis_ZendErrorCallback;
 
-
     SG(headers_sent) = 1;
     SG(request_info).no_headers = 1;
-    php_register_variable("PHP_SELF", "-", NULL);
+    php_register_variable("PHP_SELF", (char*)scriptPathUtf8, NULL);
 
     zend_string* maxExecKey = zend_string_init("max_execution_time", sizeof("max_execution_time") - 1, 0);
     zend_alter_ini_entry_chars(maxExecKey, "0", 1, PHP_INI_SYSTEM, PHP_INI_STAGE_RUNTIME);
     zend_string_release(maxExecKey);
 
-    return SUCCESS;
-
-    return SUCCESS;
-
-
+    WriteCLogW(L"[SAPI] 5. Ready");
     return SUCCESS;
 }
-
 static void Avis_SapiShutdown(void) {
+    if (g_orig_zend_error_cb) {
+        zend_error_cb = g_orig_zend_error_cb;
+        g_orig_zend_error_cb = NULL;
+    }
+
     WriteCLogW(L"[SHUTDOWN] php_request_shutdown...");
     __try {
         php_request_shutdown((void *)0);
@@ -313,7 +342,11 @@ static void Avis_SapiShutdown(void) {
 }
 
 int Avis_RunEngine(int mode, const wchar_t* inFileW, const wchar_t* outFileW) {
+    g_didShowZendError = 0;
+
     const wchar_t* extDir = Avis_GetExtDir();
+    SetCurrentDirectoryW(extDir);
+
     wchar_t cacheDirW[MAX_PATH]    = {0};
     wchar_t sessionFileW[MAX_PATH] = {0};
     _snwprintf_s(cacheDirW,    MAX_PATH, _TRUNCATE, L"%s\\cache", extDir);
@@ -327,26 +360,23 @@ int Avis_RunEngine(int mode, const wchar_t* inFileW, const wchar_t* outFileW) {
     if (mode == 2) {
         if (!UnpackBinToCacheW(inFileW, execScriptW)) {
             WriteCLogW(L"[ERR] Invalid or missing AVISBIN1 file");
-           AvisBox_ShowReportW(
-    L"AVIS Error: Invalid .bin Module",
-    inFileW,
-    0,
-    L"avis_load_bin() rejected this .bin module (invalid OPcache header or version mismatch).",
-    L"Called from PHP script via avis_load_bin()."
-);
-
+            Avis_ShowErrorReportW(
+                L"AVIS Error: Invalid .bin Module",
+                inFileW,
+                0,
+                L"UnpackBinToCacheW() rejected this .bin module (invalid AVISBIN1 header or corrupted payload).",
+                L"Triggered in Avis_RunEngine() during Mode 2 (.bin execution)."
+            );
             return 0;
         }
     } else {
         wcsncpy_s(execScriptW, MAX_PATH, inFileW, _TRUNCATE);
     }
 
-    char iniUtf8[MAX_PATH * 3]     = {0};
     char cacheUtf8[MAX_PATH * 3]   = {0};
     char scriptUtf8[MAX_PATH * 3]  = {0};
     char sessionUtf8[MAX_PATH * 3] = {0};
 
-    WideCharToMultiByte(CP_UTF8, 0, extDir,       -1, iniUtf8,     sizeof(iniUtf8),     NULL, NULL);
     WideCharToMultiByte(CP_UTF8, 0, cacheDirW,    -1, cacheUtf8,   sizeof(cacheUtf8),   NULL, NULL);
     WideCharToMultiByte(CP_UTF8, 0, execScriptW,  -1, scriptUtf8,  sizeof(scriptUtf8),  NULL, NULL);
     WideCharToMultiByte(CP_UTF8, 0, sessionFileW, -1, sessionUtf8, sizeof(sessionUtf8), NULL, NULL);
@@ -368,7 +398,6 @@ int Avis_RunEngine(int mode, const wchar_t* inFileW, const wchar_t* outFileW) {
             cacheUtf8
         );
     } else {
-        /* Cache disabled for live .avis and .bin runs so fresh files always load */
         _snprintf_s(
             g_iniEntriesBuf, sizeof(g_iniEntriesBuf), _TRUNCATE,
             "html_errors=0\n"
@@ -377,30 +406,32 @@ int Avis_RunEngine(int mode, const wchar_t* inFileW, const wchar_t* outFileW) {
             "output_buffering=0\n"
             "max_execution_time=0\n"
             "max_input_time=-1\n"
-            "opcache.enable=0\n"
-            "opcache.enable_cli=0\n"
         );
     }
 
-    avis_sapi_module.php_ini_path_override = _strdup(iniUtf8);
-    avis_sapi_module.php_ini_ignore_cwd    = 1;
+    avis_sapi_module.php_ini_path_override = NULL;
+    avis_sapi_module.php_ini_ignore_cwd    = 0;
     avis_sapi_module.ini_entries           = g_iniEntriesBuf;
 
     char* argv[2] = { "avis", scriptUtf8 };
     int ok = 0;
 
     __try {
-        if (Avis_SapiInit(2, argv) == FAILURE) {
+        if (Avis_SapiInit(2, argv, scriptUtf8) == FAILURE) {
             WriteCLogW(L"[ERR] Avis_SapiInit failed");
-            if (avis_sapi_module.php_ini_path_override) {
-                free(avis_sapi_module.php_ini_path_override);
-                avis_sapi_module.php_ini_path_override = NULL;
-            }
+            char inFileA[MAX_PATH] = {0};
+            WideCharToMultiByte(CP_UTF8, 0, inFileW, -1, inFileA, MAX_PATH, NULL, NULL);
+            const char* sBuf = AvisPhp_StreamGetBuffer();
+            Avis_ShowErrorReportA(
+                "AVIS Engine Startup Error",
+                inFileA,
+                0,
+                (sBuf && sBuf[0] != '\0') ? sBuf : "Avis_SapiInit() failed to initialize the embedded PHP 8 runtime.",
+                "Check ext\\dll_boot.log and ext\\php.ini."
+            );
             return 0;
         }
         Avis_SetSapiStarted(1);
-
-        zend_register_functions(NULL, avis_php_functions, NULL, MODULE_PERSISTENT);
 
         Avis_SetSessionPathUtf8(sessionUtf8);
         zval zSess;
@@ -433,6 +464,7 @@ int Avis_RunEngine(int mode, const wchar_t* inFileW, const wchar_t* outFileW) {
                 }
             }
         } else {
+            WriteCLogW(L"[EXEC] php_execute_script...");
             zend_first_try {
                 zend_file_handle file_handle;
                 memset(&file_handle, 0, sizeof(file_handle));
@@ -440,13 +472,14 @@ int Avis_RunEngine(int mode, const wchar_t* inFileW, const wchar_t* outFileW) {
                 ok = php_execute_script(&file_handle);
                 zend_destroy_file_handle(&file_handle);
             } zend_catch {
+                WriteCLogW(L"[EXEC] zend_catch triggered");
                 ok = 0;
             } zend_end_try();
         }
 
         Avis_SapiShutdown();
         Avis_SetSapiStarted(0);
-         } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
         wchar_t err[512] = {0};
         wchar_t activeFileW[MAX_PATH] = {0};
         wchar_t streamW[8192] = {0};
@@ -474,7 +507,7 @@ int Avis_RunEngine(int mode, const wchar_t* inFileW, const wchar_t* outFileW) {
         );
         WriteCLogW(err);
 
-        if (AvisBox_ShowReportW(
+        if (Avis_ShowErrorReportW(
                 L"AVIS Engine Crash / Runtime Error",
                 activeFileW,
                 (int)activeLine,
@@ -485,12 +518,6 @@ int Avis_RunEngine(int mode, const wchar_t* inFileW, const wchar_t* outFileW) {
         }
 
         ok = 0;
-    }
-
-
-    if (avis_sapi_module.php_ini_path_override) {
-        free(avis_sapi_module.php_ini_path_override);
-        avis_sapi_module.php_ini_path_override = NULL;
     }
 
     return ok ? 1 : 0;

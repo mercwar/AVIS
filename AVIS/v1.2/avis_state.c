@@ -23,16 +23,25 @@ void Avis_SetInstance(HINSTANCE hInst) {
     g_hAvisInst = hInst;
 }
 
-const wchar_t* Avis_GetExtDir(void) {
-    return g_ExtDir;
+void Avis_InitExtDirFromModule(HINSTANCE hInst) {
+    (void)hInst;
+    g_ExtDir[0] = L'\0';
+    HMODULE hSelf = NULL;
+    if (GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            (LPCWSTR)&Avis_InitExtDirFromModule,
+            &hSelf) && hSelf) {
+        GetModuleFileNameW(hSelf, g_ExtDir, MAX_PATH);
+        wchar_t* slash = wcsrchr(g_ExtDir, L'\\');
+        if (slash) *slash = L'\0';
+    }
 }
 
-void Avis_InitExtDirFromModule(HINSTANCE hInst) {
-    g_ExtDir[0] = L'\0';
-    if (!hInst) return;
-    GetModuleFileNameW(hInst, g_ExtDir, MAX_PATH);
-    wchar_t* slash = wcsrchr(g_ExtDir, L'\\');
-    if (slash) *slash = L'\0';
+const wchar_t* Avis_GetExtDir(void) {
+    if (g_ExtDir[0] == L'\0') {
+        Avis_InitExtDirFromModule(NULL);
+    }
+    return g_ExtDir;
 }
 
 int Avis_IsSapiStarted(void) {
@@ -56,43 +65,48 @@ void Avis_SetSessionPathUtf8(const char* pathUtf8) {
 }
 
 void WriteCLogW(const wchar_t* text) {
-    if (!text || g_ExtDir[0] == L'\0') return;
-    wchar_t logPath[MAX_PATH] = {0};
-    _snwprintf_s(logPath, MAX_PATH, _TRUNCATE, L"%s\\dll_boot.log", g_ExtDir);
+    if (!text) return;
+    const wchar_t* extDir = Avis_GetExtDir();
+    if (!extDir || extDir[0] == L'\0') return;
 
-    HANDLE hFile = CreateFileW(logPath, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    wchar_t logPath[MAX_PATH] = {0};
+    _snwprintf_s(logPath, MAX_PATH, _TRUNCATE, L"%s\\dll_boot.log", extDir);
+
+    HANDLE hFile = CreateFileW(
+        logPath,
+        FILE_APPEND_DATA,
+        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        NULL,
+        OPEN_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH,
+        NULL
+    );
     if (hFile != INVALID_HANDLE_VALUE) {
-        char buf[1024] = {0};
+        char buf[2048] = {0};
         int len = WideCharToMultiByte(CP_UTF8, 0, text, -1, buf, sizeof(buf) - 3, NULL, NULL);
         if (len > 1) {
             buf[len - 1] = '\r';
             buf[len]     = '\n';
             DWORD wr = 0;
             WriteFile(hFile, buf, (DWORD)(len + 1), &wr, NULL);
+            FlushFileBuffers(hFile);
         }
         CloseHandle(hFile);
     }
 }
 
 void Avis_InitDllSearchPaths(void) {
-    if (g_ExtDir[0] == L'\0') return;
-    SetDllDirectoryW(g_ExtDir);
+    const wchar_t* extDir = Avis_GetExtDir();
+    if (!extDir || extDir[0] == L'\0') return;
+    SetDllDirectoryW(extDir);
 
     HMODULE hKernel32 = GetModuleHandleW(L"kernel32.dll");
     if (hKernel32) {
-        typedef BOOL (WINAPI *PFN_SetDefaultDllDirectories)(DWORD);
         typedef DLL_DIRECTORY_COOKIE (WINAPI *PFN_AddDllDirectory)(PCWSTR);
-
-        PFN_SetDefaultDllDirectories pSetDefault =
-            (PFN_SetDefaultDllDirectories)GetProcAddress(hKernel32, "SetDefaultDllDirectories");
         PFN_AddDllDirectory pAddDllDir =
             (PFN_AddDllDirectory)GetProcAddress(hKernel32, "AddDllDirectory");
-
-        if (pSetDefault) {
-            pSetDefault(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS | LOAD_LIBRARY_SEARCH_USER_DIRS);
-        }
         if (pAddDllDir) {
-            pAddDllDir(g_ExtDir);
+            pAddDllDir(extDir);
         }
     }
 }
@@ -165,10 +179,11 @@ int AvisPhp_CallConsoleExecute(const char* mode, const char* path, const char* n
     BOOL didCom = FALSE;
     Avis_EnsureComSta(&didCom);
 
+    const wchar_t* extDir = Avis_GetExtDir();
     HMODULE hCon = GetModuleHandleW(L"avis_console.dll");
     if (!hCon) {
         wchar_t conPath[MAX_PATH] = {0};
-        _snwprintf_s(conPath, MAX_PATH, _TRUNCATE, L"%s\\avis_console.dll", g_ExtDir);
+        _snwprintf_s(conPath, MAX_PATH, _TRUNCATE, L"%s\\avis_console.dll", extDir);
         hCon = LoadLibraryExW(conPath, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
         if (!hCon) {
             hCon = LoadLibraryW(conPath);
@@ -182,7 +197,10 @@ int AvisPhp_CallConsoleExecute(const char* mode, const char* path, const char* n
             __try {
                 rc = fn(mode, path, name, extension);
             } __except (EXCEPTION_EXECUTE_HANDLER) {
-                WriteCLogW(L"[CRASH] SEH exception inside avis_console.dll DC_Execute");
+                wchar_t errBuf[256] = {0};
+                _snwprintf_s(errBuf, 256, _TRUNCATE, L"[CRASH] SEH 0x%08X inside avis_console.dll DC_Execute", GetExceptionCode());
+                WriteCLogW(errBuf);
+                Avis_ShowErrorReportW(L"AVIS Console Exception", L"avis_console.dll", 0, errBuf, L"DC_Execute() crashed.");
                 rc = 0;
             }
         }
@@ -246,6 +264,7 @@ AVIS_EXPORT int CALLBACK Avis_FilterWndProc(HWND hwnd) {
     SetWindowLongPtrW(hwnd, GWLP_WNDPROC, (LONG_PTR)Avis_NativeWndProc);
     return 1;
 }
+
 AVIS_EXPORT int CALLBACK Avis_PumpEvents(uint32_t waitMs) {
     MSG msg;
     while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
@@ -276,13 +295,13 @@ AVIS_EXPORT int CALLBACK Avis_PumpEvents(uint32_t waitMs) {
     return 1;
 }
 
-
 BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
-    (void)lpvReserved;
     if (fdwReason == DLL_PROCESS_ATTACH) {
         Avis_SetInstance(hinstDLL);
         DisableThreadLibraryCalls(hinstDLL);
         Avis_InitExtDirFromModule(hinstDLL);
+    } else if (fdwReason == DLL_PROCESS_DETACH && lpvReserved == NULL) {
+        Avis_UnloadBoxModule();
     }
     return TRUE;
 }

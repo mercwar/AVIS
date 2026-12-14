@@ -1,7 +1,4 @@
 #include "avis_internal.h"
-#include "dll\projects\box\avis_box.h"
-#pragma comment(lib, "avis_box.lib")
-
 
 void CleanPathArgumentW(wchar_t* str) {
     if (!str) return;
@@ -79,16 +76,19 @@ void ParseCommandArgsW(LPWSTR cmdLine, int* outMode, wchar_t* outIn, wchar_t* ou
         _snwprintf_s(outOut, MAX_PATH, _TRUNCATE, L"%s.bin", outIn);
     }
 }
+
 AVIS_EXPORT void CALLBACK Avis_EntryW(HWND hwnd, HINSTANCE hinst, LPWSTR lpszCmdLine, int nCmdShow) {
     (void)hwnd; (void)nCmdShow;
 
-    if (Avis_GetExtDir()[0] == L'\0' && hinst) {
-        Avis_InitExtDirFromModule(hinst);
-    }
+    Avis_InitExtDirFromModule(hinst);
+    const wchar_t* extDir = Avis_GetExtDir();
 
     wchar_t logPath[MAX_PATH] = {0};
-    _snwprintf_s(logPath, MAX_PATH, _TRUNCATE, L"%s\\dll_boot.log", Avis_GetExtDir());
+    _snwprintf_s(logPath, MAX_PATH, _TRUNCATE, L"%s\\dll_boot.log", extDir);
     DeleteFileW(logPath);
+
+    WriteCLogW(L"[BOOT] Avis_EntryW started");
+    WriteCLogW(extDir);
 
     Avis_InitDllSearchPaths();
     AvisPhp_StreamClear();
@@ -112,13 +112,14 @@ AVIS_EXPORT void CALLBACK Avis_EntryW(HWND hwnd, HINSTANCE hinst, LPWSTR lpszCmd
 
     if (GetFileAttributesW(inFileW) == INVALID_FILE_ATTRIBUTES) {
         WriteCLogW(L"[ERR] Input file not found");
-        AvisBox_ShowReportW(
+        Avis_ShowErrorReportW(
             L"AVIS Error: Input File Not Found",
             inFileW,
             0,
             L"The specified .avis or .bin input file does not exist on disk.",
-            L"Check the path passed to avis.exe / rundll32."
+            L"Check the path passed to avis / rundll32."
         );
+        Avis_UnloadBoxModule();
         Avis_ReleaseComSta(didInitCom);
         return;
     }
@@ -130,7 +131,7 @@ AVIS_EXPORT void CALLBACK Avis_EntryW(HWND hwnd, HINSTANCE hinst, LPWSTR lpszCmd
         wchar_t fatalBuf[256] = {0};
         _snwprintf_s(fatalBuf, 256, _TRUNCATE, L"[FATAL] Unhandled SEH 0x%08X in Avis_EntryW", GetExceptionCode());
         WriteCLogW(fatalBuf);
-        AvisBox_ShowReportW(
+        Avis_ShowErrorReportW(
             L"AVIS Fatal Engine Exception",
             inFileW,
             0,
@@ -151,7 +152,7 @@ AVIS_EXPORT void CALLBACK Avis_EntryW(HWND hwnd, HINSTANCE hinst, LPWSTR lpszCmd
             WriteCLogW(L"[ERR] .bin compilation failed");
             size_t sLen = AvisPhp_StreamGetLength();
             const char* sBuf = AvisPhp_StreamGetBuffer();
-            AvisBox_ShowReportA(
+            Avis_ShowErrorReportA(
                 "AVIS .bin Compiler Error",
                 inFileA,
                 0,
@@ -159,8 +160,8 @@ AVIS_EXPORT void CALLBACK Avis_EntryW(HWND hwnd, HINSTANCE hinst, LPWSTR lpszCmd
                 "Triggered during .avis -> .bin compilation."
             );
         }
-    } else if (!ok && AvisPhp_StreamGetLength() > 0) {
-        AvisBox_ShowReportA(
+    } else if (!ok && !Avis_DidShowZendError() && AvisPhp_StreamGetLength() > 0) {
+        Avis_ShowErrorReportA(
             "AVIS PHP Runtime Error",
             inFileA,
             0,
@@ -169,6 +170,8 @@ AVIS_EXPORT void CALLBACK Avis_EntryW(HWND hwnd, HINSTANCE hinst, LPWSTR lpszCmd
         );
     }
 
+    WriteCLogW(L"[EXIT] Avis_EntryW finished");
+    Avis_UnloadBoxModule();
     Avis_ReleaseComSta(didInitCom);
 }
 

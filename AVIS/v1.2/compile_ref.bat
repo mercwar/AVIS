@@ -1,7 +1,7 @@
 @echo off
 setlocal
 
-set "ROOT=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1"
+set "ROOT=%~dp0"
 set "PROJ_BASE=%ROOT%\dll\projects"
 if not exist "%PROJ_BASE%" set "PROJ_BASE=%ROOT%\dll"
 set "MAX_LINES=140"

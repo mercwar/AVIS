@@ -1,10 +1,10 @@
 <?php
 $avisV12Root = dirname(__DIR__, 2);
 if (!class_exists('AvisDllLoader', false)) {
-    require_once $avisV12Root . '\\dll\\php\\AvisDllLoader.php';
+    require_once '\\dll\\php\\AvisDllLoader.php';
 }
 if (!class_exists('AvisJsonPort', false)) {
-    require_once $avisV12Root . '\\dll\\php\\AvisJsonPort.php';
+    require_once '\\dll\\php\\AvisJsonPort.php';
 }
 
 $env    = AvisJsonPort::receiveFromPort($AVIS_CONTROL_NODE ?? array(), $AVIS_PARENT_HWND ?? null);

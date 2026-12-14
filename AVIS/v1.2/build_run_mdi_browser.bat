@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableDelayedExpansion
 
-set "V11=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1"
+set "V11=%~dp0"
 set "AVIS_DLL=%V11%\ext\avis.dll"
 set "BOOT_LOG=%V11%\ext\dll_boot.log"
 

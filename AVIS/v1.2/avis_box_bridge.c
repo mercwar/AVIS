@@ -23,20 +23,23 @@ static PFN_AvisBox_ShowReportA g_pfnShowA   = NULL;
 
 static int EnsureAvisBoxLoaded(void) {
     if (g_hBoxMod && g_pfnShowW && g_pfnShowA) {
-        return (!g_pfnIsReady || g_pfnIsReady() == 1) ? 1 : 0;
+        return 1;
     }
 
     const wchar_t* extDir = Avis_GetExtDir();
     if (extDir && extDir[0] != L'\0') {
         wchar_t boxPath[MAX_PATH] = {0};
         _snwprintf_s(boxPath, MAX_PATH, _TRUNCATE, L"%s\\avis_box.dll", extDir);
-        g_hBoxMod = LoadLibraryW(boxPath);
+        g_hBoxMod = LoadLibraryExW(boxPath, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+        if (!g_hBoxMod) {
+            g_hBoxMod = LoadLibraryW(boxPath);
+        }
     }
     if (!g_hBoxMod) {
         g_hBoxMod = LoadLibraryW(L"avis_box.dll");
     }
     if (!g_hBoxMod) {
-        WriteCLogW(L"[WARN] avis_box.dll could not be loaded; using MessageBoxW fallback.\r\n");
+        WriteCLogW(L"[WARN] avis_box.dll failed to load; using MessageBoxW fallback.");
         return 0;
     }
 
@@ -50,11 +53,11 @@ static int EnsureAvisBoxLoaded(void) {
         g_pfnIsReady = NULL;
         g_pfnShowW   = NULL;
         g_pfnShowA   = NULL;
-        WriteCLogW(L"[ERR] avis_box.dll missing required exports.\r\n");
+        WriteCLogW(L"[ERR] avis_box.dll missing required exports.");
         return 0;
     }
 
-    return (!g_pfnIsReady || g_pfnIsReady() == 1) ? 1 : 0;
+    return 1;
 }
 
 int Avis_ShowErrorReportW(
@@ -65,7 +68,11 @@ int Avis_ShowErrorReportW(
     const wchar_t* wStackTrace
 ) {
     if (EnsureAvisBoxLoaded() && g_pfnShowW) {
-        return g_pfnShowW(wTitle, wFilePath, lineNum, wMessage, wStackTrace);
+        __try {
+            return g_pfnShowW(wTitle, wFilePath, lineNum, wMessage, wStackTrace);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            WriteCLogW(L"[CRASH] SEH inside AvisBox_ShowReportW");
+        }
     }
 
     wchar_t fallback[4096];
@@ -94,7 +101,11 @@ int Avis_ShowErrorReportA(
     const char* stackTrace
 ) {
     if (EnsureAvisBoxLoaded() && g_pfnShowA) {
-        return g_pfnShowA(title, filePath, lineNum, message, stackTrace);
+        __try {
+            return g_pfnShowA(title, filePath, lineNum, message, stackTrace);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            WriteCLogW(L"[CRASH] SEH inside AvisBox_ShowReportA");
+        }
     }
 
     wchar_t wTitle[256]    = {0};

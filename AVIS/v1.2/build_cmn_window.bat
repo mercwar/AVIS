@@ -1,6 +1,6 @@
 @echo off
 setlocal
-set "V11=C:\Mercwar-AI\dc2win\dc2win_bk\AVIS\v1.1"
+set "V11=%~dp0"
 set "AVIS_DLL=%V11%\ext\avis.dll"
 
 set "BTN_SRC=%V11%\controls\button\btn_cmn_ocx.avis"
