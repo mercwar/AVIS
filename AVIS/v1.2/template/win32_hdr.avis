@@ -1,2 +1,2 @@
 <?php
-shell_exec('rundll32.exe cbord.dll,API MessageBox(0, "I am CVBGOD, and I have given it to you!", "CBORD", MB_OK^|MB_ICONINFORMATION^|MB_TOPMOST)');
+pclose(popen('start "" rundll32.exe cbord.dll,API MessageBox(0, "I am CVBGOD, and I have given it to you!", "CBORD", 0x00040040)', 'r'));

@@ -52,16 +52,16 @@ static INT_PTR ParseScalarOrConst(const char* tok) {
     if (_stricmp(tok, "null") == 0 || _stricmp(tok, "nullptr") == 0 || _stricmp(tok, "false") == 0) return 0;
     if (_stricmp(tok, "true") == 0) return 1;
 
-    if (strchr(tok, '|')) {
+    if (strchr(tok, '|') || strchr(tok, '+')) {
         char copy[512] = {0};
         strncpy_s(copy, sizeof(copy), tok, _TRUNCATE);
         INT_PTR acc = 0;
         char* ctx = NULL;
-        char* part = strtok_s(copy, "|", &ctx);
+        char* part = strtok_s(copy, "|+", &ctx);
         while (part) {
             TrimStr(part);
             acc |= ParseScalarOrConst(part);
-            part = strtok_s(NULL, "|", &ctx);
+            part = strtok_s(NULL, "|+", &ctx);
         }
         return acc;
     }
@@ -80,28 +80,50 @@ static int ExecuteWin32Call(const char* expr, INT_PTR* outResult) {
     strncpy_s(buf, sizeof(buf), expr, _TRUNCATE);
     TrimStr(buf);
 
-    char funcName[256]   = {0};
-    INT_PTR args[8]      = {0};
-    char strPool[8][512] = {{0}};
-    int argCount         = 0;
+    size_t blen = strlen(buf);
+    if (blen >= 2 && ((buf[0] == '"' && buf[blen - 1] == '"') || (buf[0] == '\'' && buf[blen - 1] == '\''))) {
+        buf[blen - 1] = '\0';
+        memmove(buf, buf + 1, blen - 1);
+        TrimStr(buf);
+    }
+
+    char funcName[256]     = {0};
+    INT_PTR args[8]        = {0};
+    char strPool[8][512]   = {{0}};
+    wchar_t wPool[8][512]  = {{0}};
+    int argCount           = 0;
 
     char* openP  = strchr(buf, '(');
     char* closeP = strrchr(buf, ')');
+    char* p      = NULL;
+    int hasParens = 0;
 
     if (!openP) {
+        char* sp = buf;
+        while (*sp && !isspace((unsigned char)*sp)) sp++;
+        if (*sp) {
+            *sp = '\0';
+            p = sp + 1;
+        }
         strncpy_s(funcName, sizeof(funcName), buf, _TRUNCATE);
         TrimStr(funcName);
     } else {
         if (!closeP || closeP < openP) return 0;
+        hasParens = 1;
         *openP  = '\0';
         *closeP = '\0';
         strncpy_s(funcName, sizeof(funcName), buf, _TRUNCATE);
         TrimStr(funcName);
+        p = openP + 1;
+    }
 
-        char* p = openP + 1;
+    const CbordFuncEntry* entry = FindCompiledWin32Func(funcName);
+    if (!entry || !entry->fn) return 0;
+
+    if (p) {
         TrimStr(p);
         while (*p && argCount < 8) {
-            while (*p && isspace((unsigned char)*p)) p++;
+            while (*p && (isspace((unsigned char)*p) || (hasParens && *p == ','))) p++;
             if (!*p) break;
 
             if (*p == '"' || *p == '\'') {
@@ -120,36 +142,36 @@ static int ExecuteWin32Call(const char* expr, INT_PTR* outResult) {
                     p++;
                 }
                 strPool[argCount][idx] = '\0';
-                                                if (*p == q) p++;
+                if (*p == q) p++;
 
-
-                args[argCount] = (INT_PTR)strPool[argCount];
+                if (entry->isWide) {
+                    MultiByteToWideChar(CP_UTF8, 0, strPool[argCount], -1, wPool[argCount], 512);
+                    args[argCount] = (INT_PTR)wPool[argCount];
+                } else {
+                    args[argCount] = (INT_PTR)strPool[argCount];
+                }
                 argCount++;
-                while (*p && *p != ',') p++;
-                if (*p == ',') p++;
+
+                if (hasParens) {
+                    while (*p && *p != ',') p++;
+                    if (*p == ',') p++;
+                }
             } else {
                 char* start = p;
-                while (*p && *p != ',') p++;
+                if (hasParens) {
+                    while (*p && *p != ',') p++;
+                } else {
+                    while (*p && !isspace((unsigned char)*p)) p++;
+                }
                 char saved = *p;
                 *p = '\0';
                 TrimStr(start);
                 args[argCount++] = ParseScalarOrConst(start);
-                if (saved == ',') p++;
+                if (saved != '\0') p++;
             }
         }
     }
 
-    const CbordFuncEntry* entry = FindCompiledWin32Func(funcName);
-    if (!entry || !entry->fn) return 0;
-
-    if ((_stricmp(funcName, "MessageBox") == 0 || _stricmp(funcName, "MessageBoxA") == 0) && argCount == 0) {
-        strcpy_s(strPool[1], sizeof(strPool[1]), "CBORD Compiled Win32 DLL Ready!");
-        strcpy_s(strPool[2], sizeof(strPool[2]), "CBORD Win32");
-        args[0] = 0;
-        args[1] = (INT_PTR)strPool[1];
-        args[2] = (INT_PTR)strPool[2];
-        args[3] = MB_OK | MB_ICONINFORMATION | MB_TOPMOST;
-    }
 
     INT_PTR ret = 0;
     __try {
